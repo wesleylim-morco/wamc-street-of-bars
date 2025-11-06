@@ -1,0 +1,30 @@
+{
+    "bars": [
+      {
+        "name": "The Neon Lounge",
+        "address": "Street of Bars #12",
+        "status": "Busy",
+        "status_icon": "📈",
+        "status_color": "#e63946",
+        "traffic_avg": "2.5m avg",
+        "traffic_width": 180,
+        "traffic_desc": "Popular time",
+        "air_quality": "Good (46 AQI)",
+        "air_width": 230,
+        "air_desc": "Fresh and pleasant"
+      },
+      {
+        "name": "Purple Haze Bar",
+        "address": "Street of Bars #15",
+        "status": "Quiet",
+        "status_icon": "🌱",
+        "status_color": "#10b981",
+        "traffic_avg": "8.1m avg",
+        "traffic_width": 450,
+        "traffic_desc": "Relaxed atmosphere",
+        "air_quality": "Good (29 AQI)",
+        "air_width": 150,
+        "air_desc": ""
+      }
+    ]
+  }
