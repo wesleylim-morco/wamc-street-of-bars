@@ -1,6 +1,6 @@
 import tkinter as tk
 from typing import Callable
-from model import Camera
+from police_model import Camera
 
 
 class SurveillanceView:

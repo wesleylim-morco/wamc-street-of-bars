@@ -1,6 +1,6 @@
 from datetime import datetime
-from model import SurveillanceModel
-from view import SurveillanceView
+from police_model import SurveillanceModel
+from police_view import SurveillanceView
 
 
 class SurveillanceController:

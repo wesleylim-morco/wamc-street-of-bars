@@ -1,7 +1,7 @@
 import tkinter as tk
-from model import SurveillanceModel
-from view import SurveillanceView
-from controller import SurveillanceController
+from police_model import SurveillanceModel
+from police_view import SurveillanceView
+from police_controller import SurveillanceController
 
 
 def main():
