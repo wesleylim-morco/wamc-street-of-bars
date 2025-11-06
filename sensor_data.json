@@ -1,0 +1,23 @@
+[
+    {
+        "id": 1,
+        "name": "City Hall Sensor",
+        "value": 75,
+        "status": "normal",
+        "last_update": "2025-10-31 14:30:00"
+    },
+    {
+        "id": 2,
+        "name": "Central Park Sensor",
+        "value": 92,
+        "status": "alert",
+        "last_update": "2025-10-31 14:30:00"
+    },
+    {
+        "id": 3,
+        "name": "Library Sensor",
+        "value": 85,
+        "status": "warning",
+        "last_update": "2025-10-31 14:30:00"
+    }
+]

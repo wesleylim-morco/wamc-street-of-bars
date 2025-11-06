@@ -1,0 +1,39 @@
+{
+  "bars": [
+    {
+      "name": "The Neon Lounge",
+      "address": "Street of Bars #12",
+      "light_level": 82,
+      "distance": 2.3,
+      "status": "warning"
+    },
+    {
+      "name": "Purple Haze Bar",
+      "address": "Street of Bars #15",
+      "light_level": 42,
+      "distance": 4.1,
+      "status": "warning"
+    },
+    {
+      "name": "Golden Hour Pub",
+      "address": "Street of Bars #8",
+      "light_level": 95,
+      "distance": 1.8,
+      "status": "normal"
+    },
+    {
+      "name": "Midnight Blues",
+      "address": "Street of Bars #23",
+      "light_level": 25,
+      "distance": 3.5,
+      "status": "alert"
+    },
+    {
+      "name": "Sunset Tavern",
+      "address": "Street of Bars #19",
+      "light_level": 78,
+      "distance": 2.9,
+      "status": "warning"
+    }
+  ]
+}
