@@ -1,7 +1,6 @@
-"""
-Main Application Entry Point
-File: main.py
-"""
+import sys
+sys.dont_write_bytecode = True #get rid and stop the creation of .pyc files
+
 import tkinter as tk
 from model import DashboardModel
 from view import DashboardView
@@ -17,7 +16,7 @@ def main():
     root.configure(bg='#2b3e50')
     
     # Create MVC components
-    model = DashboardModel('sensor_data.json')
+    model = DashboardModel('barsData.json')
     view = DashboardView(root)
     controller = DashboardController(model, view)
     

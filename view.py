@@ -410,11 +410,26 @@ class DashboardView(tk.Frame):
         self.stat_cards['warnings'].value_label.config(text=str(stats.get('warnings', 0)))
         self.stat_cards['normal'].value_label.config(text=str(stats.get('normal', 0)))
     
-    def update_bars_list(self, bars):
+    def update_bars_list(self, bars, error_message=None):
         """Update the bars list"""
         # Clear existing bars
         for widget in self.bars_frame.winfo_children():
             widget.destroy()
+        
+        if error_message:
+            error_frame = tk.Frame(self.bars_frame, bg='#f8d7da', pady=20)
+            error_frame.pack(fill=tk.X, pady=5)
+            
+            tk.Label(
+                error_frame,
+                text="⚠️ " + error_message,
+                font=('Arial', 12),
+                bg='#f8d7da',
+                fg='#721c24',
+                wraplength=500,
+                justify=tk.CENTER
+            ).pack(padx=20)
+            return
         
         # Add new bars
         for bar in bars:

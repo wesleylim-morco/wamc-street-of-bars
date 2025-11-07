@@ -1,7 +1,3 @@
-"""
-Model: Handles data and business logic
-File: model.py
-"""
 import json
 from typing import List, Dict, Callable
 
@@ -9,58 +5,23 @@ from typing import List, Dict, Callable
 class DashboardModel:
     """Model: Handles data and business logic"""
     
-    def __init__(self, data_file='sensor_data.json'):
+    def __init__(self, data_file='barsData.json'):
         self.data_file = data_file
         self.observers: List[Callable] = []
         self.data = self.load_data()
+        self.error_message = None
     
     def load_data(self) -> Dict:
         """Load data from JSON file"""
         try:
             with open(self.data_file, 'r') as f:
+                self.error_message = None
                 return json.load(f)
         except FileNotFoundError:
-            print(f"Warning: {self.data_file} not found. Using default data.")
-            # Default data if file doesn't exist
-            return {
-                "bars": [
-                    {
-                        "name": "The Neon Lounge",
-                        "address": "Street of Bars #12",
-                        "light_level": 82,
-                        "distance": 2.3,
-                        "status": "warning"
-                    },
-                    {
-                        "name": "Purple Haze Bar",
-                        "address": "Street of Bars #15",
-                        "light_level": 42,
-                        "distance": 4.1,
-                        "status": "warning"
-                    },
-                    {
-                        "name": "Golden Hour Pub",
-                        "address": "Street of Bars #8",
-                        "light_level": 95,
-                        "distance": 1.8,
-                        "status": "normal"
-                    },
-                    {
-                        "name": "Midnight Blues",
-                        "address": "Street of Bars #23",
-                        "light_level": 25,
-                        "distance": 3.5,
-                        "status": "alert"
-                    },
-                    {
-                        "name": "Sunset Tavern",
-                        "address": "Street of Bars #19",
-                        "light_level": 78,
-                        "distance": 2.9,
-                        "status": "normal"
-                    }
-                ]
-            }
+            error_msg = f"Error: {self.data_file} not found. Please ensure the data file exists."
+            print(error_msg)  # Terminal message
+            self.error_message = error_msg  # Will be shown in dashboard
+            return {"bars": []}
         except json.JSONDecodeError as e:
             print(f"Error decoding JSON: {e}. Using default data.")
             return {"bars": []}

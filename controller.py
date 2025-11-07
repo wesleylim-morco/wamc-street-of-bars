@@ -1,7 +1,3 @@
-"""
-Controller: Handles user interactions and updates
-File: controller.py
-"""
 from model import DashboardModel
 from view import DashboardView
 
@@ -76,4 +72,4 @@ class DashboardController:
         else:
             bars = self.model.get_bars(filter_status=self.current_filter)
         
-        self.view.update_bars_list(bars)
+        self.view.update_bars_list(bars, self.model.error_message)
