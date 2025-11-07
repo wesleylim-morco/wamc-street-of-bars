@@ -1,10 +1,10 @@
-import tkinter as tk
-from tkinter import ttk
-import json
-from typing import List, Dict, Callable
-from datetime import datetime
-from model.dashboardModel import DashboardModel
-from view.dashboardView import DashboardView
+"""
+Controller: Handles user interactions and updates
+File: controller.py
+"""
+from model import DashboardModel
+from view import DashboardView
+
 
 class DashboardController:
     """Controller: Handles user interactions and updates"""

@@ -1,8 +1,10 @@
+"""
+View: Handles UI rendering
+File: view.py
+"""
 import tkinter as tk
 from tkinter import ttk
-import json
-from typing import List, Dict, Callable
-from datetime import datetime
+
 
 class DashboardView(tk.Frame):
     """View: Handles UI rendering"""
@@ -262,6 +264,8 @@ class DashboardView(tk.Frame):
             'normal': self.normal_green
         }
         
+        status = bar_data.get('status', 'normal')
+        
         card = tk.Frame(parent, bg='white', relief=tk.SOLID, borderwidth=1)
         card.pack(fill=tk.X, pady=5)
         
@@ -271,18 +275,20 @@ class DashboardView(tk.Frame):
         
         tk.Label(
             header,
-            text=bar_data['name'],
+            text=bar_data.get('name', 'Unknown'),
             font=('Arial', 11, 'bold'),
             bg='white',
             fg='#2c3e50'
         ).pack(side=tk.LEFT)
         
+        badge_bg = '#fff3cd' if status == 'warning' else ('#f8d7da' if status == 'alert' else '#d4edda')
+        
         status_badge = tk.Label(
             header,
-            text=f"⚠ {bar_data['status'].upper()}",
+            text=f"⚠ {status.upper()}" if status != 'normal' else "✓ NORMAL",
             font=('Arial', 8, 'bold'),
-            bg='#fff3cd' if bar_data['status'] == 'warning' else '#f8d7da',
-            fg=status_colors[bar_data['status']],
+            bg=badge_bg,
+            fg=status_colors.get(status, self.normal_green),
             padx=8,
             pady=3
         )
@@ -291,13 +297,14 @@ class DashboardView(tk.Frame):
         # Address
         tk.Label(
             card,
-            text=bar_data['address'],
+            text=bar_data.get('address', 'No address'),
             font=('Arial', 9),
             bg='white',
             fg='#7f8c8d'
         ).pack(anchor=tk.W, padx=15, pady=(0, 10))
         
         # Light sensor
+        light_level = bar_data.get('light_level', 0)
         sensor_frame = tk.Frame(card, bg='white')
         sensor_frame.pack(fill=tk.X, padx=15, pady=5)
         
@@ -311,26 +318,34 @@ class DashboardView(tk.Frame):
         
         tk.Label(
             sensor_frame,
-            text=f"{bar_data['light_level']}%",
+            text=f"{light_level}%",
             font=('Arial', 9, 'bold'),
             bg='white',
             fg='#34495e'
         ).pack(side=tk.RIGHT)
         
         # Progress bar
-        progress_bg = tk.Canvas(card, height=8, bg='#ecf0f1', highlightthickness=0)
-        progress_bg.pack(fill=tk.X, padx=15, pady=(2, 8))
+        progress_frame = tk.Frame(card, bg='white')
+        progress_frame.pack(fill=tk.X, padx=15, pady=(2, 8))
         
-        bar_width = (bar_data['light_level'] / 100) * (progress_bg.winfo_reqwidth() or 300)
-        progress_bg.create_rectangle(
-            0, 0, bar_width, 8,
-            fill=self.blue,
-            outline=''
-        )
+        progress_canvas = tk.Canvas(progress_frame, height=8, bg='#ecf0f1', highlightthickness=0)
+        progress_canvas.pack(fill=tk.X)
         
+        def draw_progress(event=None):
+            canvas_width = progress_canvas.winfo_width()
+            if canvas_width > 1:
+                bar_width = (light_level / 100) * canvas_width
+                progress_canvas.delete("all")
+                progress_canvas.create_rectangle(0, 0, canvas_width, 8, fill='#ecf0f1', outline='')
+                progress_canvas.create_rectangle(0, 0, bar_width, 8, fill=self.blue, outline='')
+        
+        progress_canvas.bind('<Configure>', draw_progress)
+        self.after(100, draw_progress)
+        
+        level_category = "High" if light_level >= 70 else ("Medium" if light_level >= 40 else "Low")
         level_text = tk.Label(
             card,
-            text=f"Level: High · Just now",
+            text=f"Level: {level_category} · Just now",
             font=('Arial', 8),
             bg='white',
             fg='#7f8c8d'
@@ -338,6 +353,7 @@ class DashboardView(tk.Frame):
         level_text.pack(anchor=tk.W, padx=15, pady=(0, 8))
         
         # Distance
+        distance = bar_data.get('distance', 0)
         dist_frame = tk.Frame(card, bg='white')
         dist_frame.pack(fill=tk.X, padx=15, pady=5)
         
@@ -351,26 +367,34 @@ class DashboardView(tk.Frame):
         
         tk.Label(
             dist_frame,
-            text=f"{bar_data['distance']} m",
+            text=f"{distance} m",
             font=('Arial', 9, 'bold'),
             bg='white',
             fg='#34495e'
         ).pack(side=tk.RIGHT)
         
         # Distance bar
-        dist_bar = tk.Canvas(card, height=8, bg='#ecf0f1', highlightthickness=0)
-        dist_bar.pack(fill=tk.X, padx=15, pady=(2, 8))
+        dist_bar_frame = tk.Frame(card, bg='white')
+        dist_bar_frame.pack(fill=tk.X, padx=15, pady=(2, 8))
         
-        dist_width = min((bar_data['distance'] / 5) * (dist_bar.winfo_reqwidth() or 300), 300)
-        dist_bar.create_rectangle(
-            0, 0, dist_width, 8,
-            fill='#3498db',
-            outline=''
-        )
+        dist_canvas = tk.Canvas(dist_bar_frame, height=8, bg='#ecf0f1', highlightthickness=0)
+        dist_canvas.pack(fill=tk.X)
         
+        def draw_distance(event=None):
+            canvas_width = dist_canvas.winfo_width()
+            if canvas_width > 1:
+                dist_width = min((distance / 5) * canvas_width, canvas_width)
+                dist_canvas.delete("all")
+                dist_canvas.create_rectangle(0, 0, canvas_width, 8, fill='#ecf0f1', outline='')
+                dist_canvas.create_rectangle(0, 0, dist_width, 8, fill='#3498db', outline='')
+        
+        dist_canvas.bind('<Configure>', draw_distance)
+        self.after(100, draw_distance)
+        
+        dist_category = "Critical" if distance < 2 else ("Moderate" if distance < 4 else "Safe")
         status_text = tk.Label(
             card,
-            text=f"Status: Moderate · Just now",
+            text=f"Status: {dist_category} · Just now",
             font=('Arial', 8),
             bg='white',
             fg='#7f8c8d'
@@ -381,10 +405,10 @@ class DashboardView(tk.Frame):
     
     def update_statistics(self, stats):
         """Update statistics cards"""
-        self.stat_cards['total'].value_label.config(text=str(stats['total']))
-        self.stat_cards['alerts'].value_label.config(text=str(stats['alerts']))
-        self.stat_cards['warnings'].value_label.config(text=str(stats['warnings']))
-        self.stat_cards['normal'].value_label.config(text=str(stats['normal']))
+        self.stat_cards['total'].value_label.config(text=str(stats.get('total', 0)))
+        self.stat_cards['alerts'].value_label.config(text=str(stats.get('alerts', 0)))
+        self.stat_cards['warnings'].value_label.config(text=str(stats.get('warnings', 0)))
+        self.stat_cards['normal'].value_label.config(text=str(stats.get('normal', 0)))
     
     def update_bars_list(self, bars):
         """Update the bars list"""

@@ -1,9 +1,16 @@
+"""
+Main Application Entry Point
+File: main.py
+"""
 import tkinter as tk
-from model.dashboardModel import DashboardModel
-from view.dashboardView import DashboardView
-from controller.dashboardController import DashboardController
+from model import DashboardModel
+from view import DashboardView
+from controller import DashboardController
+
 
 def main():
+    """Main application entry point"""
+    # Create root window
     root = tk.Tk()
     root.title("City Council Dashboard")
     root.geometry("1400x900")
@@ -14,13 +21,15 @@ def main():
     view = DashboardView(root)
     controller = DashboardController(model, view)
     
-    # Auto-refresh every 5 seconds
+    # Auto-refresh every 5 seconds (5000 milliseconds)
     def auto_refresh():
         model.refresh_data()
         root.after(5000, auto_refresh)
     
+    # Start auto-refresh
     root.after(5000, auto_refresh)
     
+    # Start main loop
     root.mainloop()
 
 

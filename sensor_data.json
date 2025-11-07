@@ -1,23 +1,39 @@
-[
+{
+  "bars": [
     {
-        "id": 1,
-        "name": "City Hall Sensor",
-        "value": 75,
-        "status": "normal",
-        "last_update": "2025-10-31 14:30:00"
+      "name": "The Neon Lounge",
+      "address": "Street of Bars #12",
+      "light_level": 82,
+      "distance": 2.3,
+      "status": "warning"
     },
     {
-        "id": 2,
-        "name": "Central Park Sensor",
-        "value": 92,
-        "status": "alert",
-        "last_update": "2025-10-31 14:30:00"
+      "name": "Purple Haze Bar",
+      "address": "Street of Bars #15",
+      "light_level": 42,
+      "distance": 4.1,
+      "status": "warning"
     },
     {
-        "id": 3,
-        "name": "Library Sensor",
-        "value": 85,
-        "status": "warning",
-        "last_update": "2025-10-31 14:30:00"
+      "name": "Golden Hour Pub",
+      "address": "Street of Bars #8",
+      "light_level": 95,
+      "distance": 1.8,
+      "status": "normal"
+    },
+    {
+      "name": "Midnight Blues",
+      "address": "Street of Bars #23",
+      "light_level": 25,
+      "distance": 3.5,
+      "status": "alert"
+    },
+    {
+      "name": "Sunset Tavern",
+      "address": "Street of Bars #19",
+      "light_level": 78,
+      "distance": 2.9,
+      "status": "normal"
     }
-]
+  ]
+}

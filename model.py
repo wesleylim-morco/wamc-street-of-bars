@@ -1,10 +1,11 @@
-import tkinter as tk
-from tkinter import ttk
+"""
+Model: Handles data and business logic
+File: model.py
+"""
 import json
 from typing import List, Dict, Callable
-from datetime import datetime
 
-# ==================== MODEL ====================
+
 class DashboardModel:
     """Model: Handles data and business logic"""
     
@@ -19,6 +20,7 @@ class DashboardModel:
             with open(self.data_file, 'r') as f:
                 return json.load(f)
         except FileNotFoundError:
+            print(f"Warning: {self.data_file} not found. Using default data.")
             # Default data if file doesn't exist
             return {
                 "bars": [
@@ -59,6 +61,9 @@ class DashboardModel:
                     }
                 ]
             }
+        except json.JSONDecodeError as e:
+            print(f"Error decoding JSON: {e}. Using default data.")
+            return {"bars": []}
     
     def attach(self, observer: Callable):
         """Attach an observer to be notified of changes"""
@@ -78,7 +83,7 @@ class DashboardModel:
         """Get all bars, optionally filtered by status"""
         bars = self.data.get('bars', [])
         if filter_status:
-            return [b for b in bars if b['status'] == filter_status]
+            return [b for b in bars if b.get('status') == filter_status]
         return bars
     
     def get_statistics(self) -> Dict:
@@ -86,9 +91,9 @@ class DashboardModel:
         bars = self.get_bars()
         return {
             'total': len(bars),
-            'alerts': len([b for b in bars if b['status'] == 'alert']),
-            'warnings': len([b for b in bars if b['status'] == 'warning']),
-            'normal': len([b for b in bars if b['status'] == 'normal'])
+            'alerts': len([b for b in bars if b.get('status') == 'alert']),
+            'warnings': len([b for b in bars if b.get('status') == 'warning']),
+            'normal': len([b for b in bars if b.get('status') == 'normal'])
         }
     
     def get_light_level_category(self, level: int) -> str:
@@ -108,4 +113,3 @@ class DashboardModel:
             return "Moderate"
         else:
             return "Safe"
-
