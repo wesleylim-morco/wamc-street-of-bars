@@ -3,6 +3,22 @@ from typing import Callable
 from police_model import Camera
 
 
+# Darken on hover
+def darken_color(hex_color, factor=0.85):
+    hex_color = hex_color.lstrip('#')
+    r = int(hex_color[0:2], 16)
+    g = int(hex_color[2:4], 16)
+    b = int(hex_color[4:6], 16)
+    r = int(r * factor)
+    g = int(g * factor)
+    b = int(b * factor)
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+def add_hover_darkening(widget,normal_color,factor=0.85):
+    darker = darken_color(normal_color, factor)
+    widget.bind("<Enter>",lambda e: widget.config(bg=darker))
+    widget.bind("<Leave>", lambda e : widget.config(bg=normal_color))
+
 class SurveillanceView:
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -21,7 +37,7 @@ class SurveillanceView:
         self.text_dark = "#2c3e50"
         self.text_light = "#7f8c8d"
 
-        # Widget references
+        # Widget
         self.time_label = None
         self.camera_count_label = None
         self.active_count_label = None
@@ -35,12 +51,11 @@ class SurveillanceView:
         self.create_widgets()
 
     def create_widgets(self):
-        # Header
+
         header = tk.Frame(self.root, bg=self.primary_blue, height=80)
         header.pack(fill=tk.X, padx=20, pady=20)
         header.pack_propagate(False)
 
-        # Header content
         header_left = tk.Frame(header, bg=self.primary_blue)
         header_left.pack(side=tk.LEFT, padx=20)
 
@@ -56,8 +71,8 @@ class SurveillanceView:
                                             font=("Arial", 14, "bold"),
                                             bg=self.red, fg="white", padx=20, pady=8)
         self.alerts_button_label.pack()
+        add_hover_darkening(self.alerts_button_label, self.red)
 
-        # Subtitle
         subtitle_frame = tk.Frame(self.root, bg=self.card_bg, height=60)
         subtitle_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
         subtitle_frame.pack_propagate(False)
@@ -78,7 +93,7 @@ class SurveillanceView:
         content_frame = tk.Frame(self.root, bg=self.bg_color)
         content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
 
-        # Left panel - Camera feed
+        # Left panel
         left_panel = tk.Frame(content_frame, bg=self.card_bg, width=850)
         left_panel.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10))
 
@@ -91,12 +106,14 @@ class SurveillanceView:
                                         bg=self.primary_blue, fg="white",
                                         padx=20, pady=8, cursor="hand2")
         self.all_cameras_tab.pack(side=tk.LEFT, padx=(0, 5))
+        add_hover_darkening(self.all_cameras_tab, self.primary_blue)
 
         self.alerts_tab_label = tk.Label(tab_frame, text="Alerts Only (0)",
                                          font=("Arial", 11),
                                          bg="#f0f0f0", fg=self.text_dark,
                                          padx=20, pady=8, cursor="hand2")
         self.alerts_tab_label.pack(side=tk.LEFT)
+        add_hover_darkening(self.alerts_tab_label, "#f0f0f0")
 
         # Camera info
         camera_info = tk.Frame(left_panel, bg=self.card_bg)
@@ -133,7 +150,6 @@ class SurveillanceView:
                                             padx=12, pady=5)
         self.camera_status_label.pack(side=tk.RIGHT)
 
-        # Video feed placeholder
         video_frame = tk.Frame(left_panel, bg=self.dark_bg, height=400)
         video_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
         video_frame.pack_propagate(False)
@@ -159,7 +175,7 @@ class SurveillanceView:
                                    font=("Arial", 14), bg=self.dark_bg, fg="#a0aec0")
         self.time_label.pack()
 
-        # Right panel - Operational Cues
+        # Right panel
         right_panel = tk.Frame(content_frame, bg=self.card_bg, width=350)
         right_panel.pack(side=tk.RIGHT, fill=tk.BOTH, padx=(10, 0))
         right_panel.pack_propagate(False)
@@ -167,7 +183,6 @@ class SurveillanceView:
         tk.Label(right_panel, text="Operational Cues", font=("Arial", 16, "bold"),
                  bg=self.card_bg, fg=self.text_dark).pack(anchor="w", padx=20, pady=20)
 
-        # Status section
         status_frame = tk.Frame(right_panel, bg=self.card_bg)
         status_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
 

@@ -42,7 +42,7 @@ class SurveillanceController:
         print("Alerts Only tab clicked")
         alerts = self.model.get_alerts_only_cameras()
         print(f"Found {len(alerts)} cameras with alerts")
-        # Could implement filtering logic here
+        # Could implement filtering logic here in future (maybe)
 
     def update_time_display(self):
         current_time = datetime.now().strftime("%H:%M:%S")
