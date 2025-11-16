@@ -5,7 +5,7 @@ class AppView(tk.Frame):
     def __init__(self, master: tk.Misc):
         super().__init__(master, bg="white")
         self.master.title("Registration")
-        self.master.geometry("420x600")
+        self.master.geometry("420x700")
 
         self._on_submit = None
         self._on_form_change = None
