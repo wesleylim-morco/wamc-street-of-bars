@@ -13,7 +13,7 @@ def main():
     root = tk.Tk()
     root.title("City Council Dashboard")
     root.geometry("1400x900")
-    root.configure(bg='#2b3e50')
+    root.configure(bg='#f8f9fd')
     
     # Create MVC components
     model = DashboardModel('barsData.json')

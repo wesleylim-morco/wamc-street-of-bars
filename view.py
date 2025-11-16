@@ -10,14 +10,14 @@ class DashboardView(tk.Frame):
     """View: Handles UI rendering"""
     
     def __init__(self, parent):
-        super().__init__(parent, bg='#2b3e50')
+        super().__init__(parent, bg='#f8f9fd')
         self.pack(fill=tk.BOTH, expand=True)
         
         # Colors
-        self.bg_dark = '#2b3e50'
+        self.bg_dark = '#0d70d5'
         self.bg_light = '#34495e'
         self.card_bg = '#ecf0f1'
-        self.blue = '#87CEEB'
+        self.blue = '#0d70d5'
         self.alert_red = '#e74c3c'
         self.warning_yellow = '#f39c12'
         self.normal_green = '#27ae60'
