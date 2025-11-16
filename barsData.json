@@ -34,6 +34,13 @@
       "light_level": 78,
       "distance": 2.9,
       "status": "normal"
+    },
+    {
+      "name": "100 Montaditos",
+      "address": "Street of Bars #27",
+      "light_level": 50,
+      "distance": 1,
+      "status": "warning"
     }
   ]
 }
