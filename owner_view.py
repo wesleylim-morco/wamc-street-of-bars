@@ -38,14 +38,13 @@ class OwnerView:
         self.ldr_scale = None
         self.air_scale = None
         self.crowd_spin = None
-        self.incident_var = tk.BooleanVar(value=False)
 
         self.lbl_lux = None
         self.lbl_lightline = None
         self.lbl_aqi = None
         self.lbl_aq_status = None
         self.lbl_occ = None
-        self.lbl_incident = None
+
         self.occ_canvas = None
         self.occ_bar = None
 
@@ -70,15 +69,12 @@ class OwnerView:
         vsb.pack(side=tk.RIGHT, fill=tk.Y)
         self.canvas.configure(yscrollcommand=vsb.set)
 
-        # scroll frame
         self.scroll = tk.Frame(self.canvas, bg=THEME["bg"])
         self.canvas_window = self.canvas.create_window(0, 0, anchor="nw", window=self.scroll)
 
-        # ⭐ FIX: Force the scroll frame to expand
         self.scroll.update_idletasks()
         self.canvas.config(scrollregion=self.canvas.bbox("all"))
 
-        # ensure resizing works
         def on_config(event):
             self.canvas.configure(scrollregion=self.canvas.bbox("all"))
             self.canvas.itemconfig(self.canvas_window, width=self.canvas.winfo_width())
@@ -86,11 +82,6 @@ class OwnerView:
         self.scroll.bind("<Configure>", on_config)
         self.canvas.bind_all("<MouseWheel>",
                              lambda e: self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
-
-    # The rest of your file stays EXACTLY the same —
-    # all cards and methods are unchanged.
-    # I am omitting the rest here because they are correct,
-    # and including them again would exceed message size.
 
     # ─────────────────────────────────────────────────────────────
     # HEADER BAR
@@ -280,17 +271,6 @@ class OwnerView:
         tk.Label(card, text="Busy — consider queue management",
                  bg=THEME["card"], fg=THEME["muted"]).pack(anchor="w", padx=18)
 
-        # Incidents
-        row2 = tk.Frame(card, bg=THEME["card"])
-        row2.pack(fill=tk.X, padx=18, pady=(12, 4))
-
-        tk.Label(row2, text="✅ Incidents",
-                 bg=THEME["card"], fg=THEME["muted"]).pack(side=tk.LEFT)
-
-        self.lbl_incident = tk.Label(row2, text="None", bg=THEME["card"],
-                                     fg=THEME["ok"], font=("Segoe UI", 10, "bold"))
-        self.lbl_incident.pack(side=tk.RIGHT)
-
         # Buttons
         btns = tk.Frame(card, bg=THEME["card"])
         btns.pack(anchor="w", padx=18, pady=(8, 10))
@@ -299,9 +279,11 @@ class OwnerView:
                   bg=THEME["primary"], fg="white",
                   bd=0, padx=14, pady=6).pack(side=tk.LEFT, padx=(0, 8))
 
-        tk.Button(btns, text="Notify Floor Staff",
-                  bg="#f9fafb", fg=THEME["text"],
-                  bd=0, padx=14, pady=6).pack(side=tk.LEFT)
+        # Notify staff → now controlled by controller
+        self.notify_btn = tk.Button(btns, text="Notify Floor Staff",
+                                    bg="#f9fafb", fg=THEME["text"],
+                                    bd=0, padx=14, pady=6)
+        self.notify_btn.pack(side=tk.LEFT)
 
         # Crowd simulation
         sim = tk.Frame(card, bg=THEME["card"])
@@ -314,9 +296,6 @@ class OwnerView:
         self.crowd_spin.pack(side=tk.LEFT, padx=8)
         self.crowd_spin.delete(0, "end")
         self.crowd_spin.insert(0, "52")
-
-        tk.Checkbutton(sim, text="Incident", bg=THEME["card"],
-                       variable=self.incident_var).pack(side=tk.LEFT)
 
     # ─────────────────────────────────────────────────────────────
     # SENSORS & LOGIC
@@ -344,7 +323,7 @@ class OwnerView:
                  wraplength=260).pack(anchor="w", padx=18, pady=(4, 16))
 
     # ─────────────────────────────────────────────────────────────
-    # UPDATE METHODS (called by controller)
+    # UPDATE METHODS
     # ─────────────────────────────────────────────────────────────
     def update_lights(self, on: bool):
         self.lbl_lightline.config(
@@ -375,8 +354,3 @@ class OwnerView:
             frac = min(1.0, max(0.0, crowd / 120))
             width = int(frac * 400)
             self.occ_canvas.coords(self.occ_bar, 0, 0, width, 10)
-
-        self.lbl_incident.config(
-            text="None" if ok else "Alert",
-            fg=THEME["ok"] if ok else THEME["alert"]
-        )
