@@ -2,9 +2,9 @@ import sys
 sys.dont_write_bytecode = True #get rid and stop the creation of .pyc files
 
 import tkinter as tk
-from model import DashboardModel
-from view import DashboardView
-from controller import DashboardController
+from cityCouncil_model import DashboardModel
+from cityCouncil_view import DashboardView
+from cityCouncil_controller import DashboardController
 
 
 def main():
@@ -16,13 +16,13 @@ def main():
     root.configure(bg='#f8f9fd')
     
     # Create MVC components
-    model = DashboardModel('barsData.json')
-    view = DashboardView(root)
-    controller = DashboardController(model, view)
+    cityCouncil_model = DashboardModel('CC_barsData.json')
+    cityCouncil_view = DashboardView(root)
+    cityCouncil_controller = DashboardController(cityCouncil_model, cityCouncil_view)
     
     # Auto-refresh every 5 seconds (5000 milliseconds)
     def auto_refresh():
-        model.refresh_data()
+        cityCouncil_model.refresh_data()
         root.after(5000, auto_refresh)
     
     # Start auto-refresh

@@ -1,5 +1,5 @@
-from model import DashboardModel
-from view import DashboardView
+from cityCouncil_model import DashboardModel
+from cityCouncil_view import DashboardView
 
 
 class DashboardController:
