@@ -49,6 +49,9 @@ class AppView(tk.Frame):
         if self._on_submit:
             self._on_submit()
 
+    def _on_create_account_click(self):
+        self
+
     def _on_field_change_event(self, _e=None):
         if self._on_field_change:
             self._on_field_change()
