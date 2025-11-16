@@ -1,20 +1,15 @@
-"""
-View: Handles UI rendering
-File: view.py
-"""
 import tkinter as tk
 from tkinter import ttk
 
-
 class DashboardView(tk.Frame):
-    """View: Handles UI rendering"""
     
+    #main card 
     def __init__(self, parent):
         super().__init__(parent, bg='#f8f9fd')
         self.pack(fill=tk.BOTH, expand=True)
         
         # Colors
-        self.bg_dark = '#0d70d5'
+        self.bg_primary = '#5dade2'  # Blue color for header
         self.bg_light = '#34495e'
         self.card_bg = '#ecf0f1'
         self.blue = '#0d70d5'
@@ -24,49 +19,35 @@ class DashboardView(tk.Frame):
         
         self.create_widgets()
     
+    #Create UI Commponents
     def create_widgets(self):
-        """Create all UI components"""
-        # Header
-        header = tk.Frame(self, bg=self.bg_dark, height=100)
+        # Header - Blue "Smart City City Council"
+        header = tk.Frame(self, bg=self.bg_primary, height=100)
         header.pack(fill=tk.X, padx=20, pady=(20, 10))
         header.pack_propagate(False)
         
-        title_label = tk.Label(
-            header,
-            text="City Council Dashboard",
-            font=('Arial', 28, 'bold'),
-            bg=self.bg_dark,
-            fg='white'
-        )
-        title_label.pack(side=tk.LEFT, pady=20)
-        
-        # Main content area
-        content = tk.Frame(self, bg=self.bg_dark)
-        content.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
-        
-        # Blue header card
-        self.blue_card = tk.Frame(content, bg=self.blue, height=80)
-        self.blue_card.pack(fill=tk.X, pady=(0, 20))
-        self.blue_card.pack_propagate(False)
-        
-        blue_left = tk.Frame(self.blue_card, bg=self.blue)
-        blue_left.pack(side=tk.LEFT, padx=20, pady=15)
+        header_left = tk.Frame(header, bg=self.bg_primary)
+        header_left.pack(side=tk.LEFT, padx=20, pady=15)
         
         tk.Label(
-            blue_left,
+            header_left,
             text="Smart City",
             font=('Arial', 10),
-            bg=self.blue,
+            bg=self.bg_primary,
             fg='white'
         ).pack(anchor=tk.W)
         
         tk.Label(
-            blue_left,
+            header_left,
             text="City Council",
             font=('Arial', 18, 'bold'),
-            bg=self.blue,
+            bg=self.bg_primary,
             fg='white'
         ).pack(anchor=tk.W)
+        
+        # Main content area
+        content = tk.Frame(self, bg='#f8f9fd')
+        content.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
         
         # Info text
         info_frame = tk.Frame(content, bg=self.card_bg)
@@ -81,8 +62,8 @@ class DashboardView(tk.Frame):
             pady=15
         ).pack()
         
-        # Statistics cards
-        stats_frame = tk.Frame(content, bg=self.bg_dark)
+        # Statistics cards with spacing matching bg
+        stats_frame = tk.Frame(content, bg='#f8f9fd')
         stats_frame.pack(fill=tk.X, pady=(0, 20))
         
         self.stat_cards = {}
@@ -99,7 +80,7 @@ class DashboardView(tk.Frame):
             self.stat_cards[key] = card
         
         # Bottom section
-        bottom = tk.Frame(content, bg=self.bg_dark)
+        bottom = tk.Frame(content, bg='#f8f9fd')
         bottom.pack(fill=tk.BOTH, expand=True)
         
         # Left: Bars list
@@ -207,8 +188,8 @@ class DashboardView(tk.Frame):
         )
         self.refresh_btn.pack(fill=tk.X, padx=15, pady=15, side=tk.BOTTOM)
     
+    #Statistics card
     def create_stat_card(self, parent, label, value, color):
-        """Create a statistics card"""
         card = tk.Frame(parent, bg='white', relief=tk.FLAT)
         
         tk.Label(
@@ -234,7 +215,7 @@ class DashboardView(tk.Frame):
         return card
     
     def create_threshold_item(self, parent, title, description):
-        """Create a threshold information item"""
+        #Create a threshold information item
         frame = tk.Frame(parent, bg=self.card_bg)
         frame.pack(fill=tk.X, padx=15, pady=8)
         
@@ -257,7 +238,7 @@ class DashboardView(tk.Frame):
         ).pack(anchor=tk.W, pady=(2, 0))
     
     def create_bar_card(self, parent, bar_data):
-        """Create a bar venue card"""
+        #Create a bar venue card
         status_colors = {
             'alert': self.alert_red,
             'warning': self.warning_yellow,
@@ -403,13 +384,14 @@ class DashboardView(tk.Frame):
         
         return card
     
+        #Update statistics cards
     def update_statistics(self, stats):
-        """Update statistics cards"""
         self.stat_cards['total'].value_label.config(text=str(stats.get('total', 0)))
         self.stat_cards['alerts'].value_label.config(text=str(stats.get('alerts', 0)))
         self.stat_cards['warnings'].value_label.config(text=str(stats.get('warnings', 0)))
         self.stat_cards['normal'].value_label.config(text=str(stats.get('normal', 0)))
     
+    #update bars list
     def update_bars_list(self, bars, error_message=None):
         """Update the bars list"""
         # Clear existing bars
