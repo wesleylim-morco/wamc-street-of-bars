@@ -1,9 +1,10 @@
-# owner_controller.py
 from typing import Optional
+from tkinter import messagebox
 
 from owner_model import OwnerModel
 from owner_view import OwnerView
 from owner_sources import DataSaver
+
 
 class OwnerController:
     def __init__(self, model: OwnerModel, view: OwnerView, hub: Optional[None] = None):
@@ -11,72 +12,86 @@ class OwnerController:
         self.view = view
         self.hub = hub
 
-        #  Create saver instance
+        # JSON logger
         self.saver = DataSaver()
 
-        # ---- Safe binding of buttons ----
-        if hasattr(self.view, "apply_btn") and self.view.apply_btn:
+        # Bind apply + reset
+        if hasattr(self.view, "apply_btn"):
             self.view.apply_btn.config(command=self.apply_inputs)
 
-        if hasattr(self.view, "reset_btn") and self.view.reset_btn:
+        if hasattr(self.view, "reset_btn"):
             self.view.reset_btn.config(command=self.reset_inputs)
 
-        # ---- Subscribe to model changes ----
+        # Bind Notify Floor Staff button
+        if hasattr(self.view, "notify_btn"):
+            self.view.notify_btn.config(command=self.notify_staff)
+
+        # Subscribe to model
         self.model.add_observer(self.on_model)
 
-        # ---- Initial UI update ----
+        # Initial update
         self.on_model()
 
-
-    # UI → Model (Apply / Reset)
+    # ---------------------------------------------------------
+    # APPLY INPUTS
+    # ---------------------------------------------------------
     def apply_inputs(self):
-        """Read values from UI → update model → save JSON."""
         try:
             ldr = int(self.view.ldr_scale.get())
             air = int(self.view.air_scale.get())
             crowd = int(self.view.crowd_spin.get())
-            incident = bool(self.view.incident_var.get())
 
             # Update model
             self.model.set_ldr(ldr)
             self.model.set_air(air)
-            self.model.set_camera(
-                crowd=crowd,
-                incident=incident
-            )
+            self.model.set_camera(crowd=crowd)
 
-            # Save to JSON log
+            # Save to log
             self.saver.save({
                 "ldr": ldr,
                 "air": air,
-                "crowd": crowd,
-                "incident": incident
+                "crowd": crowd
             })
 
         except Exception as e:
             print("apply_inputs error:", e)
 
+    # ---------------------------------------------------------
+    # RESET INPUTS
+    # ---------------------------------------------------------
     def reset_inputs(self):
-        """Reset sliders and apply."""
         try:
             self.view.ldr_scale.set(20)
             self.view.air_scale.set(80)
             self.view.crowd_spin.delete(0, "end")
             self.view.crowd_spin.insert(0, "10")
-            self.view.incident_var.set(False)
 
             self.apply_inputs()
         except Exception as e:
             print("reset_inputs error:", e)
 
     # ---------------------------------------------------------
-    # Model → UI updates
+    # NOTIFY STAFF
+    # ---------------------------------------------------------
+    def notify_staff(self):
+        try:
+            messagebox.showinfo("Notification Sent", "Floor staff were notified.")
+
+            # Log notification
+            self.saver.save({
+                "event": "floor_staff_notified"
+            })
+
+        except Exception as e:
+            print("notify_staff error:", e)
+
+    # ---------------------------------------------------------
+    # MODEL → UI updates
     # ---------------------------------------------------------
     def on_model(self):
-        """Update UI whenever model changes."""
         try:
             self.view.update_lights(self.model.lights_on)
             self.view.update_air(self.model.air_status)
-            self.view.update_cam(not self.model.cam.alert)
+            self.view.update_cam(True)
         except Exception as e:
             print("on_model error:", e)
