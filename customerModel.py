@@ -1,8 +1,7 @@
 import json  # Import json library to read JSON files
 
 class customerModel:
-    """This class handles all the data related to the bars
-    Now it reads data from a JSON file instead of hardcoding it"""
+    
     
     def __init__(self):
         # Load bars data from JSON file
