@@ -18,11 +18,8 @@ class customerController:
         # Create a card for each bar
         for index, bar in enumerate(bars):
             self.view.create_bar_card(bar, lambda i=index: self.view_details(i))
-    
+
     def view_details(self, bar_index):
-        
-        bar = self.model.get_bar(bar_index)  # Get bar data from model
+        bar = self.model.get_bar(bar_index)
         if bar:
-            # Show a message with bar name
-            # In a real app, this would open a new window with details
-            print(f"View details for: {bar['name']}")
+            self.view.open_details_window(bar)
