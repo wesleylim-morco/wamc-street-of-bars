@@ -1,7 +1,7 @@
 import tkinter as tk
+from tkinter import messagebox, simpledialog
 from typing import Callable
 from police_model import Camera
-
 
 # Darken on hover
 def darken_color(hex_color, factor=0.85):
@@ -14,10 +14,12 @@ def darken_color(hex_color, factor=0.85):
     b = int(b * factor)
     return f"#{r:02x}{g:02x}{b:02x}"
 
-def add_hover_darkening(widget,normal_color,factor=0.85):
+
+def add_hover_darkening(widget, normal_color, factor=0.85):
     darker = darken_color(normal_color, factor)
-    widget.bind("<Enter>",lambda e: widget.config(bg=darker))
-    widget.bind("<Leave>", lambda e : widget.config(bg=normal_color))
+    widget.bind("<Enter>", lambda e: widget.config(bg=darker))
+    widget.bind("<Leave>", lambda e: widget.config(bg=normal_color))
+
 
 class SurveillanceView:
     def __init__(self, root: tk.Tk):
@@ -47,11 +49,12 @@ class SurveillanceView:
         self.camera_address_label = None
         self.camera_status_label = None
         self.alerts_tab_label = None
+        self.alerts_display = None
 
         self.create_widgets()
 
     def create_widgets(self):
-
+        # Header
         header = tk.Frame(self.root, bg=self.primary_blue, height=80)
         header.pack(fill=tk.X, padx=20, pady=20)
         header.pack_propagate(False)
@@ -65,14 +68,16 @@ class SurveillanceView:
                  bg=self.primary_blue, fg="white").pack(anchor="w")
 
         # Alert button
-        alert_btn = tk.Frame(header, bg=self.red, height=40)
-        alert_btn.pack(side=tk.RIGHT, padx=20)
-        self.alerts_button_label = tk.Label(alert_btn, text="🔔 3 Alerts",
+        alert_btn_frame = tk.Frame(header, bg=self.red, height=40)
+        alert_btn_frame.pack(side=tk.RIGHT, padx=20)
+        self.alerts_button_label = tk.Label(alert_btn_frame, text="🔔 3 Alerts",
                                             font=("Arial", 14, "bold"),
-                                            bg=self.red, fg="white", padx=20, pady=8)
+                                            bg=self.red, fg="white", padx=20, pady=8,
+                                            cursor="hand2")
         self.alerts_button_label.pack()
         add_hover_darkening(self.alerts_button_label, self.red)
 
+        # Subtitle
         subtitle_frame = tk.Frame(self.root, bg=self.card_bg, height=60)
         subtitle_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
         subtitle_frame.pack_propagate(False)
@@ -85,9 +90,12 @@ class SurveillanceView:
         stats_frame = tk.Frame(self.root, bg=self.bg_color)
         stats_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
 
-        self.camera_count_label = self.create_stat_card(stats_frame, "📷", "0", "Cameras", self.primary_blue)
-        self.active_count_label = self.create_stat_card(stats_frame, "●", "0", "Active", self.green)
-        self.alerts_count_label = self.create_stat_card(stats_frame, "●", "0", "Total Alerts", self.orange)
+        self.camera_count_label = self.create_stat_card(stats_frame, "📷", "0", "Cameras",
+                                                        self.primary_blue, clickable=True)
+        self.active_count_label = self.create_stat_card(stats_frame, "●", "0", "Active",
+                                                        self.green, clickable=True)
+        self.alerts_count_label = self.create_stat_card(stats_frame, "●", "0", "Total Alerts",
+                                                        self.orange, clickable=True)
 
         # Main content area
         content_frame = tk.Frame(self.root, bg=self.bg_color)
@@ -150,6 +158,7 @@ class SurveillanceView:
                                             padx=12, pady=5)
         self.camera_status_label.pack(side=tk.RIGHT)
 
+        # Video frame
         video_frame = tk.Frame(left_panel, bg=self.dark_bg, height=400)
         video_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
         video_frame.pack_propagate(False)
@@ -183,6 +192,7 @@ class SurveillanceView:
         tk.Label(right_panel, text="Operational Cues", font=("Arial", 16, "bold"),
                  bg=self.card_bg, fg=self.text_dark).pack(anchor="w", padx=20, pady=20)
 
+        # Status section
         status_frame = tk.Frame(right_panel, bg=self.card_bg)
         status_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
 
@@ -198,21 +208,31 @@ class SurveillanceView:
                  bg=self.card_bg, fg=self.text_light).pack(side=tk.LEFT)
 
         # Alerts section
-        alerts_frame = tk.Frame(right_panel, bg=self.card_bg)
-        alerts_frame.pack(fill=tk.X, padx=20)
+        alerts_header_frame = tk.Frame(right_panel, bg=self.card_bg)
+        alerts_header_frame.pack(fill=tk.X, padx=20)
 
-        tk.Label(alerts_frame, text="⚠ Alerts", font=("Arial", 11, "bold"),
+        tk.Label(alerts_header_frame, text="⚠ Recent Alerts", font=("Arial", 11, "bold"),
                  bg=self.card_bg, fg="#f39c12").pack(anchor="w")
 
-        tk.Label(alerts_frame,
-                 text="Incidents flagged by analytics — prioritize feeds\nwith red borders",
-                 font=("Arial", 9), bg=self.card_bg, fg=self.text_light,
-                 justify=tk.LEFT).pack(anchor="w", padx=20, pady=5)
+        # Scrollable alerts display
+        alerts_container = tk.Frame(right_panel, bg=self.card_bg)
+        alerts_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
 
-    def create_stat_card(self, parent, icon, number, label, color):
+        self.alerts_display = tk.Text(alerts_container, height=15, width=35,
+                                      font=("Arial", 9), bg=self.card_bg,
+                                      fg=self.text_dark, wrap=tk.WORD,
+                                      relief=tk.FLAT)
+        self.alerts_display.pack(fill=tk.BOTH, expand=True)
+        self.alerts_display.config(state=tk.DISABLED)
+
+    def create_stat_card(self, parent, icon, number, label, color, clickable=False):
         card = tk.Frame(parent, bg=self.card_bg, width=360, height=120)
         card.pack(side=tk.LEFT, expand=True, fill=tk.BOTH, padx=5)
         card.pack_propagate(False)
+
+        if clickable:
+            card.config(cursor="hand2")
+            add_hover_darkening(card, self.card_bg, factor=0.95)
 
         tk.Label(card, text=icon, font=("Arial", 20),
                  bg=self.card_bg, fg=color).pack(pady=(20, 5))
@@ -243,6 +263,23 @@ class SurveillanceView:
         else:
             self.camera_status_label.config(text="● inactive", bg="#f5f5f5", fg=self.text_light)
 
+    def update_alerts_display(self, alerts):
+        # Update the alerts panel
+        self.alerts_display.config(state=tk.NORMAL)
+        self.alerts_display.delete(1.0, tk.END)
+
+        if not alerts:
+            self.alerts_display.insert(tk.END, "No alerts at this time.\n")
+        else:
+            for alert in alerts:
+                alert_text = f"[{alert.alert_type.upper()}] Camera {alert.camera_id}\n"
+                alert_text += f"{alert.message}\n"
+                alert_text += f"{alert.timestamp}\n"
+                alert_text += "-" * 35 + "\n\n"
+                self.alerts_display.insert(tk.END, alert_text)
+
+        self.alerts_display.config(state=tk.DISABLED)
+
     def update_time(self, time_str: str):
         self.time_label.config(text=time_str)
 
@@ -251,3 +288,20 @@ class SurveillanceView:
 
     def bind_alerts_tab(self, callback: Callable):
         self.alerts_tab_label.bind("<Button-1>", lambda e: callback())
+
+    def bind_alerts_button(self, callback: Callable):
+        self.alerts_button_label.bind("<Button-1>", lambda e: callback())
+
+    def bind_camera_card_click(self, callback: Callable):
+        # Make camera count card clickable
+        parent = self.camera_count_label.master
+        parent.bind("<Button-1>", lambda e: callback())
+
+    def bind_active_card_click(self, callback: Callable):
+        parent = self.active_count_label.master
+        parent.bind("<Button-1>", lambda e: callback())
+
+    def bind_alert_card_click(self, callback: Callable):
+        parent = self.alerts_count_label.master
+        parent.bind("<Button-1>", lambda e: callback())
+
