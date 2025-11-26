@@ -74,3 +74,43 @@ class DashboardModel:
             return "Moderate"
         else:
             return "Safe"
+        
+    #Sprint 3: Alerts function
+    def check_for_alerts(self, data):
+        """
+        Checks the given data for any readings that exceed safe thresholds.
+        
+        :param data: The list of sensor readings (e.g., from CC_barsData.json).
+        :return: A list of alert dictionaries, or an empty list if none.
+        """
+        ALERTS_THRESHOLD = {
+            "noise": 85,  # dB
+            "temperature": 30 # Celsius
+        }
+        
+        alerts = []
+        for record in data:
+            bar_id = record.get('id')
+            bar_name = record.get('name', 'Unknown Location')
+            noise = record.get('noise_level', 0)
+            temp = record.get('temperature', 0)
+
+            if noise > ALERTS_THRESHOLD["noise"]:
+                alerts.append({
+                    "id": f"{bar_id}_noise",
+                    "location": bar_name,
+                    "type": "Noise Violation",
+                    "value": f"{noise} dB (>{ALERTS_THRESHOLD['noise']} dB)",
+                    "acknowledged": False
+                })
+
+            if temp > ALERTS_THRESHOLD["temperature"]:
+                alerts.append({
+                    "id": f"{bar_id}_temp",
+                    "location": bar_name,
+                    "type": "Temperature Violation",
+                    "value": f"{temp}°C (>{ALERTS_THRESHOLD['temperature']}°C)",
+                    "acknowledged": False
+                })
+                
+        return alerts

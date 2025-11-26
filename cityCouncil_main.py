@@ -31,6 +31,14 @@ def main():
     # Start main loop
     root.mainloop()
 
+def check_for_alerts_periodically(controller):
+    """
+    Calls the controller's check_alerts method and reschedules itself.
+    """
+    controller.check_alerts()
+    # Schedule the function to run again in 5000 milliseconds (5 seconds)
+    # The 'view' object must be the Tkinter root/main window
+    main.after(5000, lambda: check_for_alerts_periodically(controller))
 
 if __name__ == "__main__":
     main()

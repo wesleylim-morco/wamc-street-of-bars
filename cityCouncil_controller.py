@@ -73,3 +73,88 @@ class DashboardController:
             bars = self.model.get_bars(filter_status=self.current_filter)
         
         self.view.update_bars_list(bars, self.model.error_message)
+
+    #Sprint 3: 
+    # In cityCouncil_controller.py
+
+# Assuming your main class is CityCouncilController
+import time
+
+class CityCouncilController:
+    # ... (Your existing __init__ method) ...
+    def __init__(self, model, view):
+        self.model = model
+        self.view = view
+        self.active_alerts = [] # To store the current list of alerts
+        # Link UI actions to controller methods
+        self.view.set_search_command(self.handle_search)
+        self.view.set_alerts_command(self.show_all_alerts)
+        self.view.set_popup_ack_command(self.acknowledge_alert)
+        # Start continuous alert checking (will be called from main.py)
+        
+    def handle_search(self, query):
+        """Handles the search logic and updates the view."""
+        # This is a simplified search (e.g., search by bar name)
+        all_data = self.model.load_data() # Assuming this loads all data from the JSON
+        
+        if not query:
+            # If search is empty, show all data
+            self.view.update_dashboard_data(all_data)
+            return
+
+        # Simple case-insensitive search by 'name' key
+        filtered_data = [
+            record for record in all_data
+            if query.lower() in record.get('name', '').lower()
+        ]
+        
+        self.view.update_dashboard_data(filtered_data)
+        
+    def check_alerts(self):
+        """Periodically checks the model for new alerts and updates the view."""
+        current_data = self.model.load_data() 
+        new_alerts = self.model.check_for_alerts(current_data)
+        
+        # Determine which alerts are truly new (not in active_alerts)
+        new_unseen_alerts = [
+            alert for alert in new_alerts 
+            if alert['id'] not in [a['id'] for a in self.active_alerts]
+        ]
+
+        if new_unseen_alerts:
+            self.active_alerts = new_alerts # Update the list of active alerts
+            # Trigger the main visual pop-up for the *first* new alert
+            first_new_alert = new_unseen_alerts[0]
+            self.view.display_central_popup_alert(first_new_alert)
+            # Update the main dashboard color/status to indicate an alert
+            self.view.set_alert_status(True)
+        elif new_alerts and not self.active_alerts:
+             # Case where alerts exist, but the system just started or was reset
+            self.active_alerts = new_alerts 
+            self.view.set_alert_status(True)
+        elif not new_alerts:
+            # No alerts active
+            self.active_alerts = []
+            self.view.set_alert_status(False)
+            
+        return len(new_alerts) > 0 # Return True if any alerts are active
+
+    def show_all_alerts(self):
+        """Displays a full list of all active alerts."""
+        if self.active_alerts:
+            # In a real app, you would pass a formatted list to the view
+            self.view.display_alerts_window(self.active_alerts)
+        else:
+            self.view.display_no_alerts_message()
+
+    def acknowledge_alert(self, alert_id):
+        """Marks an alert as acknowledged (for the popup)."""
+        # For simplicity, we just clear the list and reset the status
+        # In a production app, you would only mark the specific alert as acknowledged
+        self.active_alerts = []
+        self.view.set_alert_status(False)
+        self.view.hide_central_popup_alert()
+        self.view.update_dashboard_data(self.model.load_data())
+        print(f"Alert {alert_id} acknowledged.")
+
+    # ... (Your other existing methods) ...

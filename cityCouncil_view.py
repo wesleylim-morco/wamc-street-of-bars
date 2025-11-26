@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
+from tkinter import messagebox
 
 class DashboardView(tk.Frame):
     
@@ -18,6 +19,17 @@ class DashboardView(tk.Frame):
         self.normal_green = '#27ae60'
         
         self.create_widgets()
+
+        # Sprint 3: dashboard state and controller callback placeholders
+        self.alert_status_var = tk.BooleanVar(value=False)
+        self._search_command = None
+        self._alerts_command = None
+        self._acknowledge_command = None
+        self.acknowledge_command = None
+
+        # --- NEW: UI Elements Setup ---
+        self._setup_top_bar()
+        self._setup_main_dashboard()
     
     #Create UI Commponents
     def create_widgets(self):
@@ -416,3 +428,147 @@ class DashboardView(tk.Frame):
         # Add new bars
         for bar in bars:
             self.create_bar_card(self.bars_frame, bar)
+
+    #Sprint 3
+    def _setup_top_bar(self):
+        """Creates the search bar and alerts button at the top right."""
+        top_frame = tk.Frame(self, bg='lightgray')
+        top_frame.pack(fill='x', padx=10, pady=5)
+        
+        # Spacer on the left to push elements right
+        tk.Label(top_frame, text="", bg='lightgray').pack(side='left', expand=True) 
+
+        # 1. Search Icon/Input (Placeholder)
+        search_frame = tk.Frame(top_frame, bg='lightgray')
+        search_frame.pack(side='right', padx=10)
+        
+        # Search Icon (using a text placeholder for a real icon)
+        tk.Label(search_frame, text="🔍", font=('Arial', 14)).pack(side='left')
+        
+        self.search_entry = tk.Entry(search_frame, width=20)
+        self.search_entry.pack(side='left', padx=5)
+        # Bind <Return> key (Enter) to trigger the search via the callback set by controller
+        def _on_search(event=None):
+            cmd = getattr(self, '_search_command', None)
+            if callable(cmd):
+                cmd(self.search_entry.get())
+        self.search_entry.bind('<Return>', _on_search)
+
+        # 2. Alerts Button
+        self.alerts_button = tk.Button(
+            top_frame,
+            text="🚨 Alerts (0)",
+            command=lambda: (self._alerts_command() if callable(getattr(self, '_alerts_command', None)) else None),
+            bg='white',
+            fg='black'
+        )
+        self.alerts_button.pack(side='right', padx=10)
+        
+    def _setup_main_dashboard(self):
+        """Sets up the main area and status indicator."""
+        # The main display area (where the bars data is shown)
+        self.main_dashboard_frame = tk.Frame(self, bg='white', relief='sunken', bd=2)
+        self.main_dashboard_frame.pack(fill='both', expand=True, padx=10, pady=5)
+        
+        # Example of a key indicator that changes color
+        self.status_label = tk.Label(
+            self.main_dashboard_frame, 
+            text="SYSTEM STATUS: NORMAL", 
+            font=('Arial', 16, 'bold'),
+            bg='green',
+            fg='white',
+            pady=10
+        )
+        self.status_label.pack(fill='x', padx=20, pady=20)
+        
+        # ... (Your existing code to display bar data, e.g., a Listbox, Canvas, or Matplotlib charts) ...
+
+
+    # --- NEW: Controller Binding Methods ---
+    def set_search_command(self, command):
+        """Binds the search entry to the controller method."""
+        # Store the search callback; the entry's <Return> handler will call this
+        self._search_command = command
+        return None
+        
+    def set_alerts_command(self, command):
+        """Binds the alerts button to the controller method."""
+        self._alerts_command = command
+        # Update button with provided command immediately
+        try:
+            self.alerts_button.config(command=command)
+        except Exception:
+            pass
+
+    def set_popup_ack_command(self, command):
+        """Saves the acknowledgment command for the pop-up."""
+        self.acknowledge_command = command
+        self._acknowledge_command = command
+        
+        
+    # --- NEW: Alert Handling Methods ---
+    def set_alert_status(self, is_alert_active):
+        """
+        Changes the color and text of the main dashboard status indicator.
+        """
+        self.alert_status_var.set(is_alert_active)
+        if is_alert_active:
+            # Change the main background or a key element color
+            self.status_label.config(text="SYSTEM STATUS: ALERT! 🚨", bg='red')
+            self.alerts_button.config(text="🚨 Alerts (NEW)", bg='yellow', fg='red')
+        else:
+            self.status_label.config(text="SYSTEM STATUS: NORMAL", bg='green')
+            self.alerts_button.config(text="🚨 Alerts (0)", bg='white', fg='black')
+        
+    def display_central_popup_alert(self, alert_data):
+        """
+        Displays a central, modal pop-up window for immediate, critical alerts.
+        """
+        # Prevent multiple popups
+        if hasattr(self, 'popup_window') and self.popup_window.winfo_exists():
+            return 
+            
+        self.popup_window = tk.Toplevel(self)
+        self.popup_window.title("CRITICAL ALERT")
+        # Center the window on the screen
+        self.popup_window.geometry(f"400x200+{self.winfo_x() + 100}+{self.winfo_y() + 100}")
+        self.popup_window.grab_set() # Makes it modal
+        
+        # Display content
+        tk.Label(self.popup_window, text="IMMEDIATE ATTENTION REQUIRED!", font=('Arial', 14, 'bold'), fg='red').pack(pady=10)
+        tk.Label(self.popup_window, text=f"Location: {alert_data['location']}").pack()
+        tk.Label(self.popup_window, text=f"Type: {alert_data['type']}").pack()
+        tk.Label(self.popup_window, text=f"Value: {alert_data['value']}").pack()
+        
+        # Acknowledge button
+        tk.Button(
+            self.popup_window, 
+            text="ACKNOWLEDGE & CLEAR ALERT", 
+            command=lambda: self.acknowledge_command(alert_data['id']),
+            bg='red', 
+            fg='white', 
+            font=('Arial', 10, 'bold')
+        ).pack(pady=15)
+        
+    def hide_central_popup_alert(self):
+        """Closes the central pop-up."""
+        if hasattr(self, 'popup_window') and self.popup_window.winfo_exists():
+            self.popup_window.grab_release()
+            self.popup_window.destroy()
+
+    def display_alerts_window(self, alerts):
+        """Displays a simple list of all active alerts (for the Alerts Button)."""
+        alert_list = "\n".join([
+            f"- {a['location']}: {a['type']} ({a['value']})" 
+            for a in alerts
+        ])
+        messagebox.showinfo(
+            "Active Alerts", 
+            f"Total Active Alerts: {len(alerts)}\n\n{alert_list}"
+        )
+
+    def display_no_alerts_message(self):
+        """Displays a message when the user checks for alerts and none are active."""
+        messagebox.showinfo("No Active Alerts", "All systems are currently within safe limits. No active alerts.")
+
+    # ... (Your existing methods for updating the dashboard, e.g., update_dashboard_data) ...
