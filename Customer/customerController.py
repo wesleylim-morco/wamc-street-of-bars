@@ -47,36 +47,24 @@ class customerController:
 
         return None
     
-        def monitor_air_quality(self):
-            """
-            Periodically pull (simulated) live data from the model,
-            check air quality for each bar, and send a notification
-            only when the AQI crosses the threshold (80) from below.
-            """
+    def monitor_air_quality(self):
+        """
+        Periodically pull (simulated) live data from the model,
+        check air quality for each bar, and send a notification
+        only when the AQI crosses the threshold (80) from below.
+        """
 
-            # In the future, this will read real sensor data
-            bars = self.model.refresh_from_sensors()
-
-            ALERT_THRESHOLD = 80
-
-            for bar in bars:
-                bar_name = bar.get("name", "Unknown bar")
-                raw_aqi = bar.get("air_quality")
-                aqi_value = self._extract_aqi_value(raw_aqi)
-
-                if aqi_value is None:
-                    continue
-
-                # Last known "high/low" state for this bar
-                was_high = self._aqi_high_state.get(bar_name, False)
-                is_high = aqi_value >= ALERT_THRESHOLD
-
-                # Trigger alert only on transition from low -> high
-                if is_high and not was_high:
-                    self.view.show_air_quality_alert(bar_name, aqi_value)
-
-                # Persist current state
-                self._aqi_high_state[bar_name] = is_high
-
-            # Re-schedule the next check (simulate continuous sensor updates)
-            self.view.window.after(3000, self.monitor_air_quality)
+        # In the future, this will read real sensor data
+        bars = self.model.refresh_from_json()
+        
+        for index, bar in enumerate(bars):
+            aqi = self._extract_aqi_value(bar.get('air_quality'))
+            if aqi is not None and aqi >= 80:
+                if not self._aqi_high_state.get(index, False):
+                    self._aqi_high_state[index] = True
+                    self.view.show_air_quality_notification(bar.get('name'), aqi)
+            else:
+                self._aqi_high_state[index] = False
+        
+        # Schedule next check
+        self.view.window.after(3000, self.monitor_air_quality)

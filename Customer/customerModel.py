@@ -1,4 +1,5 @@
 import json  # Import json library to read JSON files
+import os
 
 class customerModel:
     
@@ -6,25 +7,32 @@ class customerModel:
     def __init__(self):
         # Load bars data from JSON file
         self.bars = self.load_bars_from_json()
+
+    def _json_base_dir(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        return os.path.abspath(os.path.join(here, "..", "Json Data"))
     
     def load_bars_from_json(self):
-        """Read the bars data from bars_data.json file"""
+        """Read the bars data from test_bars.json file"""
         try:
-            # Open the JSON file
-            with open('test_bars.json', 'r', encoding='utf-8') as file:
-                # Read and parse the JSON data
+            json_dir = self._json_base_dir()
+            json_path = os.path.join(json_dir, "test_bars.json")
+
+            with open(json_path, 'r', encoding='utf-8') as file:
                 data = json.load(file)
-                # Return the list of bars
-                return data['bars']
+
+            return data.get('bars', [])
         except FileNotFoundError:
-            # If file doesn't exist, show error and return empty list
-            print("Error: bars_data.json file not found!")
+            print("JSON file not found.")
             return []
         except json.JSONDecodeError:
-            # If JSON file has errors, show message and return empty list
-            print("Error: Invalid JSON format in bars_data.json!")
+            print("Error decoding JSON file.")
             return []
-    
+        except Exception as e:
+            print(f"Unexpected error loading JSON: {e}")
+            return []
+
+
     def get_all_bars(self):
         """Return all bars"""
         return self.bars
@@ -75,11 +83,12 @@ class customerModel:
     def save_bars_to_json(self):
         """Save the current bars data back to JSON file"""
         try:
-            # Open file for writing
-            with open('bars_data.json', 'w', encoding='utf-8') as file:
-                # Create dictionary with bars list
+            json_dir = self._json_base_dir()
+            os.makedirs(json_dir, exist_ok=True)
+            json_path = os.path.join(json_dir, "bars_data.json")
+
+            with open(json_path, 'w', encoding='utf-8') as file:
                 data = {'bars': self.bars}
-                # Write to file with nice formatting (indent=2)
                 json.dump(data, file, indent=2, ensure_ascii=False)
             print("Data saved successfully!")
         except Exception as e:
