@@ -1,4 +1,4 @@
-from mapModel import BarModel
+from mapModel import mapModel
 from mapView import MapView
 
 
@@ -7,7 +7,7 @@ class MapController:
 
     def __init__(self, root):
         self.root = root
-        self.model = BarModel()
+        self.model = mapModel()
         self.view = MapView(root, self.model)
 
         self.model.update_bars()
