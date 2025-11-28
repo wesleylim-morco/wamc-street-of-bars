@@ -29,6 +29,19 @@ class customerModel:
         """Return all bars"""
         return self.bars
     
+    def refresh_from_json(self):
+        """
+        Placeholder for live sensor integration.
+
+        In the future:
+        - Read each sensor
+        - Update self.bars[i]['air_quality'] with the new value
+        - Optionally update other metrics
+
+        For now, it simply returns the current bars array.
+        """
+        return self.bars
+    
     def get_bar(self, index):
         """Return a specific bar by index (0, 1, 2, ...)"""
         if index < len(self.bars):
