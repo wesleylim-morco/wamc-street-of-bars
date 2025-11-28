@@ -1,4 +1,3 @@
-
 import tkinter as tk
 
 def _safe_destroy(win):
@@ -9,7 +8,7 @@ def _safe_destroy(win):
 
 def go_to_register(current_window):
     _safe_destroy(current_window)
-    from registerApp import main as open_register
+    from Register.registerApp import main as open_register
     open_register()
 
 def go_to_login(current_window):
@@ -23,24 +22,24 @@ def go_to_role_home(current_window, role: str):
     role_key = (role or "").strip().lower()
 
     if role_key == "customer":
-        from customerController import customerController
+        from Customer.customerController import customerController
         root = tk.Tk()
         customerController(root)
         root.mainloop()
         return
 
     if role_key == "bar owner":
-        from owner_main import main as owner_main
+        from BarOwner.owner_main import main as owner_main
         owner_main()
         return
 
     if role_key == "police officer":
-        from police_main import main as police_main
+        from PoliceOfficer.police_main import main as police_main
         police_main()
         return
 
     if role_key in {"city council", "council", "city_council"}:
-        from cityCouncil_main import main as council_main
+        from CityCouncil.cityCouncil_main import main as council_main
         council_main()
         return
 

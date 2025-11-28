@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import font as tkfont
+from tkinter import messagebox
 
 class customerView:
 
@@ -17,6 +18,17 @@ class customerView:
         self.create_header() 
         self.create_subtitle() 
         self.create_scrollable_content_area()
+
+    def show_air_quality_notification(self, bar_name, air_value):
+        """
+        Show a pop-up warning when air quality crosses the threshold.
+        Triggered by the controller when AQI >= 80.
+        """
+        messagebox.showwarning(
+            "Air Quality Alert",
+            f"Air quality at {bar_name} is {air_value} AQI.\n"
+            "Conditions are poor, consider taking precautions."
+        )
     
     def setup_fonts(self):
     
