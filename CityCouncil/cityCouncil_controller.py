@@ -1,5 +1,9 @@
 from cityCouncil_model import DashboardModel
 from cityCouncil_view import DashboardView
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+from mapMain import open_map
 
 
 class DashboardController:
@@ -9,6 +13,8 @@ class DashboardController:
         self.model = model
         self.view = view
         self.current_filter = 'all'
+
+        self.view.map_button.config(command=self.open_map_window)
         
         # Connect model to view
         self.model.attach(self.on_data_changed)
@@ -18,6 +24,10 @@ class DashboardController:
         
         # Initial data load
         self.on_data_changed()
+
+    def open_map_window(self):
+        open_map(self.view)
+
     
     def setup_handlers(self):
         """Setup event handlers for UI interactions"""
