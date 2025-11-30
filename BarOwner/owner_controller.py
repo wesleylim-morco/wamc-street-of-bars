@@ -1,9 +1,16 @@
 from typing import Optional
 from tkinter import messagebox
 
-from owner_model import OwnerModel
-from owner_view import OwnerView
-from owner_sources import DataSaver
+from BarOwner.owner_model import OwnerModel
+from BarOwner.owner_view import OwnerView
+from BarOwner.owner_sources import DataSaver
+
+# ----- MAP IMPORT SETUP -----
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+from CrowdnessMap.mapMain import open_map
+# ----------------------------
 
 
 class OwnerController:
@@ -11,6 +18,7 @@ class OwnerController:
         self.model = model
         self.view = view
         self.hub = hub
+    
 
         # JSON logger
         self.saver = DataSaver()
@@ -26,11 +34,21 @@ class OwnerController:
         if hasattr(self.view, "notify_btn"):
             self.view.notify_btn.config(command=self.notify_staff)
 
+        # Bind Crowdedness Map button
+        if hasattr(self.view, "map_button"):
+            self.view.map_button.config(command=self.open_map_window)
+
         # Subscribe to model
         self.model.add_observer(self.on_model)
 
         # Initial update
         self.on_model()
+
+    # ----- OPEN CROWD MAP -----
+    def open_map_window(self):
+        # use the actual Tk root window as parent
+        open_map(self.view.root)
+    # --------------------------
 
     # ---------------------------------------------------------
     # APPLY INPUTS
