@@ -5,6 +5,8 @@ from BarOwner.owner_model import OwnerModel
 from BarOwner.owner_view import OwnerView
 from BarOwner.owner_sources import DataSaver
 
+import re
+
 # ----- MAP IMPORT SETUP -----
 import os
 import sys
@@ -19,7 +21,6 @@ class OwnerController:
         self.view = view
         self.hub = hub
     
-
         # JSON logger
         self.saver = DataSaver()
 
@@ -41,14 +42,54 @@ class OwnerController:
         # Subscribe to model
         self.model.add_observer(self.on_model)
 
+        # Air quality monitoring state
+        self._aqi_high_state = False
+
         # Initial update
         self.on_model()
+
+        # Start monitoring air quality
+        self.view.root.after(3000, self.monitor_air_quality)
 
     # ----- OPEN CROWD MAP -----
     def open_map_window(self):
         # use the actual Tk root window as parent
         open_map(self.view.root)
     # --------------------------
+
+    # ----- AIR QUALITY MONITORING -----
+    def _extract_aqi_value(self, air_quality_field):
+        """
+        Extract an integer AQI value from the 'air_quality' field.
+        Handles pure numeric values and strings with text.
+        """
+        if isinstance(air_quality_field, (int, float)):
+            return int(air_quality_field)
+
+        if isinstance(air_quality_field, str):
+            match = re.search(r"(\d+)", air_quality_field)
+            if match:
+                return int(match.group(1))
+
+        return None
+
+    def monitor_air_quality(self):
+        """
+        Periodically check air quality and send notification
+        only when AQI crosses the threshold (100) from below.
+        """
+        aqi = self.model.air.value
+
+        if aqi >= 100:
+            if not self._aqi_high_state:
+                self._aqi_high_state = True
+                self.view.show_air_quality_notification("Your Bar", aqi)
+        else:
+            self._aqi_high_state = False
+
+        # Schedule next check
+        self.view.root.after(3000, self.monitor_air_quality)
+    # -----------------------------------
 
     # ---------------------------------------------------------
     # APPLY INPUTS
