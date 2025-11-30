@@ -145,6 +145,33 @@ class SurveillanceController:
 
         messagebox.showwarning("Alert Details", details)
 
+   # Crowd density
+    def update_crowd_density(self, bar_name: str, density: int):
+        """
+        Update crowd density for a specific bar/camera and trigger police alert.
+        """
+        # Update model's density values
+        for cam in self.model.cameras:
+            if cam.name == bar_name:
+                # Add density attribute dynamically if not in camera object
+                if not hasattr(cam, "crowd_density"):
+                    cam.crowd_density = 0
+
+                cam.crowd_density = density
+
+               # Pop up alert
+                if density >= 85:
+                    messagebox.showwarning(
+                        "🚨 Police Crowd Alert",
+                        f"{bar_name} has reached {density}% crowd density!"
+                    )
+
+                break
+
+        # Refresh police view
+        self.update_view()
+
+
     def update_time_display(self):
         current_time = datetime.now().strftime("%H:%M:%S")
         self.view.update_time(current_time)

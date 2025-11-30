@@ -12,6 +12,11 @@ def main():
     view = SurveillanceView(root)
     controller = SurveillanceController(model, view)
 
+    def test_density():
+        controller.update_crowd_density("Main Entrance", 90)
+
+    root.after(200, test_density)
+
     root.mainloop()
 
 

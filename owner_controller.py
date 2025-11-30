@@ -41,6 +41,10 @@ class OwnerController:
             air = int(self.view.air_scale.get())
             crowd = int(self.view.crowd_spin.get())
 
+            # Pop up crowd density
+            if crowd >= 85:
+                messagebox.showwarning("Overcrowding Alert",f"Your venue has reached {crowd}% crowd density!")
+
             # Update model
             self.model.set_ldr(ldr)
             self.model.set_air(air)

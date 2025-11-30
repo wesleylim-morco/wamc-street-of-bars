@@ -21,7 +21,7 @@ def main():
     cityCouncil_controller = DashboardController(cityCouncil_model, cityCouncil_view)
 
     def test_density_update():
-        cityCouncil_controller.update_crowd_density("The Neon Lounge", 85)
+        cityCouncil_controller.update_crowd_density("The Neon Lounge", 86)
 
     root.after(200, test_density_update)
     #...

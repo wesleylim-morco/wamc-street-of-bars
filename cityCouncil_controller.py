@@ -1,5 +1,6 @@
 from cityCouncil_model import DashboardModel
 from cityCouncil_view import DashboardView
+from tkinter import messagebox
 
 
 class DashboardController:
@@ -81,7 +82,13 @@ class DashboardController:
         for bar in bars:
             if bar.get('name') == bar_name:
                 bar['crowd_density'] = density
-                break
+
+            # Pop up notification
+            if density >= 85:
+                messagebox.showwarning("crowd density alert", f"{bar_name} crowd density is {density}%")
+
+            break
+
 
         # Rerun normal flow
         self.on_data_changed()
