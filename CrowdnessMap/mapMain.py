@@ -1,5 +1,5 @@
 import tkinter as tk
-from mapController import MapController
+from CrowdnessMap.mapController import MapController
 
 
 # Function to open the map from any dashboard

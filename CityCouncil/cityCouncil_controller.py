@@ -1,9 +1,9 @@
-from cityCouncil_model import DashboardModel
-from cityCouncil_view import DashboardView
+from CityCouncil.cityCouncil_model import DashboardModel
+from CityCouncil.cityCouncil_view import DashboardView
 import os
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from mapMain import open_map
+from CrowdnessMap.mapMain import open_map
 
 
 class DashboardController:

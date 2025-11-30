@@ -1,5 +1,5 @@
-from mapModel import mapModel
-from mapView import MapView
+from CrowdnessMap.mapModel import mapModel
+from CrowdnessMap.mapView import MapView
 
 
 class MapController:

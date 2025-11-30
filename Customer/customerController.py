@@ -3,7 +3,7 @@ from customerView import customerView
 import os
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from mapMain import open_map  
+from CrowdnessMap.mapMain import open_map  
 import re
 
 

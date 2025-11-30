@@ -1,15 +1,15 @@
 from typing import Optional
 from tkinter import messagebox
 
-from owner_model import OwnerModel
-from owner_view import OwnerView
-from owner_sources import DataSaver
+from BarOwner.owner_model import OwnerModel
+from BarOwner.owner_view import OwnerView
+from BarOwner.owner_sources import DataSaver
 
 # ----- MAP IMPORT SETUP -----
 import os
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
-from mapMain import open_map
+from CrowdnessMap.mapMain import open_map
 # ----------------------------
 
 
