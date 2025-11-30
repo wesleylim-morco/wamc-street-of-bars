@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import ttk
+from tkinter import messagebox
 
 THEME = {
     "bg": "#eef3fb",
@@ -51,6 +52,14 @@ class OwnerView:
         self._build_structure()
         self._build_header()
         self._build_content()
+
+    def show_air_quality_notification(self, bar_name, air_value):
+       
+        messagebox.showwarning(
+            "Air Quality Alert",
+            f"Air quality at {bar_name} is {air_value} AQI.\n"
+            "Conditions are poor, consider taking precautions."
+        )
 
     # ─────────────────────────────────────────────────────────────
     # STRUCTURE
@@ -370,3 +379,5 @@ class OwnerView:
             frac = min(1.0, max(0.0, crowd / 120))
             width = int(frac * 400)
             self.occ_canvas.coords(self.occ_bar, 0, 0, width, 10)
+
+    
