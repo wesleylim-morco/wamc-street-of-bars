@@ -381,7 +381,39 @@ class DashboardView(tk.Frame):
             fg='#7f8c8d'
         )
         status_text.pack(anchor=tk.W, padx=15, pady=(0, 12))
-        
+
+        #crowd density section *new
+        density = bar_data.get('crowd_density', 0)
+
+        # Determine density color
+        if density < 40:
+            density_color = "#27ae60"  # green
+        elif density < 70:
+            density_color = "#f39c12"  # yellow
+        elif density < 85:
+            density_color = "#e67e22"  # orange
+        else:
+            density_color = "#e74c3c"  # red
+
+        density_frame = tk.Frame(card, bg='white')
+        density_frame.pack(fill=tk.X, padx=15, pady=(5, 12))
+
+        tk.Label(
+            density_frame,
+            text="👥 Crowd Density",
+            font=('Arial', 9, 'bold'),
+            bg='white',
+            fg='#2c3e50'
+        ).pack(anchor=tk.W)
+
+        tk.Label(
+            density_frame,
+            text=f"{density}%",
+            font=('Arial', 18, 'bold'),
+            bg='white',
+            fg=density_color
+        ).pack(anchor=tk.W)
+
         return card
     
         #Update statistics cards

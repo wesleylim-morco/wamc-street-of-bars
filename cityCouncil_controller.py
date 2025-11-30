@@ -73,3 +73,15 @@ class DashboardController:
             bars = self.model.get_bars(filter_status=self.current_filter)
         
         self.view.update_bars_list(bars, self.model.error_message)
+
+    #update crowd density
+    def update_crowd_density(self, bar_name:str, density:int):
+        """Update crowd density based on bar name"""
+        bars = self.model.data.get('bars', [])
+        for bar in bars:
+            if bar.get('name') == bar_name:
+                bar['crowd_density'] = density
+                break
+
+        # Rerun normal flow
+        self.on_data_changed()

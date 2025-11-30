@@ -19,7 +19,14 @@ def main():
     cityCouncil_model = DashboardModel('CC_barsData.json')
     cityCouncil_view = DashboardView(root)
     cityCouncil_controller = DashboardController(cityCouncil_model, cityCouncil_view)
-    
+
+    def test_density_update():
+        cityCouncil_controller.update_crowd_density("The Neon Lounge", 85)
+
+    root.after(200, test_density_update)
+    #...
+
+
     # Auto-refresh every 5 seconds (5000 milliseconds)
     def auto_refresh():
         cityCouncil_model.refresh_data()
