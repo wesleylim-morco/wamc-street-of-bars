@@ -1,14 +1,21 @@
 from customerModel import customerModel
 from customerView import customerView
+import os
+import sys
+sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+from CrowdnessMap.mapMain import open_map  
 import re
 
 
 class customerController:
-    #This class manages the interaction between Model and View
+    
     
     def __init__(self, window):
         self.model = customerModel()  # Create the data model
         self.view = customerView(window)  # Create the view
+        
+        self.view.map_button.config(command=self.open_map_window)
+       
         
         # Display all bars from the model
         self.display_bars()
@@ -29,6 +36,10 @@ class customerController:
         if bar:
             self.view.open_details_window(bar)
 
+    def open_map_window(self):
+        open_map(self.view.window)
+   
+
     def _extract_aqi_value(self, air_quality_field):
         """
         Extract an integer AQI value from the 'air_quality' field.
@@ -48,12 +59,7 @@ class customerController:
         return None
     
     def monitor_air_quality(self):
-        """
-        Periodically pull (simulated) live data from the model,
-        check air quality for each bar, and send a notification
-        only when the AQI crosses the threshold (80) from below.
-        """
-
+        
         # In the future, this will read real sensor data
         bars = self.model.refresh_from_json()
         
@@ -68,3 +74,4 @@ class customerController:
         
         # Schedule next check
         self.view.window.after(3000, self.monitor_air_quality)
+

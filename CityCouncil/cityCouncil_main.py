@@ -2,9 +2,9 @@ import sys
 sys.dont_write_bytecode = True #get rid and stop the creation of .pyc files
 
 import tkinter as tk
-from cityCouncil_model import DashboardModel
-from cityCouncil_view import DashboardView
-from cityCouncil_controller import DashboardController
+from CityCouncil.cityCouncil_model import DashboardModel
+from CityCouncil.cityCouncil_view import DashboardView
+from CityCouncil.cityCouncil_controller import DashboardController
 
 
 def main():

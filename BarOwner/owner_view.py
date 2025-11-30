@@ -104,6 +104,21 @@ class OwnerView:
         icon.create_oval(11, 11, 23, 23, outline="white", width=2)
         icon.create_line(21, 21, 26, 26, fill="white", width=2)
 
+        self.map_button = tk.Button(
+            right,
+            text="Crowdedness Map",
+            bg="#1e88e5",
+            fg="white",
+            font=("Segoe UI", 10, "bold"),
+            padx=10,
+            pady=5,
+            relief=tk.FLAT,
+            cursor="hand2",
+            activebackground="#1669c1",
+            activeforeground="white"
+        )
+        self.map_button.pack(pady=8)
+
     # ─────────────────────────────────────────────────────────────
     # CARD HELPER
     # ─────────────────────────────────────────────────────────────
@@ -116,6 +131,7 @@ class OwnerView:
     def _status_chip(self, parent, text, bg, fg="#111827"):
         tk.Label(parent, text=text, bg=bg, fg=fg,
                  font=("Segoe UI", 9, "bold"), padx=8, pady=2).pack(side=tk.RIGHT)
+        
 
     # ─────────────────────────────────────────────────────────────
     # MAIN CONTENT

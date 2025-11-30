@@ -44,6 +44,21 @@ class DashboardView(tk.Frame):
             bg=self.bg_primary,
             fg='white'
         ).pack(anchor=tk.W)
+
+        self.map_button = tk.Button(
+            header,
+            text="Crowdedness Map",
+            font=('Arial', 11, 'bold'),
+            bg="#1e88e5",
+            fg="white",
+            relief=tk.FLAT,
+            padx=12,
+            pady=8,
+            cursor="hand2",
+            activebackground="#1669c1",
+            activeforeground="white"
+        )
+        self.map_button.pack(side=tk.RIGHT, padx=25, pady=25)
         
         # Main content area
         content = tk.Frame(self, bg='#f8f9fd')

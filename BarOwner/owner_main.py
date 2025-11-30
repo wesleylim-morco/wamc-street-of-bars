@@ -5,9 +5,9 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 if BASE_DIR not in sys.path:
     sys.path.insert(0, BASE_DIR)
 
-from owner_model import OwnerModel
-from owner_view import OwnerView
-from owner_controller import OwnerController
+from BarOwner.owner_model import OwnerModel
+from BarOwner.owner_view import OwnerView
+from BarOwner.owner_controller import OwnerController
 
 
 def main():
