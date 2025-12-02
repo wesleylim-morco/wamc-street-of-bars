@@ -14,7 +14,7 @@ class DataSaver:
 
     def save(self, data: dict):
         """Append new sensor data to the JSON log file."""
-        # Add timestamp
+        # Prepare entry with timestamp
         entry = {
             "timestamp": datetime.now().isoformat(timespec="seconds"),
             **data

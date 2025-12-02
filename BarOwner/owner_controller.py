@@ -45,6 +45,9 @@ class OwnerController:
         # Air quality monitoring state
         self._aqi_high_state = False
 
+        # Track previous light state for pop-up notifications
+        self.last_light_state = None
+
         # Initial update
         self.on_model()
 
@@ -82,31 +85,80 @@ class OwnerController:
 
         if aqi >= 100:
             if not self._aqi_high_state:
+                # AQI just crossed threshold from below → trigger notification
                 self._aqi_high_state = True
-                self.view.show_air_quality_notification("Your Bar", aqi)
+                try:
+                    # For now, use a generic bar name. You can adapt this if multiple bars are modelled.
+                    self.view.show_air_quality_notification("My Bar", aqi)
+                except Exception as e:
+                    print("Error showing AQI notification:", e)
         else:
+            # Back to safe range
             self._aqi_high_state = False
 
         # Schedule next check
         self.view.root.after(3000, self.monitor_air_quality)
-    # -----------------------------------
+    # --------------------------
+
+    # MODEL → UI updates + LIGHT ALERTS
+    # ---------------------------------------------------------
+    def on_model(self):
+        try:
+            # Update UI
+            self.view.update_lights(self.model.lights_on)
+            self.view.update_air(self.model.air_status)
+            self.view.update_cam(True)
+
+            # INITIAL STATE — no popup on first load
+            if self.last_light_state is None:
+                self.last_light_state = self.model.lights_on
+                return
+
+            # DETECT LIGHT CHANGE
+            if self.model.lights_on != self.last_light_state:
+                if self.model.lights_on:
+                    messagebox.showinfo("Lighting Update", "Lights turned ON")
+                else:
+                    messagebox.showinfo("Lighting Update", "Lights turned OFF")
+
+                # Log event
+                self.saver.save({
+                    "event": "lights_on" if self.model.lights_on else "lights_off"
+                })
+
+                # Update state
+                self.last_light_state = self.model.lights_on
+
+        except Exception as e:
+            print("on_model error:", e)
 
     # ---------------------------------------------------------
-    # APPLY INPUTS
+    # USER INPUT
     # ---------------------------------------------------------
     def apply_inputs(self):
+        inputs = self.view.get_inputs()
+        if not inputs:
+            return
+
         try:
-            ldr = int(self.view.ldr_scale.get())
-            air = int(self.view.air_scale.get())
-            crowd = int(self.view.crowd_spin.get())
+            dusk = inputs["dusk_threshold"]
+            ldr = inputs["ldr"]
+            air = inputs["air"]
+            crowd = inputs["crowd"]
 
             # Update model
+            self.model.set_dusk_threshold(dusk)
             self.model.set_ldr(ldr)
             self.model.set_air(air)
-            self.model.set_camera(crowd=crowd)
+            self.model.set_crowd(crowd)
 
-            # Save to log
+            # Update chart
+            self.view.update_chart(ldr, air, crowd)
+
+            # Log the event
             self.saver.save({
+                "event": "apply",
+                "dusk_threshold": dusk,
                 "ldr": ldr,
                 "air": air,
                 "crowd": crowd
@@ -120,12 +172,18 @@ class OwnerController:
     # ---------------------------------------------------------
     def reset_inputs(self):
         try:
-            self.view.ldr_scale.set(20)
-            self.view.air_scale.set(80)
-            self.view.crowd_spin.delete(0, "end")
-            self.view.crowd_spin.insert(0, "10")
+            self.view.ldr_scale.set(50)
+            self.view.air_scale.set(50)
+            self.view.crowd_scale.set(40)
+            self.view.dusk_entry.delete(0, "end")
+            self.view.dusk_entry.insert(0, "30")
 
+            # Re-apply with defaults
             self.apply_inputs()
+
+            # Log reset
+            self.saver.save({"event": "reset"})
+
         except Exception as e:
             print("reset_inputs error:", e)
 
@@ -134,23 +192,7 @@ class OwnerController:
     # ---------------------------------------------------------
     def notify_staff(self):
         try:
-            messagebox.showinfo("Notification Sent", "Floor staff were notified.")
-
-            # Log notification
-            self.saver.save({
-                "event": "floor_staff_notified"
-            })
-
+            messagebox.showinfo("Notification", "Floor staff has been notified.")
+            self.saver.save({"event": "notify_staff"})
         except Exception as e:
             print("notify_staff error:", e)
-
-    # ---------------------------------------------------------
-    # MODEL → UI updates
-    # ---------------------------------------------------------
-    def on_model(self):
-        try:
-            self.view.update_lights(self.model.lights_on)
-            self.view.update_air(self.model.air_status)
-            self.view.update_cam(True)
-        except Exception as e:
-            print("on_model error:", e)

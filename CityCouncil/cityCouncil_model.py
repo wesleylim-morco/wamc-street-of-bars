@@ -14,18 +14,31 @@ class DashboardModel:
         self.observers: List[Callable] = []
         self.data = self.load_data()        # load a dict with 'bars' key
         self.error_message = None
-
+    
     def load_data(self) -> Dict:
-        """Load JSON file and always return a dict containing 'bars' key."""
+        """
+        Load data from JSON file.
+
+        This version is resilient to:
+        - Different working directories (uses a base "Json Data" folder).
+        - Files that contain either:
+          * {"bars": [...]}  or
+          * a bare list of bars  [...]
+        """
         try:
-            json_dir = self._json_base_dir()
-            json_path = os.path.join(json_dir, "CC_barsData.json")
+            base_dir = self._json_base_dir()
+            json_path = os.path.join(base_dir, self.data_file)
 
-            with open(json_path, 'r', encoding='utf-8') as file:
-                data = json.load(file)
+            with open(json_path, 'r') as f:
+                data = json.load(f)
 
-            # Ensure we always return a dict with 'bars'
+            # Normalize structure:
+            # If file already has a top-level "bars" key, use it.
             if isinstance(data, dict):
+                # If 'bars' key exists, ensure it's a list
+                if "bars" in data and not isinstance(data["bars"], list):
+                    # Attempt to correct: wrap single item or invalid data into list
+                    return {"bars": data.get("bars", [])}
                 return {"bars": data.get("bars", [])} if "bars" in data else {"bars": [] if not data else data}
             # If file contains a list of bars, wrap it
             if isinstance(data, list):
@@ -83,11 +96,29 @@ class DashboardModel:
             'normal': len([b for b in bars if b.get('status') == 'normal'])
         }
     
-    def get_light_level_category(self, level: int) -> str:
-        """Categorize light level"""
-        if level < 40:
+    def get_occupancy_category(self, occupancy: float) -> str:
+        """Categorize occupancy level"""
+        if occupancy < 0.4:
             return "Low"
-        elif level < 70:
+        elif occupancy < 0.7:
+            return "Medium"
+        else:
+            return "High"
+    
+    def get_noise_level_category(self, noise_level: float) -> str:
+        """Categorize noise level"""
+        if noise_level < 40:
+            return "Low"
+        elif noise_level < 70:
+            return "Medium"
+        else:
+            return "High"
+    
+    def get_light_level_category(self, light_level: float) -> str:
+        """Categorize light level"""
+        if light_level < 40:
+            return "Low"
+        elif light_level < 70:
             return "Medium"
         else:
             return "High"
@@ -100,3 +131,42 @@ class DashboardModel:
             return "Moderate"
         else:
             return "Safe"
+
+    def check_for_alerts(self, data):
+        """
+        Checks the given data for any readings that exceed safe thresholds.
+        
+        :param data: The list of sensor readings (e.g., from CC_barsData.json).
+        :return: A list of alert dictionaries, or an empty list if none.
+        """
+        ALERTS_THRESHOLD = {
+            "noise": 85,  # dB
+            "temperature": 30 # Celsius
+        }
+        
+        alerts = []
+        for record in data:
+            bar_id = record.get('id')
+            bar_name = record.get('name', 'Unknown Location')
+            noise = record.get('noise_level', 0)
+            temp = record.get('temperature', 0)
+
+            if noise > ALERTS_THRESHOLD["noise"]:
+                alerts.append({
+                    "id": f"{bar_id}_noise",
+                    "location": bar_name,
+                    "type": "Noise Violation",
+                    "value": f"{noise} dB (>{ALERTS_THRESHOLD['noise']} dB)",
+                    "acknowledged": False
+                })
+
+            if temp > ALERTS_THRESHOLD["temperature"]:
+                alerts.append({
+                    "id": f"{bar_id}_temp",
+                    "location": bar_name,
+                    "type": "Temperature Violation",
+                    "value": f"{temp}°C (>{ALERTS_THRESHOLD['temperature']}°C)",
+                    "acknowledged": False
+                })
+                
+        return alerts

@@ -1,5 +1,7 @@
 from CityCouncil.cityCouncil_model import DashboardModel
 from CityCouncil.cityCouncil_view import DashboardView
+from tkinter import messagebox
+import time
 import os
 import sys
 sys.path.append(os.path.dirname(os.path.dirname(__file__)))
@@ -14,7 +16,14 @@ class DashboardController:
         self.view = view
         self.current_filter = 'all'
 
-        self.view.map_button.config(command=self.open_map_window)
+        # Track last known light states per bar
+        self.last_light_states = {}  # { bar_name: True/False }
+        # Active alerts for popup / alerts window
+        self.active_alerts = []
+
+        # Bind Crowdedness Map button
+        if hasattr(self.view, "map_button"):
+            self.view.map_button.config(command=self.open_map_window)
         
         # Connect model to view
         self.model.attach(self.on_data_changed)
@@ -24,14 +33,18 @@ class DashboardController:
         
         # Initial data load
         self.on_data_changed()
-
+    
     def open_map_window(self):
-        open_map(self.view)
-
+        """
+        Opens the crowdedness map window using the shared function.
+        """
+        try:
+            open_map()
+        except Exception as e:
+            print(f"Error opening crowdedness map: {e}")
     
     def setup_handlers(self):
         """Setup event handlers for UI interactions"""
-        # Filter buttons
         self.view.filter_buttons['all'].config(command=lambda: self.apply_filter('all'))
         self.view.filter_buttons['alert'].config(command=lambda: self.apply_filter('alert'))
         self.view.filter_buttons['warning'].config(command=lambda: self.apply_filter('warning'))
@@ -83,3 +96,91 @@ class DashboardController:
             bars = self.model.get_bars(filter_status=self.current_filter)
         
         self.view.update_bars_list(bars, self.model.error_message)
+
+    # ===== Additional behaviour from the richer version (lighting + alerts + search) =====
+
+    def check_light_alerts(self, bars):
+        """
+        Monitors light levels per bar. When a bar crosses threshold ON/OFF,
+        raise a popup notification (using tkinter.messagebox).
+        
+        We assume:
+        - level <= 39  → lights ON
+        - level >  39  → lights OFF
+        """
+        for bar in bars:
+            name = bar.get("name")
+            level = bar.get("light_level", 100)
+
+            is_low_now = level <= 39  # Means lights ON
+            was_low_before = self.last_light_states.get(name)
+
+            # First time seeing this bar → store state but no popup
+            if was_low_before is None:
+                self.last_light_states[name] = is_low_now
+                continue
+
+            # ===== LIGHTS TURNED ON =====
+            if is_low_now and not was_low_before:
+                messagebox.showinfo("Lighting Update", f"Lights turned ON at {name}")
+
+            # ===== LIGHTS TURNED OFF =====
+            if not is_low_now and was_low_before:
+                messagebox.showinfo("Lighting Update", f"Lights turned OFF at {name}")
+
+            # Save state
+            self.last_light_states[name] = is_low_now
+
+    def handle_search(self, query):
+        """Handles the search logic and updates the view."""
+        # This is a simplified search (e.g., search by bar name)
+        all_data = self.model.load_data()  # Assuming this loads all data from the JSON
+
+        if not query:
+            self.view.update_bars_list(all_data.get('bars', []), self.model.error_message)
+            return
+
+        filtered_data = [
+            record for record in all_data.get('bars', [])
+            if query.lower() in record.get('name', '').lower()
+        ]
+
+        self.view.update_bars_list(filtered_data, self.model.error_message)
+
+    def check_alerts(self):
+        """Periodically checks the model for new alerts and updates the view."""
+        current_data = self.model.load_data()
+        new_alerts = self.model.check_for_alerts(current_data.get('bars', []))
+
+        new_unseen_alerts = [
+            alert for alert in new_alerts
+            if alert['id'] not in [a['id'] for a in self.active_alerts]
+        ]
+
+        if new_unseen_alerts:
+            # Merge them into active alerts
+            self.active_alerts.extend(new_unseen_alerts)
+            # Inform the view that there are alerts
+            self.view.set_alert_status(True)
+            # Show the most critical one in a central popup
+            critical_alert = new_unseen_alerts[0]
+            self.view.display_central_popup_alert(critical_alert)
+
+        # If there are no alerts at all, update the view
+        if not new_alerts:
+            self.view.set_alert_status(False)
+
+        return len(new_alerts) > 0
+
+    def show_all_alerts(self):
+        if self.active_alerts:
+            self.view.display_alerts_window(self.active_alerts)
+        else:
+            self.view.display_no_alerts_message()
+
+    def acknowledge_alert(self, alert_id):
+        self.active_alerts = []
+        self.view.set_alert_status(False)
+        self.view.hide_central_popup_alert()
+        self.view.update_bars_list(self.model.load_data().get('bars', []), self.model.error_message)
+        print(f"Alert {alert_id} acknowledged.")
