@@ -1,0 +1,30 @@
+[
+    {
+        "timestamp": "2025-11-30T21:46:09",
+        "ldr": 80,
+        "air": 59,
+        "crowd": 85
+    },
+    {
+        "timestamp": "2025-12-02T18:58:03",
+        "event": "floor_staff_notified"
+    },
+    {
+        "timestamp": "2025-12-02T18:58:05",
+        "ldr": 80,
+        "air": 59,
+        "crowd": 69
+    },
+    {
+        "timestamp": "2025-12-02T18:58:12",
+        "ldr": 80,
+        "air": 59,
+        "crowd": 100
+    },
+    {
+        "timestamp": "2025-12-02T18:58:15",
+        "ldr": 80,
+        "air": 59,
+        "crowd": 100
+    }
+]

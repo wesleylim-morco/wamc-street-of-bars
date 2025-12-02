@@ -63,21 +63,21 @@
             "type": "motion",
             "camera_id": 1,
             "message": "Suspicious activity detected",
-            "timestamp": "2025-11-28 19:31:12"
+            "timestamp": "2025-12-02 19:15:04"
         },
         {
             "id": 2,
             "type": "intrusion",
             "camera_id": 3,
             "message": "Unauthorized access attempt",
-            "timestamp": "2025-11-28 19:31:12"
+            "timestamp": "2025-12-02 19:15:04"
         },
         {
             "id": 3,
             "type": "loitering",
             "camera_id": 6,
             "message": "Person loitering for extended period",
-            "timestamp": "2025-11-28 19:31:12"
+            "timestamp": "2025-12-02 19:15:04"
         }
     ]
 }

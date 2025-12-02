@@ -1,41 +1,70 @@
 import json
 from typing import List, Dict, Callable
+import os
 
 
 class DashboardModel:
     """Model: Handles data and business logic"""
 
+    def _json_base_dir(self):
+        here = os.path.dirname(os.path.abspath(__file__))
+        return os.path.abspath(os.path.join(here, "..", "Json Data"))
+    
     def __init__(self, data_file='barsData.json'):
         self.data_file = data_file
         self.observers: List[Callable] = []
-        self.data = self.load_data()
+        self.data = self.load_data()        # load a dict with 'bars' key
         self.error_message = None
-
+    
     def load_data(self) -> Dict:
-        """Load data from JSON file"""
+        """
+        Load data from JSON file.
+
+        This version is resilient to:
+        - Different working directories (uses a base "Json Data" folder).
+        - Files that contain either:
+          * {"bars": [...]}  or
+          * a bare list of bars  [...]
+        """
         try:
-            with open(self.data_file, 'r') as f:
-                self.error_message = None
+            base_dir = self._json_base_dir()
+            json_path = os.path.join(base_dir, self.data_file)
+
+            with open(json_path, 'r') as f:
                 data = json.load(f)
 
-                # -------------------------------
-                # ADD: default crowd density field
-                # -------------------------------
-                for bar in data.get("bars", []):
-                    if "crowd_density" not in bar:
-                        bar["crowd_density"] = 0
+            # Normalize structure:
+            # If file already has a top-level "bars" key, use it.
+            if isinstance(data, dict):
+                # If 'bars' key exists, ensure it's a list
+                if "bars" in data and not isinstance(data["bars"], list):
+                    # Attempt to correct: wrap single item or invalid data into list
+                    return {"bars": data.get("bars", [])}
+                return {"bars": data.get("bars", [])} if "bars" in data else {"bars": [] if not data else data}
+            # If file contains a list of bars, wrap it
+            if isinstance(data, list):
+                return {"bars": data}
 
-                return data
-
+            return {"bars": []}
         except FileNotFoundError:
-            error_msg = f"Error: {self.data_file} not found. Please ensure the data file exists."
-            print(error_msg)  # Terminal message
-            self.error_message = error_msg  # Will be shown in dashboard
+            error_msg = f"JSON file not found: {json_path}"
+            print(error_msg)
+            self.error_message = error_msg
             return {"bars": []}
-
         except json.JSONDecodeError as e:
-            print(f"Error decoding JSON: {e}. Using default data.")
+            error_msg = f"Error decoding JSON: {e}"
+            print(error_msg)
+            self.error_message = error_msg
             return {"bars": []}
+        except Exception as e:
+            error_msg = f"Unexpected error loading JSON: {e}"
+            print(error_msg)
+            self.error_message = error_msg
+            return {"bars": []}
+    
+    def load_bars_data_from_json(self):
+        """Backward-compatible helper: return the list of bars."""
+        return self.data.get('bars', [])
 
     def attach(self, observer: Callable):
         """Attach an observer to be notified of changes"""

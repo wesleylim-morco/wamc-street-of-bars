@@ -1,7 +1,7 @@
 from registerModel import AppModel
 from registerController import AppController
 from registerView import AppView
-from router import go_to_login
+from Login.router import go_to_login
 
 def main():
     view = AppView(None)

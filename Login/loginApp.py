@@ -1,7 +1,7 @@
 from loginModel import AuthModel
 from loginController import LoginController
 from loginView import AppView
-from router import go_to_register
+from Login.router import go_to_register
 
 def main():
     view = AppView()
@@ -14,7 +14,7 @@ def main():
         def _wrapped(user: dict):
             if callable(_orig):
                 _orig(user)
-            from router import go_to_role_home
+            from Login.router import go_to_role_home
             root = getattr(view, "_root", None)
             go_to_role_home(root, user.get("role",""))
         # Only wrap once
