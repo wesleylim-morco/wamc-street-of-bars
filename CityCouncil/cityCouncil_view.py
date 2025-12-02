@@ -1,27 +1,38 @@
 import tkinter as tk
 from tkinter import ttk
+from tkinter import messagebox
+from typing import Dict
 
 class DashboardView(tk.Frame):
     
-    #main card 
+    # main card 
     def __init__(self, parent):
         super().__init__(parent, bg='#f8f9fd')
         self.pack(fill=tk.BOTH, expand=True)
         
-        # Colors
-        self.bg_primary = '#5dade2'  # Blue color for header
+        # Colors (aligned with second style)
+        self.bg_primary = '#5dade2'   # Blue color for header
         self.bg_light = '#34495e'
         self.card_bg = '#ecf0f1'
+        self.border_color = '#dcdde1'
         self.blue = '#0d70d5'
+        
         self.alert_red = '#e74c3c'
         self.warning_yellow = '#f39c12'
         self.normal_green = '#27ae60'
         
-        self.create_widgets()
+        # State
+        self.stat_cards = {}
+        self.filter_buttons = {}
+        self.threshold_labels = {}
+        self._alerts_command = None
+        
+        self._create_widgets()
     
-    #Create UI Commponents
-    def create_widgets(self):
-        # Header - Blue "Smart City City Council"
+    def _create_widgets(self):
+        """Create all dashboard widgets, styled like the second version"""
+        
+        # Header (styled like second batch)
         header = tk.Frame(self, bg=self.bg_primary, height=100)
         header.pack(fill=tk.X, padx=20, pady=(20, 10))
         header.pack_propagate(False)
@@ -59,55 +70,61 @@ class DashboardView(tk.Frame):
             activeforeground="white"
         )
         self.map_button.pack(side=tk.RIGHT, padx=25, pady=25)
-        
+
         # Main content area
         content = tk.Frame(self, bg='#f8f9fd')
         content.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
-        
-        # Info text
+
+        # Info text (pure styling / UX, no functional change)
         info_frame = tk.Frame(content, bg=self.card_bg)
         info_frame.pack(fill=tk.X, pady=(0, 20))
         
         tk.Label(
             info_frame,
-            text="Monitor lighting levels, pedestrian proximity, and venue status across the district",
+            text="Monitor occupancy, noise, lighting levels, and distancing across all registered venues.",
             font=('Arial', 11),
             bg=self.card_bg,
             fg='#34495e',
             pady=15
         ).pack()
-        
-        # Statistics cards with spacing matching bg
+
+        # Statistics cards row (styled like second batch)
         stats_frame = tk.Frame(content, bg='#f8f9fd')
         stats_frame.pack(fill=tk.X, pady=(0, 20))
         
-        self.stat_cards = {}
         stats = [
-            ('Total Bars', 'total', '#95a5a6'),
-            ('Alerts', 'alerts', self.alert_red),
-            ('Warnings', 'warnings', self.warning_yellow),
-            ('Normal', 'normal', self.normal_green)
+            ('Total Bars', 'total'),
+            ('Alerts', 'alerts'),
+            ('Warnings', 'warnings')
         ]
         
-        for i, (label, key, color) in enumerate(stats):
-            card = self.create_stat_card(stats_frame, label, '0', color)
-            card.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10 if i < 3 else 0))
+        for i, (label, key) in enumerate(stats):
+            card = self.create_stat_card(stats_frame, label)
+            card.pack(
+                side=tk.LEFT,
+                fill=tk.BOTH,
+                expand=True,
+                padx=(0, 10 if i < len(stats) - 1 else 0)
+            )
             self.stat_cards[key] = card
         
-        # Bottom section
+        # Bottom section: left (bars) + right (thresholds)
         bottom = tk.Frame(content, bg='#f8f9fd')
         bottom.pack(fill=tk.BOTH, expand=True)
         
-        # Left: Bars list
+        # Left panel: bars list + filters
         left_panel = tk.Frame(bottom, bg=self.card_bg)
         left_panel.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10))
         
-        # Filter buttons
+        # Filter buttons row (styled)
         filter_frame = tk.Frame(left_panel, bg=self.card_bg)
         filter_frame.pack(fill=tk.X, padx=15, pady=15)
         
-        self.filter_buttons = {}
-        filters = [('All Bars', 'all'), ('Alerts (1)', 'alert'), ('Warnings (3)', 'warning')]
+        filters = [
+            ('All Bars', 'all'),
+            ('Alerts (0)', 'alert'),
+            ('Warnings (0)', 'warning'),
+        ]
         
         for label, key in filters:
             btn = tk.Button(
@@ -115,12 +132,15 @@ class DashboardView(tk.Frame):
                 text=label,
                 font=('Arial', 9),
                 relief=tk.FLAT,
-                cursor='hand2'
+                cursor='hand2',
+                bg=self.card_bg,
+                fg='#34495e',
+                activebackground=self.card_bg
             )
             btn.pack(side=tk.LEFT, padx=(0, 8))
             self.filter_buttons[key] = btn
         
-        # Scrollable bars list
+        # Scrollable bars list (styled container)
         self.bars_canvas = tk.Canvas(left_panel, bg=self.card_bg, highlightthickness=0)
         scrollbar = ttk.Scrollbar(left_panel, orient=tk.VERTICAL, command=self.bars_canvas.yview)
         self.bars_frame = tk.Frame(self.bars_canvas, bg=self.card_bg)
@@ -136,7 +156,7 @@ class DashboardView(tk.Frame):
         self.bars_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=15, pady=(0, 15))
         scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
         
-        # Right: Thresholds
+        # Right panel: thresholds / legends (but keep original functionality)
         right_panel = tk.Frame(bottom, bg=self.card_bg, width=300)
         right_panel.pack(side=tk.RIGHT, fill=tk.Y)
         right_panel.pack_propagate(False)
@@ -149,48 +169,66 @@ class DashboardView(tk.Frame):
             fg='#2c3e50'
         ).pack(pady=15, padx=15, anchor=tk.W)
         
-        # LDR threshold
-        self.create_threshold_item(
-            right_panel,
-            "💡 LDR (Light Level %)",
-            "0–39 Low; 40–69 Medium; 70–100 High"
-        )
+        thresholds_frame = tk.Frame(right_panel, bg=self.card_bg)
+        thresholds_frame.pack(fill='both', expand=True, padx=5, pady=(0, 5))
         
-        # Distance threshold
-        self.create_threshold_item(
-            right_panel,
-            "📏 Distance (m)",
-            "<2 Critical; <4 Moderate; >4 Safe"
-        )
-        
-        # Status indicators
-        status_frame = tk.Frame(right_panel, bg=self.card_bg)
-        status_frame.pack(fill=tk.X, padx=15, pady=10)
-        
+        # Occupancy legend
+        occ_frame = tk.Frame(thresholds_frame, bg=self.card_bg)
+        occ_frame.pack(fill='x', pady=5)
         tk.Label(
-            status_frame,
-            text="🚦 Status",
-            font=('Arial', 10, 'bold'),
+            occ_frame,
+            text="👥 Occupancy",
             bg=self.card_bg,
-            fg='#2c3e50'
-        ).pack(anchor=tk.W, pady=(0, 8))
+            fg='#2c3e50',
+            font=('Arial', 10, 'bold')
+        ).pack(anchor='w')
+        self.create_threshold_item(occ_frame, "Low", "0–40%", "#d4edda")
+        self.create_threshold_item(occ_frame, "Medium", "40–70%", "#fff3cd")
+        self.create_threshold_item(occ_frame, "High", ">70%", "#f8d7da")
         
-        statuses = [
-            ('● Normal', self.normal_green),
-            ('● Warning', self.warning_yellow),
-            ('● Alert', self.alert_red)
-        ]
+        # Noise legend
+        noise_frame = tk.Frame(thresholds_frame, bg=self.card_bg)
+        noise_frame.pack(fill='x', pady=5)
+        tk.Label(
+            noise_frame,
+            text="🔊 Noise Level",
+            bg=self.card_bg,
+            fg='#2c3e50',
+            font=('Arial', 10, 'bold')
+        ).pack(anchor='w')
+        self.create_threshold_item(noise_frame, "Low", "<40 dB", "#d4edda")
+        self.create_threshold_item(noise_frame, "Medium", "40–70 dB", "#fff3cd")
+        self.create_threshold_item(noise_frame, "High", ">70 dB", "#f8d7da")
         
-        for text, color in statuses:
-            tk.Label(
-                status_frame,
-                text=text,
-                font=('Arial', 9),
-                bg=self.card_bg,
-                fg=color
-            ).pack(anchor=tk.W, pady=2)
+        # Light level legend
+        light_frame = tk.Frame(thresholds_frame, bg=self.card_bg)
+        light_frame.pack(fill='x', pady=5)
+        tk.Label(
+            light_frame,
+            text="💡 Light Level",
+            bg=self.card_bg,
+            fg='#2c3e50',
+            font=('Arial', 10, 'bold')
+        ).pack(anchor='w')
+        self.create_threshold_item(light_frame, "Low", "<40", "#d4edda")
+        self.create_threshold_item(light_frame, "Medium", "40–70", "#fff3cd")
+        self.create_threshold_item(light_frame, "High", ">70", "#f8d7da")
         
-        # Refresh button
+        # Distance legend
+        dist_frame = tk.Frame(thresholds_frame, bg=self.card_bg)
+        dist_frame.pack(fill='x', pady=5)
+        tk.Label(
+            dist_frame,
+            text="📏 Distance",
+            bg=self.card_bg,
+            fg='#2c3e50',
+            font=('Arial', 10, 'bold')
+        ).pack(anchor='w')
+        self.create_threshold_item(dist_frame, "Critical", "<2m", "#f8d7da")
+        self.create_threshold_item(dist_frame, "Moderate", "2–4m", "#fff3cd")
+        self.create_threshold_item(dist_frame, "Safe", ">4m", "#d4edda")
+        
+        # Refresh button moved to right panel (styled)
         self.refresh_btn = tk.Button(
             right_panel,
             text="🔄 Refresh Data",
@@ -203,57 +241,55 @@ class DashboardView(tk.Frame):
         )
         self.refresh_btn.pack(fill=tk.X, padx=15, pady=15, side=tk.BOTTOM)
     
-    #Statistics card
-    def create_stat_card(self, parent, label, value, color):
+    def create_stat_card(self, parent, title):
+        """Create a statistic card (styled like second batch)"""
         card = tk.Frame(parent, bg='white', relief=tk.FLAT)
         
         tk.Label(
             card,
-            text=label,
+            text=title,
             font=('Arial', 9),
             bg='white',
             fg='#7f8c8d'
         ).pack(pady=(15, 5))
         
+        color_map = {
+            'Total Bars': '#95a5a6',
+            'Alerts': self.alert_red,
+            'Warnings': self.warning_yellow
+        }
+        value_color = color_map.get(title, self.blue)
+        
         value_label = tk.Label(
             card,
-            text=value,
+            text="0",
             font=('Arial', 24, 'bold'),
             bg='white',
-            fg=color
+            fg=value_color
         )
         value_label.pack(pady=(0, 15))
         
-        # Store reference to value label for updates
         card.value_label = value_label
-        
         return card
     
-    def create_threshold_item(self, parent, title, description):
-        #Create a threshold information item
+    def create_threshold_item(self, parent, label, value, color):
+        """Create a legend item (styled)"""
         frame = tk.Frame(parent, bg=self.card_bg)
-        frame.pack(fill=tk.X, padx=15, pady=8)
+        frame.pack(fill='x', pady=2)
+        
+        color_box = tk.Label(frame, bg=color, width=2, height=1)
+        color_box.pack(side=tk.LEFT, padx=(0, 5))
         
         tk.Label(
             frame,
-            text=title,
-            font=('Arial', 10, 'bold'),
+            text=f"{label}: {value}",
             bg=self.card_bg,
-            fg='#2c3e50'
-        ).pack(anchor=tk.W)
-        
-        tk.Label(
-            frame,
-            text=description,
-            font=('Arial', 8),
-            bg=self.card_bg,
-            fg='#7f8c8d',
-            wraplength=250,
-            justify=tk.LEFT
-        ).pack(anchor=tk.W, pady=(2, 0))
+            fg='#34495e',
+            font=('Arial', 9)
+        ).pack(side=tk.LEFT)
     
     def create_bar_card(self, parent, bar_data):
-        #Create a bar venue card
+        """Create a visual card for a single bar (styled like second batch, same data)"""
         status_colors = {
             'alert': self.alert_red,
             'warning': self.warning_yellow,
@@ -277,7 +313,11 @@ class DashboardView(tk.Frame):
             fg='#2c3e50'
         ).pack(side=tk.LEFT)
         
-        badge_bg = '#fff3cd' if status == 'warning' else ('#f8d7da' if status == 'alert' else '#d4edda')
+        badge_bg = (
+            '#fff3cd' if status == 'warning'
+            else '#f8d7da' if status == 'alert'
+            else '#d4edda'
+        )
         
         status_badge = tk.Label(
             header,
@@ -290,66 +330,98 @@ class DashboardView(tk.Frame):
         )
         status_badge.pack(side=tk.RIGHT)
         
-        # Address
-        tk.Label(
-            card,
-            text=bar_data.get('address', 'No address'),
-            font=('Arial', 9),
-            bg='white',
-            fg='#7f8c8d'
-        ).pack(anchor=tk.W, padx=15, pady=(0, 10))
+        # Optional address or description if present
+        if 'address' in bar_data:
+            tk.Label(
+                card,
+                text=bar_data.get('address', 'No address'),
+                font=('Arial', 9),
+                bg='white',
+                fg='#7f8c8d'
+            ).pack(anchor=tk.W, padx=15, pady=(0, 10))
         
-        # Light sensor
-        light_level = bar_data.get('light_level', 0)
-        sensor_frame = tk.Frame(card, bg='white')
-        sensor_frame.pack(fill=tk.X, padx=15, pady=5)
+        # Occupancy
+        occupancy = bar_data.get('occupancy', 0) * 100
+        occ_frame = tk.Frame(card, bg='white')
+        occ_frame.pack(fill=tk.X, padx=15, pady=5)
         
         tk.Label(
-            sensor_frame,
-            text="💡 Light Sensor",
+            occ_frame,
+            text="👥 Occupancy",
             font=('Arial', 9),
             bg='white',
             fg='#34495e'
         ).pack(side=tk.LEFT)
         
         tk.Label(
-            sensor_frame,
-            text=f"{light_level}%",
+            occ_frame,
+            text=f"{occupancy:.0f}%",
             font=('Arial', 9, 'bold'),
             bg='white',
             fg='#34495e'
         ).pack(side=tk.RIGHT)
         
-        # Progress bar
-        progress_frame = tk.Frame(card, bg='white')
-        progress_frame.pack(fill=tk.X, padx=15, pady=(2, 8))
+        # Occupancy progress bar
+        occ_bar_frame = tk.Frame(card, bg='white')
+        occ_bar_frame.pack(fill=tk.X, padx=15, pady=(2, 8))
         
-        progress_canvas = tk.Canvas(progress_frame, height=8, bg='#ecf0f1', highlightthickness=0)
-        progress_canvas.pack(fill=tk.X)
+        occ_canvas = tk.Canvas(occ_bar_frame, height=8, bg='#ecf0f1', highlightthickness=0)
+        occ_canvas.pack(fill=tk.X)
         
-        def draw_progress(event=None):
-            canvas_width = progress_canvas.winfo_width()
+        def draw_occ(event=None):
+            canvas_width = occ_canvas.winfo_width()
             if canvas_width > 1:
-                bar_width = (light_level / 100) * canvas_width
-                progress_canvas.delete("all")
-                progress_canvas.create_rectangle(0, 0, canvas_width, 8, fill='#ecf0f1', outline='')
-                progress_canvas.create_rectangle(0, 0, bar_width, 8, fill=self.blue, outline='')
+                bar_width = (occupancy / 100) * canvas_width
+                occ_canvas.delete("all")
+                occ_canvas.create_rectangle(0, 0, canvas_width, 8, fill='#ecf0f1', outline='')
+                occ_canvas.create_rectangle(0, 0, bar_width, 8, fill=self.blue, outline='')
         
-        progress_canvas.bind('<Configure>', draw_progress)
-        self.after(100, draw_progress)
+        occ_canvas.bind('<Configure>', draw_occ)
+        self.after(100, draw_occ)
         
-        level_category = "High" if light_level >= 70 else ("Medium" if light_level >= 40 else "Low")
-        level_text = tk.Label(
-            card,
-            text=f"Level: {level_category} · Just now",
-            font=('Arial', 8),
+        # Noise level
+        noise_frame = tk.Frame(card, bg='white')
+        noise_frame.pack(fill=tk.X, padx=15, pady=5)
+        
+        tk.Label(
+            noise_frame,
+            text="🔊 Noise Level",
+            font=('Arial', 9),
             bg='white',
-            fg='#7f8c8d'
-        )
-        level_text.pack(anchor=tk.W, padx=15, pady=(0, 8))
+            fg='#34495e'
+        ).pack(side=tk.LEFT)
+        
+        tk.Label(
+            noise_frame,
+            text=f"{bar_data.get('noise_level', 0)} dB",
+            font=('Arial', 9, 'bold'),
+            bg='white',
+            fg='#34495e'
+        ).pack(side=tk.RIGHT)
+        
+        # Light level
+        light_level = bar_data.get('light_level', 0)
+        light_frame = tk.Frame(card, bg='white')
+        light_frame.pack(fill=tk.X, padx=15, pady=5)
+        
+        tk.Label(
+            light_frame,
+            text="💡 Light Level",
+            font=('Arial', 9),
+            bg='white',
+            fg='#34495e'
+        ).pack(side=tk.LEFT)
+        
+        tk.Label(
+            light_frame,
+            text=str(light_level),
+            font=('Arial', 9, 'bold'),
+            bg='white',
+            fg='#34495e'
+        ).pack(side=tk.RIGHT)
         
         # Distance
-        distance = bar_data.get('distance', 0)
+        distance = bar_data.get('distance', 0.0)
         dist_frame = tk.Frame(card, bg='white')
         dist_frame.pack(fill=tk.X, padx=15, pady=5)
         
@@ -363,7 +435,7 @@ class DashboardView(tk.Frame):
         
         tk.Label(
             dist_frame,
-            text=f"{distance} m",
+            text=f"{distance:.1f} m",
             font=('Arial', 9, 'bold'),
             bg='white',
             fg='#34495e'
@@ -399,17 +471,9 @@ class DashboardView(tk.Frame):
         
         return card
     
-        #Update statistics cards
-    def update_statistics(self, stats):
-        self.stat_cards['total'].value_label.config(text=str(stats.get('total', 0)))
-        self.stat_cards['alerts'].value_label.config(text=str(stats.get('alerts', 0)))
-        self.stat_cards['warnings'].value_label.config(text=str(stats.get('warnings', 0)))
-        self.stat_cards['normal'].value_label.config(text=str(stats.get('normal', 0)))
-    
-    #update bars list
     def update_bars_list(self, bars, error_message=None):
-        """Update the bars list"""
-        # Clear existing bars
+        """Update the list of bar cards"""
+        # Clear current cards
         for widget in self.bars_frame.winfo_children():
             widget.destroy()
         
@@ -428,6 +492,156 @@ class DashboardView(tk.Frame):
             ).pack(padx=20)
             return
         
-        # Add new bars
+        if not bars:
+            tk.Label(
+                self.bars_frame,
+                text="No bars data available.",
+                bg=self.card_bg,
+                fg='#34495e',
+                font=('Arial', 10)
+            ).pack(anchor='w', padx=15, pady=5)
+            return
+        
         for bar in bars:
             self.create_bar_card(self.bars_frame, bar)
+    
+    def update_statistics(self, stats: Dict):
+        """Update statistics card values"""
+        self.stat_cards['total'].value_label.config(text=str(stats.get('total', 0)))
+        self.stat_cards['alerts'].value_label.config(text=str(stats.get('alerts', 0)))
+        self.stat_cards['warnings'].value_label.config(text=str(stats.get('warnings', 0)))
+
+    # ===== Extra UI from the richer version (search + alerts), restyled =====
+
+    def _setup_main_dashboard(self):
+        """Legacy hook kept for compatibility; main content is built in _create_widgets."""
+        pass
+
+    def _setup_top_bar(self):
+        """Creates the search bar and alerts button at the top right (restyled)."""
+        top_frame = tk.Frame(self, bg=self.card_bg)
+        top_frame.pack(fill='x', padx=20, pady=(0, 5))
+        
+        # Spacer on the left to push elements right
+        tk.Label(top_frame, text="", bg=self.card_bg).pack(side='left', expand=True) 
+        
+        # Search
+        search_frame = tk.Frame(top_frame, bg=self.card_bg)
+        search_frame.pack(side='right', padx=10)
+        
+        tk.Label(search_frame, text="🔍", font=('Arial', 14), bg=self.card_bg).pack(side='left')
+        
+        self.search_entry = tk.Entry(search_frame, width=22, relief=tk.FLAT)
+        self.search_entry.pack(side='left', padx=5, ipady=2)
+        
+        def _on_search(event=None):
+            cmd = getattr(self, '_search_command', None)
+            if callable(cmd):
+                cmd(self.search_entry.get())
+        self.search_entry.bind('<Return>', _on_search)
+        
+        # Alerts Button
+        self.alerts_button = tk.Button(
+            top_frame,
+            text="🚨 Alerts (0)",
+            bg='white',
+            fg='#2c3e50',
+            relief=tk.FLAT,
+            padx=10,
+            pady=5,
+            cursor='hand2'
+        )
+        self.alerts_button.pack(side='right', padx=10)
+    
+    def set_search_command(self, command):
+        """Binds the search entry to the controller method."""
+        self._search_command = command
+    
+    def set_alerts_command(self, command):
+        """Binds the alerts button to show all alerts."""
+        self._alerts_command = command
+        
+        if hasattr(self, 'alerts_button'):
+            self.alerts_button.config(
+                command=lambda: (self._alerts_command() if callable(self._alerts_command) else None)
+            )
+    
+    def set_alert_status(self, has_alerts: bool):
+        """Updates the alerts button appearance based on whether alerts are active."""
+        if hasattr(self, 'alerts_button'):
+            if has_alerts:
+                self.alerts_button.config(text="🚨 Alerts (NEW)", bg='#fff3cd', fg='#c0392b')
+            else:
+                self.alerts_button.config(text="🚨 Alerts (0)", bg='white', fg='#2c3e50')
+    
+    def display_central_popup_alert(self, alert_data):
+        """Displays a central, modal pop-up window for immediate, critical alerts."""
+        self.popup_window = tk.Toplevel(self)
+        self.popup_window.title("CRITICAL ALERT")
+        self.popup_window.geometry("320x220")
+        self.popup_window.configure(bg='white')
+        self.popup_window.grab_set()
+    
+        tk.Label(
+            self.popup_window,
+            text="Critical Alert!",
+            font=('Arial', 14, 'bold'),
+            bg='white',
+            fg='#c0392b'
+        ).pack(pady=10)
+        
+        tk.Label(
+            self.popup_window,
+            text=f"Location: {alert_data['location']}",
+            bg='white',
+            fg='#2c3e50'
+        ).pack(pady=2)
+        tk.Label(
+            self.popup_window,
+            text=f"Type: {alert_data['type']}",
+            bg='white',
+            fg='#2c3e50'
+        ).pack(pady=2)
+        tk.Label(
+            self.popup_window,
+            text=f"Value: {alert_data['value']}",
+            bg='white',
+            fg='#2c3e50'
+        ).pack(pady=5)
+    
+        self.acknowledge_command = getattr(self, 'acknowledge_command', lambda _id: None)
+    
+        tk.Button(
+            self.popup_window,
+            text="ACKNOWLEDGE & CLEAR ALERT",
+            command=lambda: self.acknowledge_command(alert_data['id']),
+            bg=self.alert_red,
+            fg='white',
+            relief=tk.FLAT,
+            padx=10,
+            pady=6,
+            cursor='hand2'
+        ).pack(pady=12)
+    
+    def hide_central_popup_alert(self):
+        """Closes the central alert pop-up if it exists."""
+        if hasattr(self, 'popup_window') and self.popup_window.winfo_exists():
+            self.popup_window.destroy()
+    
+    def display_alerts_window(self, alerts):
+        """Displays a simple list of all active alerts (for the Alerts Button)."""
+        alert_text = "\n".join(
+            [f"{a['location']} - {a['type']} - {a['value']}" for a in alerts]
+        )
+        messagebox.showinfo("Active Alerts", alert_text or "No active alerts.")
+    
+    def display_no_alerts_message(self):
+        """Shows a simple messagebox indicating there are no active alerts."""
+        messagebox.showinfo("Alerts", "There are currently no active alerts.")
+    
+    def set_popup_ack_command(self, ack_command):
+        """
+        Used by the controller so the popup can call back into the controller
+        when the user acknowledges an alert.
+        """
+        self.acknowledge_command = ack_command

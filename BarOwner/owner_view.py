@@ -5,379 +5,450 @@ from tkinter import messagebox
 THEME = {
     "bg": "#eef3fb",
     "card": "#ffffff",
+    "primary": "#2563eb",
+    "primary_hover": "#1d4ed8",
+    "border": "#d1d5db",
     "text": "#111827",
     "muted": "#6b7280",
-    "primary": "#2f8fff",
-    "primary_dark": "#2563eb",
-    "ok": "#22c55e",
-    "warn": "#facc15",
-    "alert": "#f97373",
-    "bar_bg": "#e5edff",
+    "success": "#16a34a",
+    "danger": "#dc2626",
+    "warning": "#f59e0b",
 }
-
-
-def _setup_ttk():
-    style = ttk.Style()
-    try: style.theme_use("clam")
-    except: pass
-
-    style.configure("TLabel", background=THEME["card"],foreground=THEME["text"], font=("Segoe UI", 10))
-    style.configure("Muted.TLabel", background=THEME["card"],foreground=THEME["muted"], font=("Segoe UI", 10))
-    style.configure("H2.TLabel", background=THEME["card"],foreground=THEME["text"], font=("Segoe UI", 14, "bold"))
 
 
 class OwnerView:
     def __init__(self, root: tk.Tk):
-        _setup_ttk()
-
         self.root = root
-        self.root.title("Smart Venue – Bar Owner")
-        self.root.geometry("1200x750")
+        self.root.title("Smart Bar Dashboard")
         self.root.configure(bg=THEME["bg"])
+        self.root.geometry("1024x640")
 
-        # Controller refs
-        self.ldr_scale = None
-        self.air_scale = None
-        self.crowd_spin = None
+        # Callbacks (wired by controller)
+        self.on_apply = None
+        self.on_reset = None
+        self.on_notify = None
+        self.on_open_map = None
 
-        self.lbl_lux = None
-        self.lbl_lightline = None
-        self.lbl_aqi = None
-        self.lbl_aq_status = None
-        self.lbl_occ = None
+        # Main layout
+        self._build_layout()
 
-        self.occ_canvas = None
-        self.occ_bar = None
+    # ─────────────────────────────────────────────────────────────
+    # PUBLIC API used by controller
+    # ─────────────────────────────────────────────────────────────
+    def set_callbacks(self, on_apply, on_reset, on_notify, on_open_map):
+        self.on_apply = on_apply
+        self.on_reset = on_reset
+        self.on_notify = on_notify
+        self.on_open_map = on_open_map
 
-        self._build_structure()
-        self._build_header()
-        self._build_content()
+    def get_inputs(self):
+        try:
+            return {
+                "dusk_threshold": int(self.dusk_entry.get()),
+                "ldr": int(self.ldr_scale.get()),
+                "air": int(self.air_scale.get()),
+                "crowd": int(self.crowd_scale.get()),
+            }
+        except ValueError:
+            messagebox.showerror("Invalid input", "Please enter valid numeric values.")
+            return None
+
+    def update_lights(self, lights_on: bool):
+        if lights_on:
+            self.light_status_label.configure(
+                text="Lights: ON", fg=THEME["success"]
+            )
+        else:
+            self.light_status_label.configure(
+                text="Lights: OFF", fg=THEME["muted"]
+            )
+
+    def update_air(self, air_status: str):
+        self.air_status_label.configure(text=f"Air quality: {air_status}")
+
+        if air_status == "Good":
+            self.air_status_label.configure(fg=THEME["success"])
+        elif air_status == "Moderate":
+            self.air_status_label.configure(fg=THEME["warning"])
+        else:
+            self.air_status_label.configure(fg=THEME["danger"])
+
+    def update_cam(self, active: bool):
+        if active:
+            self.cam_status_label.configure(
+                text="Camera Feed: ACTIVE", fg=THEME["primary"]
+            )
+        else:
+            self.cam_status_label.configure(
+                text="Camera Feed: OFFLINE", fg=THEME["danger"]
+            )
 
     def show_air_quality_notification(self, bar_name, air_value):
-       
-        messagebox.showwarning(
-            "Air Quality Alert",
-            f"Air quality at {bar_name} is {air_value} AQI.\n"
-            "Conditions are poor, consider taking precautions."
-        )
+        """
+        Show a central notification window when air quality is high (AQI threshold exceeded).
+        This is called by the controller when the AQI crosses the threshold from below.
+        """
+        popup = tk.Toplevel(self.root)
+        popup.title("Air Quality Alert")
+        popup.configure(bg=THEME["card"])
+        popup.geometry("360x180")
+        popup.transient(self.root)
+        popup.grab_set()
 
-    # ─────────────────────────────────────────────────────────────
-    # STRUCTURE
-    # ─────────────────────────────────────────────────────────────
-    def _build_structure(self):
-        self.header = tk.Frame(self.root, bg="#3b82f6", height=80)
-        self.header.pack(fill=tk.X, side=tk.TOP)
+        tk.Label(
+            popup,
+            text="High Air Pollution Detected",
+            font=("Segoe UI", 12, "bold"),
+            bg=THEME["card"],
+            fg=THEME["danger"],
+        ).pack(pady=(20, 10))
 
-        body = tk.Frame(self.root, bg=THEME["bg"])
-        body.pack(fill=tk.BOTH, expand=True)
+        tk.Label(
+            popup,
+            text=f"Location: {bar_name}",
+            font=("Segoe UI", 10),
+            bg=THEME["card"],
+            fg=THEME["text"],
+        ).pack()
 
-        self.canvas = tk.Canvas(body, bg=THEME["bg"], bd=0, highlightthickness=0)
-        self.canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        tk.Label(
+            popup,
+            text=f"AQI: {air_value}",
+            font=("Segoe UI", 10),
+            bg=THEME["card"],
+            fg=THEME["text"],
+        ).pack(pady=(0, 10))
 
-        vsb = tk.Scrollbar(body, orient="vertical", command=self.canvas.yview)
-        vsb.pack(side=tk.RIGHT, fill=tk.Y)
-        self.canvas.configure(yscrollcommand=vsb.set)
-
-        self.scroll = tk.Frame(self.canvas, bg=THEME["bg"])
-        self.canvas_window = self.canvas.create_window(0, 0, anchor="nw", window=self.scroll)
-
-        self.scroll.update_idletasks()
-        self.canvas.config(scrollregion=self.canvas.bbox("all"))
-
-        def on_config(event):
-            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
-            self.canvas.itemconfig(self.canvas_window, width=self.canvas.winfo_width())
-
-        self.scroll.bind("<Configure>", on_config)
-        self.canvas.bind_all("<MouseWheel>",
-                             lambda e: self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
-
-    # ─────────────────────────────────────────────────────────────
-    # HEADER BAR
-    # ─────────────────────────────────────────────────────────────
-    def _build_header(self):
-        left = tk.Frame(self.header, bg="#3b82f6")
-        left.pack(side=tk.LEFT, padx=26, pady=10)
-
-        tk.Label(left, text="Smart Venue", bg="#3b82f6", fg="#bfdbfe",
-                 font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        tk.Label(left, text="Bar Owner", bg="#3b82f6", fg="white",
-                 font=("Segoe UI", 22, "bold")).pack(anchor="w")
-
-        right = tk.Frame(self.header, bg="#3b82f6")
-        right.pack(side=tk.RIGHT, padx=20)
-        icon = tk.Canvas(right, width=36, height=36, bg="#3b82f6",
-                         highlightthickness=0)
-        icon.pack()
-        icon.create_oval(2, 2, 34, 34, fill="#2563eb", outline="")
-        icon.create_oval(11, 11, 23, 23, outline="white", width=2)
-        icon.create_line(21, 21, 26, 26, fill="white", width=2)
-
-        self.map_button = tk.Button(
-            right,
-            text="Crowdedness Map",
-            bg="#1e88e5",
+        tk.Button(
+            popup,
+            text="Acknowledge",
+            command=popup.destroy,
+            bg=THEME["primary"],
             fg="white",
             font=("Segoe UI", 10, "bold"),
+            bd=0,
+            padx=12,
+            pady=6,
+            activebackground=THEME["primary_hover"],
+        ).pack(pady=(0, 15))
+
+    # ─────────────────────────────────────────────────────────────
+    # LAYOUT
+    # ─────────────────────────────────────────────────────────────
+    def _build_layout(self):
+        # Root grid
+        self.root.columnconfigure(0, weight=3)
+        self.root.columnconfigure(1, weight=2)
+        self.root.rowconfigure(0, weight=1)
+
+        # Left: main controls and live status
+        left_frame = tk.Frame(self.root, bg=THEME["bg"])
+        left_frame.grid(row=0, column=0, sticky="nsew", padx=16, pady=16)
+
+        # Right: charts / info
+        right_frame = tk.Frame(self.root, bg=THEME["bg"])
+        right_frame.grid(row=0, column=1, sticky="nsew", padx=(0, 16), pady=16)
+
+        left_frame.rowconfigure(1, weight=1)
+        right_frame.rowconfigure(1, weight=1)
+
+        # Header
+        self._build_header(left_frame)
+
+        # Content
+        content = tk.Frame(left_frame, bg=THEME["bg"])
+        content.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
+        content.columnconfigure(0, weight=1)
+        content.columnconfigure(1, weight=1)
+
+        # Left column: inputs
+        self._build_inputs_card(content)
+
+        # Right column: live status
+        self._build_status_card(content)
+
+        # Right side: info and charts
+        self._build_info_card(right_frame)
+        self._build_bar_chart_card(right_frame)
+
+    # ─────────────────────────────────────────────────────────────
+    # HEADER
+    # ─────────────────────────────────────────────────────────────
+    def _build_header(self, parent):
+        card = tk.Frame(parent, bg=THEME["card"], bd=1, relief="solid")
+        card.grid(row=0, column=0, sticky="ew")
+
+        # Layout configuration
+        card.columnconfigure(0, weight=1)
+        card.columnconfigure(1, weight=0)
+
+        title_frame = tk.Frame(card, bg=THEME["card"])
+        title_frame.grid(row=0, column=0, sticky="w", padx=16, pady=12)
+
+        tk.Label(
+            title_frame,
+            text="Smart Bar Owner Dashboard",
+            font=("Segoe UI", 14, "bold"),
+            bg=THEME["card"],
+            fg=THEME["text"],
+        ).pack(anchor="w")
+
+        tk.Label(
+            title_frame,
+            text="Adjust sensors and monitor your bar in real time.",
+            font=("Segoe UI", 10),
+            bg=THEME["card"],
+            fg=THEME["muted"],
+        ).pack(anchor="w", pady=(2, 0))
+
+        # Map button
+        self.map_button = tk.Button(
+            card,
+            text="Crowdedness Map",
+            font=("Segoe UI", 10, "bold"),
+            bg=THEME["primary"],
+            fg="white",
+            bd=0,
             padx=10,
-            pady=5,
-            relief=tk.FLAT,
-            cursor="hand2",
-            activebackground="#1669c1",
-            activeforeground="white"
+            pady=6,
+            activebackground=THEME["primary_hover"],
         )
-        self.map_button.pack(pady=8)
+        self.map_button.grid(row=0, column=1, padx=16, pady=12)
 
     # ─────────────────────────────────────────────────────────────
-    # CARD HELPER
+    # INPUTS CARD
     # ─────────────────────────────────────────────────────────────
-    def _card(self, parent):
-        f = tk.Frame(parent, bg=THEME["card"], bd=0,
-                     highlightbackground="#dde2f2", highlightthickness=1)
-        f.pack(fill=tk.X, padx=8, pady=8)
-        return f
+    def _build_inputs_card(self, parent):
+        card = tk.Frame(parent, bg=THEME["card"], bd=1, relief="solid")
+        card.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+        card.columnconfigure(1, weight=1)
 
-    def _status_chip(self, parent, text, bg, fg="#111827"):
-        tk.Label(parent, text=text, bg=bg, fg=fg,
-                 font=("Segoe UI", 9, "bold"), padx=8, pady=2).pack(side=tk.RIGHT)
-        
+        tk.Label(
+            card,
+            text="Sensor Inputs",
+            font=("Segoe UI", 11, "bold"),
+            bg=THEME["card"],
+            fg=THEME["text"],
+        ).grid(row=0, column=0, columnspan=2, sticky="w", padx=12, pady=(10, 6))
 
-    # ─────────────────────────────────────────────────────────────
-    # MAIN CONTENT
-    # ─────────────────────────────────────────────────────────────
-    def _build_content(self):
-        sub = self._card(self.scroll)
-        tk.Label(sub,
-                 text="LDR auto-lighting at dusk · Camera crowd monitoring · Air quality alerts",
-                 bg=THEME["card"], fg=THEME["muted"],
-                 font=("Segoe UI", 11), wraplength=1000).pack(anchor="w", padx=20, pady=16)
+        # Dusk threshold
+        tk.Label(
+            card,
+            text="Dusk threshold (LDR):",
+            font=("Segoe UI", 10),
+            bg=THEME["card"],
+            fg=THEME["muted"],
+        ).grid(row=1, column=0, sticky="w", padx=12, pady=(0, 4))
 
-        row = tk.Frame(self.scroll, bg=THEME["bg"])
-        row.pack(fill=tk.X, expand=True, padx=16)
+        self.dusk_entry = ttk.Entry(card, width=8)
+        self.dusk_entry.insert(0, "30")
+        self.dusk_entry.grid(row=1, column=1, sticky="w", pady=(0, 4))
 
-        left = tk.Frame(row, bg=THEME["bg"])
-        left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        # LDR
+        tk.Label(
+            card,
+            text="Ambient light (LDR value):",
+            font=("Segoe UI", 10),
+            bg=THEME["card"],
+            fg=THEME["muted"],
+        ).grid(row=2, column=0, sticky="w", padx=12, pady=(4, 0))
 
-        mid = tk.Frame(row, bg=THEME["bg"])
-        mid.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self.ldr_scale = tk.Scale(
+            card, from_=0, to=100, orient="horizontal", bg=THEME["card"], length=200
+        )
+        self.ldr_scale.set(50)
+        self.ldr_scale.grid(row=2, column=1, sticky="w", pady=(4, 0))
 
-        right = tk.Frame(row, bg=THEME["bg"])
-        right.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        # Air quality
+        tk.Label(
+            card,
+            text="Air quality (AQI):",
+            font=("Segoe UI", 10),
+            bg=THEME["card"],
+            fg=THEME["muted"],
+        ).grid(row=3, column=0, sticky="w", padx=12, pady=(4, 0))
 
-        self._lighting_card(left)
-        self._air_card(left)
-        self._seating_card(mid)
-        self._logic_card(right)
+        self.air_scale = tk.Scale(
+            card, from_=0, to=200, orient="horizontal", bg=THEME["card"], length=200
+        )
+        self.air_scale.set(50)
+        self.air_scale.grid(row=3, column=1, sticky="w", pady=(4, 0))
 
-        foot = self._card(self.scroll)
-        row2 = tk.Frame(foot, bg=THEME["card"])
-        row2.pack(padx=18, pady=12, anchor="w")
+        # Crowd
+        tk.Label(
+            card,
+            text="Crowd level (people):",
+            font=("Segoe UI", 10),
+            bg=THEME["card"],
+            fg=THEME["muted"],
+        ).grid(row=4, column=0, sticky="w", padx=12, pady=(4, 0))
 
-        self.apply_btn = tk.Button(row2, text="Apply Sensor Inputs",
-                                   bg=THEME["primary"], fg="white", bd=0,
-                                   padx=16, pady=8)
-        self.apply_btn.pack(side=tk.LEFT)
-
-        self.reset_btn = tk.Button(row2, text="Reset",
-                                   bg="#e5e7eb", fg=THEME["text"],
-                                   bd=0, padx=14, pady=8)
-        self.reset_btn.pack(side=tk.LEFT, padx=10)
-
-    # ─────────────────────────────────────────────────────────────
-    # LIGHTING CARD
-    # ─────────────────────────────────────────────────────────────
-    def _lighting_card(self, parent):
-        card = self._card(parent)
-
-        header = tk.Frame(card, bg=THEME["card"])
-        header.pack(fill=tk.X, padx=18, pady=(12, 2))
-
-        ttk.Label(header, text="Outdoor & Decorative Lighting",
-                  style="H2.TLabel").pack(side=tk.LEFT)
-        self._status_chip(header, "Auto · Standby", "#dcfce7")
-
-        ttk.Label(card, text="LDR sensor controls lights at dusk",
-                  style="Muted.TLabel").pack(anchor="w", padx=18)
-
-        row = tk.Frame(card, bg=THEME["card"])
-        row.pack(fill=tk.X, padx=18, pady=(14, 4))
-
-        tk.Label(row, text="💡 Ambient Light",
-                 bg=THEME["card"], fg=THEME["muted"]).pack(side=tk.LEFT)
-
-        self.lbl_lux = tk.Label(row, text="— lx", bg=THEME["card"],
-                                fg=THEME["text"], font=("Segoe UI", 10, "bold"))
-        self.lbl_lux.pack(side=tk.RIGHT)
-
-        self.ldr_scale = tk.Scale(card, from_=0, to=100, orient="horizontal",
-                                  bg=THEME["card"], showvalue=0,
-                                  troughcolor=THEME["bar_bg"],
-                                  highlightthickness=0, sliderlength=18)
-        self.ldr_scale.set(80)
-        self.ldr_scale.pack(fill=tk.X, padx=18)
-
-        self.lbl_lightline = tk.Label(card,
-                                      text="Lights: OFF (sufficient light)",
-                                      bg=THEME["card"], fg=THEME["muted"])
-        self.lbl_lightline.pack(anchor="w", padx=18, pady=(4, 10))
-
-    # ─────────────────────────────────────────────────────────────
-    # AIR CARD
-    # ─────────────────────────────────────────────────────────────
-    def _air_card(self, parent):
-        card = self._card(parent)
-
-        header = tk.Frame(card, bg=THEME["card"])
-        header.pack(fill=tk.X, padx=18, pady=(12, 2))
-
-        ttk.Label(header, text="Air Quality & Ventilation",
-                  style="H2.TLabel").pack(side=tk.LEFT)
-        self._status_chip(header, "OK", "#fef9c3")
-
-        ttk.Label(card, text="Alerts when fresh air is needed",
-                  style="Muted.TLabel").pack(anchor="w", padx=18)
-
-        row = tk.Frame(card, bg=THEME["card"])
-        row.pack(fill=tk.X, padx=18, pady=(14, 4))
-
-        tk.Label(row, text="🍃 Air Quality Index",
-                 bg=THEME["card"], fg=THEME["muted"]).pack(side=tk.LEFT)
-
-        self.lbl_aqi = tk.Label(row, text="— AQI", bg=THEME["card"],
-                                fg=THEME["text"], font=("Segoe UI", 10, "bold"))
-        self.lbl_aqi.pack(side=tk.RIGHT)
-
-        self.air_scale = tk.Scale(card, from_=0, to=500, orient="horizontal",
-                                  bg=THEME["card"], showvalue=0,
-                                  highlightthickness=0, sliderlength=18,
-                                  troughcolor=THEME["bar_bg"])
-        self.air_scale.set(59)
-        self.air_scale.pack(fill=tk.X, padx=18)
-
-        self.lbl_aq_status = tk.Label(card, text="Fresh",
-                                      bg=THEME["card"], fg=THEME["ok"])
-        self.lbl_aq_status.pack(anchor="w", padx=18, pady=(4, 10))
-
-    # ─────────────────────────────────────────────────────────────
-    # SEATING CARD
-    # ─────────────────────────────────────────────────────────────
-    def _seating_card(self, parent):
-        card = self._card(parent)
-
-        header = tk.Frame(card, bg=THEME["card"])
-        header.pack(fill=tk.X, padx=18, pady=(12, 2))
-
-        ttk.Label(header, text="Outdoor Seating Monitor",
-                  style="H2.TLabel").pack(side=tk.LEFT)
-        self._status_chip(header, "Monitoring", "#fee2e2", "#b91c1c")
-
-        ttk.Label(card, text="Camera for occupancy & incidents",
-                  style="Muted.TLabel").pack(anchor="w", padx=18)
-
-        row = tk.Frame(card, bg=THEME["card"])
-        row.pack(fill=tk.X, padx=18, pady=(14, 4))
-
-        tk.Label(row, text="👥 Estimated Occupancy",
-                 bg=THEME["card"], fg=THEME["muted"]).pack(side=tk.LEFT)
-
-        self.lbl_occ = tk.Label(row, text="52 guests", bg=THEME["card"],
-                                fg=THEME["text"], font=("Segoe UI", 10, "bold"))
-        self.lbl_occ.pack(side=tk.RIGHT)
-
-        canvas = tk.Canvas(card, bg=THEME["card"], height=10,
-                           highlightthickness=0)
-        canvas.pack(fill=tk.X, padx=18, pady=(0, 4))
-
-        canvas.create_rectangle(0, 0, 400, 10, fill=THEME["bar_bg"], outline="")
-        self.occ_canvas = canvas
-        self.occ_bar = canvas.create_rectangle(0, 0, 0, 10,
-                                               fill=THEME["primary"], outline="")
-
-        tk.Label(card, text="Busy — consider queue management",
-                 bg=THEME["card"], fg=THEME["muted"]).pack(anchor="w", padx=18)
+        self.crowd_scale = tk.Scale(
+            card, from_=0, to=120, orient="horizontal", bg=THEME["card"], length=200
+        )
+        self.crowd_scale.set(40)
+        self.crowd_scale.grid(row=4, column=1, sticky="w", pady=(4, 8))
 
         # Buttons
-        btns = tk.Frame(card, bg=THEME["card"])
-        btns.pack(anchor="w", padx=18, pady=(8, 10))
+        btn_frame = tk.Frame(card, bg=THEME["card"])
+        btn_frame.grid(row=5, column=0, columnspan=2, sticky="e", padx=12, pady=(4, 10))
 
-        tk.Button(btns, text="Open Camera Feed",
-                  bg=THEME["primary"], fg="white",
-                  bd=0, padx=14, pady=6).pack(side=tk.LEFT, padx=(0, 8))
+        self.apply_btn = tk.Button(
+            btn_frame,
+            text="Apply",
+            font=("Segoe UI", 10, "bold"),
+            bg=THEME["primary"],
+            fg="white",
+            bd=0,
+            padx=14,
+            pady=6,
+            activebackground=THEME["primary_hover"],
+        )
+        self.apply_btn.pack(side="left", padx=(0, 6))
 
-        # Notify staff → now controlled by controller
-        self.notify_btn = tk.Button(btns, text="Notify Floor Staff",
-                                    bg="#f9fafb", fg=THEME["text"],
-                                    bd=0, padx=14, pady=6)
-        self.notify_btn.pack(side=tk.LEFT)
-
-        # Crowd simulation
-        sim = tk.Frame(card, bg=THEME["card"])
-        sim.pack(anchor="w", padx=18, pady=(0, 12))
-
-        tk.Label(sim, text="Sim crowd:", bg=THEME["card"],
-                 fg=THEME["muted"]).pack(side=tk.LEFT)
-
-        self.crowd_spin = tk.Spinbox(sim, from_=0, to=300, width=6)
-        self.crowd_spin.pack(side=tk.LEFT, padx=8)
-        self.crowd_spin.delete(0, "end")
-        self.crowd_spin.insert(0, "52")
+        self.reset_btn = tk.Button(
+            btn_frame,
+            text="Reset",
+            font=("Segoe UI", 10),
+            bg=THEME["card"],
+            fg=THEME["text"],
+            bd=1,
+            padx=12,
+            pady=5,
+        )
+        self.reset_btn.pack(side="left")
 
     # ─────────────────────────────────────────────────────────────
-    # SENSORS & LOGIC
+    # STATUS CARD
     # ─────────────────────────────────────────────────────────────
-    def _logic_card(self, parent):
-        card = self._card(parent)
+    def _build_status_card(self, parent):
+        card = tk.Frame(parent, bg=THEME["card"], bd=1, relief="solid")
+        card.grid(row=0, column=1, sticky="nsew", padx=(8, 0))
+        card.columnconfigure(0, weight=1)
 
-        ttk.Label(card, text="Sensors & Logic",
-                  style="H2.TLabel").pack(anchor="w", padx=18, pady=(12, 4))
+        tk.Label(
+            card,
+            text="Live Status",
+            font=("Segoe UI", 11, "bold"),
+            bg=THEME["card"],
+            fg=THEME["text"],
+        ).grid(row=0, column=0, sticky="w", padx=12, pady=(10, 6))
+
+        # Lights
+        self.light_status_label = tk.Label(
+            card,
+            text="Lights: OFF",
+            font=("Segoe UI", 10, "bold"),
+            bg=THEME["card"],
+            fg=THEME["muted"],
+        )
+        self.light_status_label.grid(row=1, column=0, sticky="w", padx=12, pady=(4, 0))
+
+        # Air
+        self.air_status_label = tk.Label(
+            card,
+            text="Air quality: Good",
+            font=("Segoe UI", 10, "bold"),
+            bg=THEME["card"],
+            fg=THEME["success"],
+        )
+        self.air_status_label.grid(row=2, column=0, sticky="w", padx=12, pady=(4, 0))
+
+        # Camera
+        self.cam_status_label = tk.Label(
+            card,
+            text="Camera Feed: ACTIVE",
+            font=("Segoe UI", 10, "bold"),
+            bg=THEME["card"],
+            fg=THEME["primary"],
+        )
+        self.cam_status_label.grid(row=3, column=0, sticky="w", padx=12, pady=(4, 8))
+
+        # Notify floor staff
+        self.notify_btn = tk.Button(
+            card,
+            text="Notify Floor Staff",
+            font=("Segoe UI", 10, "bold"),
+            bg=THEME["warning"],
+            fg="white",
+            bd=0,
+            padx=12,
+            pady=6,
+        )
+        self.notify_btn.grid(row=4, column=0, sticky="e", padx=12, pady=(8, 12))
+
+    # ─────────────────────────────────────────────────────────────
+    # RIGHT SIDE: INFO + BAR CHART
+    # ─────────────────────────────────────────────────────────────
+    def _build_info_card(self, parent):
+        card = tk.Frame(parent, bg=THEME["card"], bd=1, relief="solid")
+        card.grid(row=0, column=0, sticky="ew")
+        card.columnconfigure(0, weight=1)
+
+        tk.Label(
+            card,
+            text="Smart Bar Recommendations",
+            font=("Segoe UI", 11, "bold"),
+            bg=THEME["card"],
+            fg=THEME["text"],
+        ).grid(row=0, column=0, sticky="w", padx=12, pady=(10, 4))
 
         text = (
-            "🔆 LDR Sensor:\n"
-            "   • Lights turn ON automatically when lux < 30.\n\n"
-            "📷 Camera:\n"
-            "   • Counts people in seating area.\n"
-            "   • Detects crowding or incidents.\n\n"
-            "🍃 Air Quality Sensor:\n"
-            "   • AQI 0–50 Good\n"
-            "   • 51–100 Moderate\n"
-            "   • 100+ Poor → ventilation alert"
+            "• Keep lights ON when ambient LDR is below the dusk threshold.\n"
+            "• Monitor AQI: maintain good ventilation when AQI rises.\n"
+            "• Watch crowd levels to avoid excessive noise or discomfort.\n"
+            "• Use the crowdedness map to compare your bar with others."
         )
+        tk.Label(
+            card,
+            text=text,
+            justify="left",
+            font=("Segoe UI", 9),
+            bg=THEME["card"],
+            fg=THEME["muted"],
+        ).grid(row=1, column=0, sticky="w", padx=12, pady=(0, 10))
 
-        tk.Label(card, text=text, bg=THEME["card"],
-                 fg=THEME["text"], justify="left",
-                 wraplength=260).pack(anchor="w", padx=18, pady=(4, 16))
+    def _build_bar_chart_card(self, parent):
+        card = tk.Frame(parent, bg=THEME["card"], bd=1, relief="solid")
+        card.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
+        card.columnconfigure(0, weight=1)
+        card.rowconfigure(1, weight=1)
 
-    # ─────────────────────────────────────────────────────────────
-    # UPDATE METHODS
-    # ─────────────────────────────────────────────────────────────
-    def update_lights(self, on: bool):
-        self.lbl_lightline.config(
-            text="Lights: ON (dusk)" if on else "Lights: OFF (sufficient light)",
-            fg=THEME["ok"] if on else THEME["muted"]
-        )
-        lux = int(self.ldr_scale.get()) * 10
-        self.lbl_lux.config(text=f"{lux} lx")
+        tk.Label(
+            card,
+            text="Current Readings Overview",
+            font=("Segoe UI", 11, "bold"),
+            bg=THEME["card"],
+            fg=THEME["text"],
+        ).grid(row=0, column=0, sticky="w", padx=12, pady=(10, 4))
 
-    def update_air(self, txt: str):
-        aqi = int(self.air_scale.get())
-        self.lbl_aqi.config(text=f"{aqi} AQI")
+        # Simple bar-like visual using canvas
+        self.chart_canvas = tk.Canvas(card, bg=THEME["card"], height=180, highlightthickness=0)
+        self.chart_canvas.grid(row=1, column=0, sticky="nsew", padx=12, pady=(0, 10))
 
-        if "Fresh" in txt:
-            color = THEME["ok"]
-        elif "Open" in txt:
-            color = THEME["warn"]
-        else:
-            color = THEME["alert"]
+        self._draw_chart_axes()
 
-        self.lbl_aq_status.config(text=txt, fg=color)
+        # Bars for LDR, Air, Crowd
+        self.ldr_bar = self.chart_canvas.create_rectangle(60, 180, 120, 180, fill=THEME["primary"])
+        self.air_bar = self.chart_canvas.create_rectangle(160, 180, 220, 180, fill=THEME["success"])
+        self.crowd_bar = self.chart_canvas.create_rectangle(260, 180, 320, 180, fill=THEME["warning"])
 
-    def update_cam(self, ok: bool):
-        crowd = int(self.crowd_spin.get())
-        self.lbl_occ.config(text=f"{crowd} guests")
+        # Labels
+        self.chart_canvas.create_text(90, 190, text="LDR", font=("Segoe UI", 9))
+        self.chart_canvas.create_text(190, 190, text="AQI", font=("Segoe UI", 9))
+        self.chart_canvas.create_text(290, 190, text="Crowd", font=("Segoe UI", 9))
 
-        if self.occ_canvas:
-            frac = min(1.0, max(0.0, crowd / 120))
-            width = int(frac * 400)
-            self.occ_canvas.coords(self.occ_bar, 0, 0, width, 10)
+    def _draw_chart_axes(self):
+        c = self.chart_canvas
+        c.create_line(40, 20, 40, 180)
+        c.create_line(40, 180, 340, 180)
 
-    
+    def update_chart(self, ldr, air, crowd):
+        # Normalise for 0–100, 0–200, 0–120
+        ldr_h = 160 * (1 - min(max(ldr, 0), 100) / 100)
+        air_h = 160 * (1 - min(max(air, 0), 200) / 200)
+        crowd_h = 160 * (1 - min(max(crowd, 0), 120) / 120)
+
+        self.chart_canvas.coords(self.ldr_bar, 60, ldr_h + 20, 120, 180)
+        self.chart_canvas.coords(self.air_bar, 160, air_h + 20, 220, 180)
+        self.chart_canvas.coords(self.crowd_bar, 260, crowd_h + 20, 320, 180)

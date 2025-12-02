@@ -14,68 +14,70 @@ class LDR:
 
 @dataclass
 class AirQuality:
-    value: int = 60
-    warn_threshold: int = 100
-    alert_threshold: int = 150
-    status: str = "Fresh"
+    value: int = 50
+    threshold_good: int = 50
+    threshold_moderate: int = 100
+    status: str = "Good"
 
     def compute(self):
-        if self.value >= self.alert_threshold:
-            self.status = "URGENT – Ventilate now!"
-        elif self.value >= self.warn_threshold:
-            self.status = "Open windows / ventilation recommended"
+        if self.value < self.threshold_good:
+            self.status = "Good"
+        elif self.value < self.threshold_moderate:
+            self.status = "Moderate"
         else:
-            self.status = "Fresh"
+            self.status = "Unhealthy"
 
 
 @dataclass
-class Camera:
-    crowd_count: int = 10
-    incident_flag: bool = False
+class Crowd:
+    value: int = 0
 
-    @property
-    def alert(self):
-        return self.incident_flag or self.crowd_count > 100
+    # more complex logic could be added here
+    def compute(self):
+        pass
 
 
 class OwnerModel:
     def __init__(self):
         self.ldr = LDR()
         self.air = AirQuality()
-        self.cam = Camera()
-        self.observers: List[Callable[[], None]] = []
+        self.crowd = Crowd()
 
-        #  DO NOT NOTIFY OBSERVERS YET — view not ready
-        self.ldr.compute()
-        self.air.compute()
+        self._observers: List[Callable] = []
 
-    # Add observer
-    def add_observer(self, fn: Callable[[], None]):
-        self.observers.append(fn)
-
-        # NEW FIX — when a controller subscribes, send initial update HERE
-        fn()
+    # ---------------------------------------------------------
+    # OBSERVER REGISTRATION
+    # ---------------------------------------------------------
+    def add_observer(self, callback: Callable):
+        if callback not in self._observers:
+            self._observers.append(callback)
 
     def _notify(self):
-        for fn in self.observers:
-            fn()
+        for callback in self._observers:
+            callback()
 
-    # setters
+    # ---------------------------------------------------------
+    # SETTERS
+    # ---------------------------------------------------------
     def set_ldr(self, value: int):
         self.ldr.value = value
+        self.recompute()
+
+    def set_dusk_threshold(self, threshold: int):
+        self.ldr.dusk_threshold = threshold
         self.recompute()
 
     def set_air(self, value: int):
         self.air.value = value
         self.recompute()
 
-    def set_camera(self, crowd=None, incident=None):
-        if crowd is not None:
-            self.cam.crowd_count = crowd
-        if incident is not None:
-            self.cam.incident_flag = incident
+    def set_crowd(self, value: int):
+        self.crowd.value = value
         self.recompute()
 
+    # ---------------------------------------------------------
+    # COMPUTATION / NOTIFY
+    # ---------------------------------------------------------
     def recompute(self):
         self.ldr.compute()
         self.air.compute()
