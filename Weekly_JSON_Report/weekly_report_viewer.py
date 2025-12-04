@@ -1,7 +1,3 @@
-"""
-Weekly Report Viewer - MVC Main Entry Point
-Clean launch point for the weekly report application
-"""
 
 import sys
 import tkinter as tk
@@ -16,7 +12,6 @@ from weekly_controller import WeeklyReportController
 
 
 def main():
-    """Main entry point for the weekly report viewer."""
     root = tk.Tk()
     root.title("Weekly Report Viewer - Street of Bars")
     root.geometry("1200x800")
