@@ -1,0 +1,82 @@
+{
+  "report_metadata": {
+    "generated_at": "2025-12-04T19:19:04.779617",
+    "report_period": "weekly",
+    "version": "1.0",
+    "system": "Smart City - Street of Bars"
+  },
+  "sensor_analysis": {
+    "total_logs": 0,
+    "date_range": {
+      "start": "2025-11-27T19:19:04.780714",
+      "end": "2025-12-04T19:19:04.780766"
+    },
+    "event_summary": {},
+    "lighting": {
+      "transitions_on": 0,
+      "transitions_off": 0,
+      "total_transitions": 0
+    },
+    "staff_notifications": 0,
+    "sensor_statistics": {
+      "ldr": {
+        "min": 0,
+        "max": 0,
+        "avg": 0,
+        "count": 0
+      },
+      "air_quality": {
+        "min": 0,
+        "max": 0,
+        "avg": 0,
+        "count": 0
+      },
+      "crowd_level": {
+        "min": 0,
+        "max": 0,
+        "avg": 0,
+        "count": 0
+      }
+    }
+  },
+  "city_council_analysis": {
+    "total_bars": 0,
+    "status_distribution": {
+      "alert": 0,
+      "warning": 0,
+      "normal": 0
+    },
+    "average_light_level": 0,
+    "average_distance": 0,
+    "bars": [],
+    "compliance_rate": 0
+  },
+  "crowdedness_analysis": {
+    "total_venues": 0,
+    "total_capacity": 0,
+    "average_capacity": 0,
+    "venues": []
+  },
+  "customer_analysis": {
+    "total_bars": 0,
+    "status_distribution": {},
+    "average_aqi": 0,
+    "air_quality_range": {
+      "min": 0,
+      "max": 0
+    }
+  },
+  "insights": [
+    "📊 Compliance rate is 0%. Increased monitoring recommended."
+  ],
+  "executive_summary": {
+    "total_events_logged": 0,
+    "venues_monitored": 0,
+    "alert_venues": 0,
+    "warning_venues": 0,
+    "total_capacity": 0,
+    "average_air_quality": 0,
+    "staff_notifications": 0,
+    "compliance_percentage": 0
+  }
+}
