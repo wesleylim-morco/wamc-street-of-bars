@@ -53,18 +53,45 @@ class WeeklyReportModel:
     def load_report(self, fp): self.current_report = self._load_json(fp); self.notify(); return self.current_report
     def get_current_report(self): return self.current_report
     
-    def analyze_sensor_logs(self):
-        logs = self._load_json(self.sensor_log_path) or []
+    def analyze_sensor_logs(self): #analyse sensor log data for the week 
+        logs = self._load_json(self.sensor_log_path)
+        if not isinstance(logs, list): 
+            logs = [] 
+
+        #filter lofs from the past week
         week_ago = datetime.now() - timedelta(days=7)
-        weekly_logs = [l for l in logs if l.get('timestamp') and datetime.fromisoformat(l.get('timestamp', '')) >= week_ago]
-        events, light_on, light_off, staff_notify, ldr, air, crowd = {}, 0, 0, 0, [], [], []
+        weekly_logs = []
+
+        for log in logs: 
+            try: 
+                log_time = datetime.fromisoformat(log.get('timestamp', '')) 
+                if log_time >= week_ago: 
+                    weekly_logs.append(log)
+            except: 
+                continue
+
+        #analyse events 
+        event_counts = {} 
+        light_transitions = {'on': 0, 'off': 0} 
+        staff_notifications = 0
+
+        #sensor readings
+        ldr_readings = [] 
+        air_readings = [] 
+        crowd_readings = []
+
         for log in weekly_logs:
             event = log.get('event', '')
-            events[event] = events.get(event, 0) + 1
-            if event == 'lights_on': light_on += 1
-            elif event == 'lights_off': light_off += 1
-            elif event == 'notify_staff': staff_notify += 1
-            elif event == 'apply': ldr += [log['ldr']] if 'ldr' in log else []; air += [log['air']] if 'air' in log else []; crowd += [log['crowd']] if 'crowd' in log else []
+            event_counts[event] = event_counts.get(event, 0) + 1
+
+            if event == 'lights_on': 
+                light_on += 1
+            elif event == 'lights_off': 
+                light_off += 1
+            elif event == 'notify_staff': 
+                staff_notify += 1
+            elif event == 'apply': 
+                ldr += [log['ldr']] if 'ldr' in log else []; air += [log['air']] if 'air' in log else []; crowd += [log['crowd']] if 'crowd' in log else []
         return {'total_logs': len(weekly_logs), 'date_range': {'start': week_ago.isoformat(), 'end': datetime.now().isoformat()}, 'event_summary': events, 'lighting': {'transitions_on': light_on, 'transitions_off': light_off, 'total_transitions': light_on + light_off}, 'staff_notifications': staff_notify, 'sensor_statistics': {'ldr': self._stats(ldr), 'air_quality': self._stats(air), 'crowd_level': self._stats(crowd)}}
     
     def analyze_city_council_data(self):
