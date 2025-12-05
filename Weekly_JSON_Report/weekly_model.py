@@ -1,24 +1,52 @@
-import json, sys
+import json
+import os
 from datetime import datetime, timedelta
 from typing import Dict, List, Any, Callable
 from pathlib import Path
 
 class WeeklyReportModel:
+
     def __init__(self, json_data_dir: str = "Json Data"):
+        #initialise the model with data paths and observers
         self.base_dir = Path(__file__).parent
         self.reports_dir = self.base_dir / "Weekly Reports"
         self.reports_dir.mkdir(exist_ok=True)
+
+        #data file paths
         self.sensor_log_path = self.base_dir / "sensor_log.json"
         self.cc_bars_path = self.base_dir / json_data_dir / "CC_barsData.json"
         self.map_data_path = self.base_dir / json_data_dir / "map_data.json"
         self.test_bars_path = self.base_dir / json_data_dir / "test_bars.json"
-        self.current_report, self.observers = {}, []
+
+        #current report data
+        self.current_report = None
+        self.observers: List[Callable] = [] 
     
-    def attach(self, obs): self.observers.append(obs)
-    def notify(self): [obs() for obs in self.observers]
-    def _load_json(self, p): 
-        try: return json.load(open(p)) if p.exists() else {}
-        except: return {}
+        #load latest report if available 
+        self.load_latest_report() 
+
+
+    def _json_base_dir(self): #get the json data directory path
+        here = os.path.dirname(os.path.abspath(__file__)) 
+        return os.path.abspath(os.path.join(here, "...", "Json Data")) 
+    
+    def add_observer(self, callback: Callable): #register an observer to be notified of changes.
+        if callback not in self.observers: 
+            self.observers.append(callback) 
+
+    def notify_observers(self):#notify all observers of data change
+        for callback in self.observers:
+            callback()
+    
+    def load_json_file(self, filepath: Path) -> Dict | List: #safely load a json file
+        try:
+            if filepath.exists():
+                with open(filepath, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+        except Exception as e:
+            print(f"Error loading {filepath}: {e}")
+        return {} if filepath.suffix == '.json' else []
+
     def _stats(self, r): return {'min': min(r), 'max': max(r), 'avg': round(sum(r)/len(r), 2), 'count': len(r)} if r else {'min': 0, 'max': 0, 'avg': 0, 'count': 0}
     
     def get_available_reports(self): return sorted(self.reports_dir.glob("weekly_report_*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
