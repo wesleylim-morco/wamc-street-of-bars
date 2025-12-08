@@ -1,0 +1,83 @@
+{
+    "cameras": [
+        {
+            "id": 1,
+            "name": "Main Entrance",
+            "location": "The Neon Lounge",
+            "address": "Street of Bars #12",
+            "is_active": true,
+            "has_alert": true
+        },
+        {
+            "id": 2,
+            "name": "Back Exit",
+            "location": "The Neon Lounge",
+            "address": "Street of Bars #12",
+            "is_active": true,
+            "has_alert": false
+        },
+        {
+            "id": 3,
+            "name": "Bar Counter",
+            "location": "The Velvet Room",
+            "address": "Street of Bars #8",
+            "is_active": true,
+            "has_alert": true
+        },
+        {
+            "id": 4,
+            "name": "VIP Section",
+            "location": "Jazz Corner",
+            "address": "Street of Bars #15",
+            "is_active": true,
+            "has_alert": false
+        },
+        {
+            "id": 5,
+            "name": "Parking Lot",
+            "location": "The Midnight Club",
+            "address": "Street of Bars #20",
+            "is_active": true,
+            "has_alert": false
+        },
+        {
+            "id": 6,
+            "name": "Side Entrance",
+            "location": "Blues Tavern",
+            "address": "Street of Bars #5",
+            "is_active": true,
+            "has_alert": true
+        },
+        {
+            "id": 7,
+            "name": "Rooftop",
+            "location": "Sky Bar",
+            "address": "Street of Bars #25",
+            "is_active": true,
+            "has_alert": false
+        }
+    ],
+    "alerts": [
+        {
+            "id": 1,
+            "type": "motion",
+            "camera_id": 1,
+            "message": "Suspicious activity detected",
+            "timestamp": "2025-12-08 17:51:23"
+        },
+        {
+            "id": 2,
+            "type": "intrusion",
+            "camera_id": 3,
+            "message": "Unauthorized access attempt",
+            "timestamp": "2025-12-08 17:51:23"
+        },
+        {
+            "id": 3,
+            "type": "loitering",
+            "camera_id": 6,
+            "message": "Person loitering for extended period",
+            "timestamp": "2025-12-08 17:51:23"
+        }
+    ]
+}
