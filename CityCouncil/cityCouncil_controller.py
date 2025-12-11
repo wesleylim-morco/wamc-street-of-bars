@@ -33,6 +33,13 @@ class DashboardController:
         
         # Initial data load
         self.on_data_changed()
+
+        """
+        WEEKLY REPORT DASHBOARD FOR SPRINT 4
+        """
+        # Bind Weekly Report button
+        if hasattr(self.view, "weekly_report_button"):
+            self.view.weekly_report_button.config(command=self.open_weekly_report)
     
     def open_map_window(self):
         """
@@ -184,3 +191,40 @@ class DashboardController:
         self.view.hide_central_popup_alert()
         self.view.update_bars_list(self.model.load_data().get('bars', []), self.model.error_message)
         print(f"Alert {alert_id} acknowledged.")
+
+
+    """
+    WEEKLY REPORT DASHBOARD FOR SPRINT 4
+    """
+    def open_weekly_report(self):
+    #Opens the Weekly Report dashboard
+        try:
+            import tkinter as tk
+            import os
+            import sys
+            
+            # Ensure WeeklyReport path is accessible
+            base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+            weekly_report_dir = os.path.join(base_dir, "WeeklyReport")
+            
+            if weekly_report_dir not in sys.path:
+                sys.path.insert(0, weekly_report_dir)
+            
+            # Import MVC components
+            from weekly_model import WeeklyReportModel
+            from weekly_view import WeeklyReportView
+            from weekly_controller import WeeklyReportController
+            
+            # Create new window
+            report_window = tk.Toplevel(self.view.root)
+            report_window.title("Weekly Report Dashboard")
+            report_window.geometry("1300x850")
+            
+            # Create MVC components
+            report_model = WeeklyReportModel()
+            report_view = WeeklyReportView(report_window)
+            report_controller = WeeklyReportController(report_model, report_view)
+            
+        except Exception as e:
+            from tkinter import messagebox
+            messagebox.showerror("Error", f"Failed to open Weekly Report:\n{str(e)}")

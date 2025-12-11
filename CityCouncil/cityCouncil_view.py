@@ -55,6 +55,33 @@ class DashboardView(tk.Frame):
             bg=self.bg_primary,
             fg='white'
         ).pack(anchor=tk.W)
+        
+        """
+        WEEKLY REPORT DASHBOARD FOR SPRINT 4
+        """
+        # Add after the header_left frame:
+        # Button container for both buttons
+        button_container = tk.Frame(header, bg=self.bg_primary)
+        button_container.pack(side=tk.RIGHT, padx=25, pady=25)
+
+        # WEEKLY REPORT BUTTON
+        self.weekly_report_button = tk.Button(
+            button_container,
+            text="📊 Weekly Report",
+            font=('Arial', 11, 'bold'),
+            bg="#27ae60",
+            fg="white",
+            relief=tk.FLAT,
+            padx=12,
+            pady=8,
+            cursor="hand2",
+            activebackground="#229954",
+            activeforeground="white"
+        )
+        self.weekly_report_button.pack(side=tk.LEFT, padx=5)
+
+        # Existing map button (update to pack in container)
+        self.map_button.pack(side=tk.LEFT, padx=5)
 
         self.map_button = tk.Button(
             header,
@@ -645,3 +672,5 @@ class DashboardView(tk.Frame):
         when the user acknowledges an alert.
         """
         self.acknowledge_command = ack_command
+
+   

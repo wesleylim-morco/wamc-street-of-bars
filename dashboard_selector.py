@@ -87,7 +87,7 @@ def main():
     y = (root.winfo_screenheight() // 2) - (height // 2)
     root.geometry(f"{width}x{height}+{x}+{y}")
 
-    options = ["Customer", "Bar Owner", "Police Officer", "City Council", "📊 Weekly Report"]
+    options = ["Customer", "Bar Owner", "Police Officer", "City Council", "Weekly Report"]
     selected_dashboard = tk.StringVar(value=options[0])
 
     label = ttk.Label(root, text="Select dashboard:")
