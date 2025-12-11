@@ -49,9 +49,9 @@ def run_city_council_dashboard():
 
 def run_weekly_report_dashboard():
     # Import from WeeklyReport folder
-    from weekly_model import WeeklyReportModel
-    from weekly_view import WeeklyReportView
-    from weekly_controller import WeeklyReportController
+    from Weekly_JSON_Report.weekly_model import WeeklyReportModel
+    from Weekly_JSON_Report.weekly_view import WeeklyReportView
+    from Weekly_JSON_Report.weekly_controller import WeeklyReportController
     
     root = tk.Tk()
     model = WeeklyReportModel()
