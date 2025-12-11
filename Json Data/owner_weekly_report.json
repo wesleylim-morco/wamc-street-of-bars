@@ -1,0 +1,27 @@
+{
+    "week_start": "2025-12-04",
+    "week_end": "2025-12-10",
+    "ldr_summary": {
+        "avg_ldr": 0.0,
+        "samples": 0,
+        "low_light_events": 0
+    },
+    "air_quality_summary": {
+        "avg_aqi": 0.0,
+        "samples": 0,
+        "good_samples": 0,
+        "moderate_samples": 0,
+        "poor_samples": 0
+    },
+    "crowd_summary": {
+        "avg_crowd": 0.0,
+        "samples": 0,
+        "peak_crowd": 0,
+        "high_crowd_threshold": 80,
+        "high_crowd_samples": 0
+    },
+    "staff_notifications": {
+        "notifications_count": 0,
+        "notification_times": []
+    }
+}
