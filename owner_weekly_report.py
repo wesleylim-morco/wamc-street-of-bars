@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 from datetime import datetime, timedelta
 
-#Path to exesting file path
+#Path to existing file path
 SENSOR_LOG_PATH = Path("Json Data/sensor_log.json")
 #Where to save
 OUTPUT_PATH = Path("Json Data/owner_weekly_report.json")
@@ -30,7 +30,6 @@ def air_category(aqi:float) -> str | None:
 def filter_week_entries(entries, week_start: datetime, week_end: datetime):
     """
     Keep only entries (from sensor_log.json) whose timestamp is in [week_start, week_end)
-
     """
 
     filtered = []

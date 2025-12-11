@@ -4,9 +4,9 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="2966d495-4076-44c0-839b-b3e5ed3615ee" name="Changes" comment="Added crowd density pop up notification (alert) for police and bar owners">
-      <change afterPath="$PROJECT_DIR$/owner_weekly_report.py" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+    <list default="true" id="2966d495-4076-44c0-839b-b3e5ed3615ee" name="Changes" comment="Bar owner weekly report implemented">
+      <change afterPath="$PROJECT_DIR$/police_weekly_report.py" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/owner_weekly_report.py" beforeDir="false" afterPath="$PROJECT_DIR$/owner_weekly_report.py" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -90,7 +90,7 @@
       <workItem from="1764352340298" duration="7583000" />
       <workItem from="1764521666607" duration="7000" />
       <workItem from="1764532084218" duration="4061000" />
-      <workItem from="1765440165828" duration="2718000" />
+      <workItem from="1765440165828" duration="6041000" />
     </task>
     <task id="LOCAL-00001" summary="hi">
       <option name="closed" value="true" />
@@ -148,7 +148,15 @@
       <option name="project" value="LOCAL" />
       <updated>1764535898053</updated>
     </task>
-    <option name="localTasksCounter" value="8" />
+    <task id="LOCAL-00008" summary="Bar owner weekly report implemented">
+      <option name="closed" value="true" />
+      <created>1765446279379</created>
+      <option name="number" value="00008" />
+      <option name="presentableId" value="LOCAL-00008" />
+      <option name="project" value="LOCAL" />
+      <updated>1765446279379</updated>
+    </task>
+    <option name="localTasksCounter" value="9" />
     <servers />
   </component>
   <component name="TypeScriptGeneratedFilesManager">
@@ -171,7 +179,8 @@
     <MESSAGE value="adding crowd density to city counsil" />
     <MESSAGE value="Added crowd desnity into cityCouncil_view, added crowd desnity function to cityCouncil_controller. For testing added crowd desnity to &quot;The neon Lounge&quot;" />
     <MESSAGE value="Added crowd density pop up notification (alert) for police and bar owners" />
-    <option name="LAST_COMMIT_MESSAGE" value="Added crowd density pop up notification (alert) for police and bar owners" />
+    <MESSAGE value="Bar owner weekly report implemented" />
+    <option name="LAST_COMMIT_MESSAGE" value="Bar owner weekly report implemented" />
   </component>
   <component name="com.intellij.coverage.CoverageDataManagerImpl">
     <SUITE FILE_PATH="coverage/pii25_wamc$cityCouncil_main.coverage" NAME="cityCouncil_main Coverage Results" MODIFIED="1764532849908" SOURCE_PROVIDER="com.intellij.coverage.DefaultCoverageFileProvider" RUNNER="coverage.py" COVERAGE_BY_TEST_ENABLED="false" COVERAGE_TRACING_ENABLED="false" WORKING_DIRECTORY="$PROJECT_DIR$" />
