@@ -7,7 +7,6 @@ import statistics
 
 
 class WeeklyReportModel:
-    """Enhanced model for generating comprehensive weekly reports"""
     
     def __init__(self):
         self.base_dir = Path(__file__).parent.parent
@@ -28,18 +27,17 @@ class WeeklyReportModel:
         # Try to load latest report
         self.load_latest_report()
     
+    #register observer
     def attach(self, callback: Callable):
-        """Register observer"""
         if callback not in self.observers:
             self.observers.append(callback)
     
+    #notify observers
     def notify(self):
-        """Notify all observers"""
         for callback in self.observers:
             callback()
     
     def _load_json(self, filepath: Path) -> Dict | List:
-        """Safely load JSON file"""
         try:
             if filepath.exists():
                 with open(filepath, 'r', encoding='utf-8') as f:
@@ -48,8 +46,8 @@ class WeeklyReportModel:
             print(f"Error loading {filepath}: {e}")
         return {}
     
+    #calculate stats safely
     def _safe_stats(self, values: List[float]) -> Dict[str, float]:
-        """Calculate statistics safely"""
         if not values:
             return {'min': 0, 'max': 0, 'avg': 0, 'median': 0, 'count': 0}
         return {
@@ -60,8 +58,7 @@ class WeeklyReportModel:
             'count': len(values)
         }
     
-    def analyze_sensor_logs(self) -> Dict[str, Any]:
-        """Analyze sensor log data for the week"""
+    def analyze_sensor_logs(self) -> Dict[str, Any]: #for the week
         logs = self._load_json(self.sensor_log_path)
         if not isinstance(logs, list):
             logs = []
@@ -134,7 +131,6 @@ class WeeklyReportModel:
         }
     
     def analyze_city_council_data(self) -> Dict[str, Any]:
-        """Analyze City Council bars data"""
         data = self._load_json(self.cc_bars_path)
         bars = data.get('bars', []) if isinstance(data, dict) else []
         
@@ -172,7 +168,6 @@ class WeeklyReportModel:
         }
     
     def analyze_crowdedness_data(self) -> Dict[str, Any]:
-        """Analyze crowdedness map data"""
         data = self._load_json(self.map_data_path)
         bars = data.get('bars', []) if isinstance(data, dict) else []
         
@@ -197,7 +192,6 @@ class WeeklyReportModel:
         }
     
     def analyze_customer_data(self) -> Dict[str, Any]:
-        """Analyze customer bar data"""
         data = self._load_json(self.test_bars_path)
         bars = data.get('bars', []) if isinstance(data, dict) else []
         
@@ -229,7 +223,6 @@ class WeeklyReportModel:
         }
     
     def analyze_police_data(self) -> Dict[str, Any]:
-        """Analyze police surveillance data"""
         data = self._load_json(self.police_path)
         
         cameras = data.get('cameras', [])
@@ -265,58 +258,56 @@ class WeeklyReportModel:
         }
     
     def generate_insights(self, report_data: Dict) -> List[str]:
-        """Generate actionable insights"""
         insights = []
         
         # Sensor insights
         sensor = report_data.get('sensor_analysis', {})
         air_violations = sensor.get('air_quality_violations', 0)
         if air_violations > 0:
-            insights.append(f"⚠️ {air_violations} air quality violations detected. Immediate ventilation review recommended.")
+            insights.append(f"{air_violations} air quality violations detected. Immediate ventilation review recommended.")
         
         high_crowd = sensor.get('high_crowd_events', 0)
         if high_crowd > 10:
-            insights.append(f"👥 {high_crowd} high crowd events recorded. Consider capacity management strategies.")
+            insights.append(f"{high_crowd} high crowd events recorded. Consider capacity management strategies.")
         
         staff_notif = sensor.get('staff_notifications', 0)
         if staff_notif > 15:
-            insights.append(f"📢 {staff_notif} staff notifications sent. Review response protocols and training.")
+            insights.append(f"{staff_notif} staff notifications sent. Review response protocols and training.")
         
         # City Council insights
         cc = report_data.get('city_council_analysis', {})
         compliance = cc.get('compliance_rate', 0)
         if compliance < 70:
-            insights.append(f"🚨 Low compliance rate ({compliance}%). Increased enforcement needed.")
+            insights.append(f"Low compliance rate ({compliance}%). Increased enforcement needed.")
         elif compliance > 90:
-            insights.append(f"✅ Excellent compliance rate ({compliance}%). Current protocols effective.")
+            insights.append(f"Excellent compliance rate ({compliance}%). Current protocols effective.")
         
         alert_venues = cc.get('alert_venues', [])
         if alert_venues:
-            insights.append(f"🔴 Alert status venues: {', '.join(alert_venues)}. Immediate attention required.")
+            insights.append(f"Alert status venues: {', '.join(alert_venues)}. Immediate attention required.")
         
         # Police insights
         police = report_data.get('police_analysis', {})
         total_alerts = police.get('total_alerts', 0)
         if total_alerts > 5:
-            insights.append(f"🚔 {total_alerts} security alerts recorded. Enhanced surveillance recommended.")
+            insights.append(f"{total_alerts} security alerts recorded. Enhanced surveillance recommended.")
         
         most_alert_loc = police.get('most_alerts_location', 'N/A')
         if most_alert_loc != 'N/A':
-            insights.append(f"📍 Highest alert location: {most_alert_loc}. Focus monitoring resources here.")
+            insights.append(f"Highest alert location: {most_alert_loc}. Focus monitoring resources here.")
         
         # Crowdedness insights
         crowd = report_data.get('crowdedness_analysis', {})
         total_capacity = crowd.get('total_capacity', 0)
         if total_capacity > 1000:
-            insights.append(f"🏢 Total district capacity: {total_capacity} people. Adequate for high-traffic events.")
+            insights.append(f"Total district capacity: {total_capacity} people. Adequate for high-traffic events.")
         
         if not insights:
-            insights.append("✅ All systems operating within normal parameters. No action required.")
+            insights.append("All systems operating within normal parameters. No action required.")
         
         return insights
     
     def create_executive_summary(self, report: Dict) -> Dict[str, Any]:
-        """Create executive summary"""
         sensor = report.get('sensor_analysis', {})
         cc = report.get('city_council_analysis', {})
         crowd = report.get('crowdedness_analysis', {})
@@ -341,8 +332,7 @@ class WeeklyReportModel:
         }
     
     def generate_report(self) -> Dict[str, Any]:
-        """Generate complete weekly report"""
-        print("📊 Generating comprehensive weekly report...")
+        print("Generating comprehensive weekly report...")
         
         report = {
             'report_metadata': {
@@ -368,8 +358,7 @@ class WeeklyReportModel:
         
         return report
     
-    def save_report(self, report: Dict = None) -> Path:
-        """Save report to JSON file"""
+    def save_report(self, report: Dict = None) -> Path: #to json
         if report is None:
             report = self.current_report
         
@@ -383,16 +372,14 @@ class WeeklyReportModel:
         with open(filepath, 'w', encoding='utf-8') as f:
             json.dump(report, f, indent=2, ensure_ascii=False)
         
-        print(f"✅ Report saved: {filepath}")
+        print(f"Report saved: {filepath}")
         return filepath
     
     def generate_and_save(self) -> Path:
-        """Generate and save report"""
         report = self.generate_report()
         return self.save_report(report)
     
     def load_latest_report(self) -> bool:
-        """Load most recent report"""
         try:
             reports = list(self.reports_dir.glob("weekly_report_*.json"))
             if not reports:
@@ -404,14 +391,13 @@ class WeeklyReportModel:
                 self.current_report = json.load(f)
             
             self.notify()
-            print(f"📂 Loaded report: {latest.name}")
+            print(f"Loaded report: {latest.name}")
             return True
         except Exception as e:
             print(f"Error loading latest report: {e}")
             return False
     
     def load_report(self, filepath: Path) -> Dict:
-        """Load specific report file"""
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
                 self.current_report = json.load(f)
@@ -421,11 +407,9 @@ class WeeklyReportModel:
             raise Exception(f"Failed to load report: {e}")
     
     def get_current_report(self) -> Dict[str, Any]:
-        """Get current report data"""
         return self.current_report
     
     def get_available_reports(self) -> List[Path]:
-        """Get list of available reports"""
         return sorted(
             self.reports_dir.glob("weekly_report_*.json"),
             key=lambda p: p.stat().st_mtime,

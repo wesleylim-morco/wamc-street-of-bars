@@ -4,7 +4,6 @@ from datetime import datetime
 
 
 class WeeklyReportView:
-    """Professional view for weekly reports"""
     
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -26,11 +25,9 @@ class WeeklyReportView:
         self._setup_ui()
     
     def set_controller_callback(self, callback):
-        """Set controller callback"""
         self.controller_callback = callback
     
     def _setup_ui(self):
-        """Setup main UI"""
         # Header
         header = tk.Frame(self.root, bg=self.primary, height=100)
         header.pack(fill=tk.X, padx=20, pady=20)
@@ -61,7 +58,7 @@ class WeeklyReportView:
         
         tk.Button(
             btn_frame,
-            text="📊 Generate New Report",
+            text="Generate New Report",
             font=("Arial", 11, "bold"),
             bg="#27ae60",
             fg="white",
@@ -74,7 +71,7 @@ class WeeklyReportView:
         
         tk.Button(
             btn_frame,
-            text="📂 Load Report",
+            text="Load Report",
             font=("Arial", 11, "bold"),
             bg="#3498db",
             fg="white",
@@ -92,7 +89,7 @@ class WeeklyReportView:
         
         tk.Label(
             info_bar,
-            text="📄 Current Report:",
+            text="Current Report:",
             font=("Arial", 10, "bold"),
             bg=self.card_bg,
             fg=self.text_dark
@@ -114,13 +111,13 @@ class WeeklyReportView:
         # Create tabs
         self.tabs = {}
         tab_names = [
-            "📊 Executive Summary",
-            "💡 Sensor Analysis",
-            "🏛️ City Council",
-            "👥 Crowdedness",
-            "👤 Customer Data",
-            "🚔 Police & Security",
-            "💡 Insights"
+            "Executive Summary",
+            "Sensor Analysis",
+            "City Council",
+            "Crowdedness",
+            "Customer Data",
+            "Police & Security",
+            "Insights"
         ]
         
         for tab_name in tab_names:
@@ -129,7 +126,6 @@ class WeeklyReportView:
             self.tabs[tab_name] = frame
     
     def _create_metric_card(self, parent, title, value, unit="", color=None):
-        """Create metric display card"""
         if color is None:
             color = self.text_dark
         
@@ -155,8 +151,7 @@ class WeeklyReportView:
         
         return card
     
-    def _create_section(self, parent, title, data_dict):
-        """Create data section with title"""
+    def _create_section(self, parent, title, data_dict): #create data section with title
         section = tk.LabelFrame(
             parent,
             text=title,
@@ -192,8 +187,7 @@ class WeeklyReportView:
         
         return section
     
-    def display_report(self, report):
-        """Display complete report"""
+    def display_report(self, report): #complete report
         if not report:
             messagebox.showwarning("No Report", "No report data available.")
             return
@@ -224,8 +218,7 @@ class WeeklyReportView:
         self._display_insights(report)
     
     def _display_executive_summary(self, report):
-        """Display executive summary tab"""
-        tab = self.tabs["📊 Executive Summary"]
+        tab = self.tabs["Executive Summary"]
         
         canvas = tk.Canvas(tab, bg=self.bg_color, highlightthickness=0)
         scrollbar = ttk.Scrollbar(tab, orient=tk.VERTICAL, command=canvas.yview)
@@ -284,8 +277,7 @@ class WeeklyReportView:
         self._create_metric_card(add_frame, "Lighting Transitions", summary.get('lighting_transitions', 0))
     
     def _display_sensor_analysis(self, report):
-        """Display sensor analysis tab"""
-        tab = self.tabs["💡 Sensor Analysis"]
+        tab = self.tabs["Sensor Analysis"]
         
         canvas = tk.Canvas(tab, bg=self.bg_color, highlightthickness=0)
         scrollbar = ttk.Scrollbar(tab, orient=tk.VERTICAL, command=canvas.yview)
@@ -332,9 +324,9 @@ class WeeklyReportView:
                 }
                 self._create_section(scrollable, f"📊 {sensor_type.replace('_', ' ').title()} Statistics", sensor_data)
     
+
     def _display_city_council(self, report):
-        """Display city council tab"""
-        tab = self.tabs["🏛️ City Council"]
+        tab = self.tabs["City Council"]
         
         canvas = tk.Canvas(tab, bg=self.bg_color, highlightthickness=0)
         scrollbar = ttk.Scrollbar(tab, orient=tk.VERTICAL, command=canvas.yview)
@@ -373,7 +365,7 @@ class WeeklyReportView:
                 "Maximum Light Level": light_stats.get('max', 0),
                 "Average Light Level": light_stats.get('avg', 0)
             }
-            self._create_section(scrollable, "💡 Light Level Statistics", light_data)
+            self._create_section(scrollable, "Light Level Statistics", light_data)
         
         # Distance stats
         dist_stats = cc.get('distance_stats', {})
@@ -383,20 +375,19 @@ class WeeklyReportView:
                 "Maximum Distance": f"{dist_stats.get('max', 0)}m",
                 "Average Distance": f"{dist_stats.get('avg', 0)}m"
             }
-            self._create_section(scrollable, "📏 Distance Statistics", dist_data)
+            self._create_section(scrollable, "Distance Statistics", dist_data)
         
         # Alert venues
         alert_venues = cc.get('alert_venues', [])
         if alert_venues:
-            section = tk.LabelFrame(scrollable, text="🚨 Alert Venues", font=("Arial", 11, "bold"), bg=self.card_bg, fg=self.danger, padx=10, pady=10)
+            section = tk.LabelFrame(scrollable, text="Alert Venues", font=("Arial", 11, "bold"), bg=self.card_bg, fg=self.danger, padx=10, pady=10)
             section.pack(fill=tk.X, padx=10, pady=10)
             
             for venue in alert_venues:
                 tk.Label(section, text=f"• {venue}", font=("Arial", 10), bg=self.card_bg, fg=self.text_dark, anchor="w").pack(fill=tk.X, pady=2)
     
     def _display_crowdedness(self, report):
-        """Display crowdedness tab"""
-        tab = self.tabs["👥 Crowdedness"]
+        tab = self.tabs["Crowdedness"]
         
         canvas = tk.Canvas(tab, bg=self.bg_color, highlightthickness=0)
         scrollbar = ttk.Scrollbar(tab, orient=tk.VERTICAL, command=canvas.yview)
@@ -427,18 +418,17 @@ class WeeklyReportView:
                 "Average Capacity": cap_stats.get('avg', 0),
                 "Median Capacity": cap_stats.get('median', 0)
             }
-            self._create_section(scrollable, "📊 Capacity Statistics", cap_data)
+            self._create_section(scrollable, "Capacity Statistics", cap_data)
         
         # Venue highlights
         highlights = {
             "Largest Venue": crowd.get('largest_venue', 'N/A'),
             "Smallest Venue": crowd.get('smallest_venue', 'N/A')
         }
-        self._create_section(scrollable, "🏆 Venue Highlights", highlights)
+        self._create_section(scrollable, "Venue Highlights", highlights)
     
     def _display_customer(self, report):
-        """Display customer data tab"""
-        tab = self.tabs["👤 Customer Data"]
+        tab = self.tabs["Customer Data"]
         
         canvas = tk.Canvas(tab, bg=self.bg_color, highlightthickness=0)
         scrollbar = ttk.Scrollbar(tab, orient=tk.VERTICAL, command=canvas.yview)
@@ -474,8 +464,7 @@ class WeeklyReportView:
             self._create_section(scrollable, "🌿 Air Quality Statistics", air_data)
     
     def _display_police(self, report):
-        """Display police & security tab"""
-        tab = self.tabs["🚔 Police & Security"]
+        tab = self.tabs["Police & Security"]
         
         canvas = tk.Canvas(tab, bg=self.bg_color, highlightthickness=0)
         scrollbar = ttk.Scrollbar(tab, orient=tk.VERTICAL, command=canvas.yview)
@@ -505,28 +494,28 @@ class WeeklyReportView:
             "Inactive Cameras": police.get('inactive_cameras', 0),
             "Utilization Rate": f"{police.get('camera_utilization_rate', 0)}%"
         }
-        self._create_section(scrollable, "📹 Camera Status", camera_data)
+        self._create_section(scrollable, "Camera Status", camera_data)
         
         # Alert types
         alert_types = police.get('alert_types', {})
         if alert_types:
-            self._create_section(scrollable, "⚠️ Alert Types", alert_types)
+            self._create_section(scrollable, "Alert Types", alert_types)
         
         # Alerts by location
         loc_alerts = police.get('alerts_by_location', {})
         if loc_alerts:
-            self._create_section(scrollable, "📍 Alerts by Location", loc_alerts)
+            self._create_section(scrollable, "Alerts by Location", loc_alerts)
         
         # Most alerts location
         most_alert = police.get('most_alerts_location', 'N/A')
         if most_alert != 'N/A':
-            section = tk.LabelFrame(scrollable, text="🔴 Highest Alert Location", font=("Arial", 11, "bold"), bg=self.card_bg, fg=self.danger, padx=10, pady=10)
+            section = tk.LabelFrame(scrollable, text="Highest Alert Location", font=("Arial", 11, "bold"), bg=self.card_bg, fg=self.danger, padx=10, pady=10)
             section.pack(fill=tk.X, padx=10, pady=10)
             tk.Label(section, text=most_alert, font=("Arial", 12, "bold"), bg=self.card_bg, fg=self.danger).pack(pady=5)
     
     def _display_insights(self, report):
-        """Display insights tab"""
-        tab = self.tabs["💡 Insights"]
+    
+        tab = self.tabs["Insights"]
         
         canvas = tk.Canvas(tab, bg=self.bg_color, highlightthickness=0)
         scrollbar = ttk.Scrollbar(tab, orient=tk.VERTICAL, command=canvas.yview)
@@ -565,9 +554,7 @@ class WeeklyReportView:
             ).pack(padx=20, pady=15, fill=tk.X)
     
     def show_success(self, msg):
-        """Show success message"""
         messagebox.showinfo("Success", msg)
     
     def show_error(self, msg):
-        """Show error message"""
         messagebox.showerror("Error", msg)

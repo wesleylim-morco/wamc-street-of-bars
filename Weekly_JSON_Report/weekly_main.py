@@ -1,8 +1,3 @@
-"""
-Weekly Report Dashboard - Standalone Version
-Can be run independently for testing or accessed from City Council dashboard
-"""
-
 import tkinter as tk
 import os
 import sys
@@ -18,7 +13,6 @@ from Weekly_JSON_Report.weekly_controller import WeeklyReportController
 
 
 def main():
-    """Main entry point for weekly report dashboard"""
     root = tk.Tk()
     
     # Create MVC components
@@ -35,10 +29,10 @@ def main():
     root.geometry(f'{width}x{height}+{x}+{y}')
     
     print("=" * 60)
-    print("📊 WEEKLY REPORT DASHBOARD")
+    print("WEEKLY REPORT DASHBOARD")
     print("=" * 60)
-    print("✅ Dashboard initialized successfully")
-    print("📂 Reports directory:", model.reports_dir)
+    print("Dashboard initialized successfully")
+    print("Reports directory:", model.reports_dir)
     print("=" * 60)
     
     root.mainloop()
