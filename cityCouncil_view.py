@@ -64,7 +64,7 @@ class DashboardView(tk.Frame):
         # Info text
         info_frame = tk.Frame(content, bg=self.card_bg)
         info_frame.pack(fill=tk.X, pady=(0, 20))
-        
+
         tk.Label(
             info_frame,
             text="Monitor lighting levels, pedestrian proximity, and venue status across the district",
@@ -199,6 +199,21 @@ class DashboardView(tk.Frame):
             pady=10
         )
         self.refresh_btn.pack(fill=tk.X, padx=15, pady=15, side=tk.BOTTOM)
+
+        self.weekly_report_button = tk.Button(
+            header,
+            text="📊 Weekly Report",
+            font=('Arial', 11, 'bold'),
+            bg="#27ae60",  # Green color
+            fg="white",
+            relief=tk.FLAT,
+            padx=12,
+            pady=8,
+            cursor="hand2",
+            activebackground="#229954",
+            activeforeground="white"
+        )
+        self.weekly_report_button.pack(side=tk.RIGHT, padx=10, pady=25)
     
     #Statistics card
     def create_stat_card(self, parent, label, value, color):

@@ -91,6 +91,40 @@ class CityCouncilController:
         self.view.set_alerts_command(self.show_all_alerts)
         self.view.set_popup_ack_command(self.acknowledge_alert)
         # Start continuous alert checking (will be called from main.py)
+
+        """
+        Sprint 4 Weekly Report Button
+        """
+        if hasattr(self.view, "weekly_report_button"):
+            self.view.weekly_report_button.config(command=self.open_weekly_report)
+
+    def open_weekly_report(self):
+        """
+        Opens the Weekly Report dashboard.
+        """
+        try:
+            # Import the weekly report modules
+            import sys
+            import os
+            sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+            
+            from WeeklyReport.weekly_model import WeeklyReportModel
+            from WeeklyReport.weekly_view import WeeklyReportView
+            from WeeklyReport.weekly_controller import WeeklyReportController
+            
+            # Create new window for Weekly Report
+            import tkinter as tk
+            weekly_window = tk.Toplevel(self.view.master)
+            weekly_window.title("Weekly Report")
+            
+            # Create MVC components
+            model = WeeklyReportModel()
+            view = WeeklyReportView(weekly_window)
+            controller = WeeklyReportController(model, view)
+            
+        except Exception as e:
+            print(f"Error opening Weekly Report: {e}")
+
         
     def handle_search(self, query):
         """Handles the search logic and updates the view."""
