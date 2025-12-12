@@ -108,9 +108,9 @@ class CityCouncilController:
             import os
             sys.path.append(os.path.dirname(os.path.dirname(__file__)))
             
-            from WeeklyReport.weekly_model import WeeklyReportModel
-            from WeeklyReport.weekly_view import WeeklyReportView
-            from WeeklyReport.weekly_controller import WeeklyReportController
+            from Weekly_JSON_Report.weekly_model import WeeklyReportModel
+            from Weekly_JSON_Report.weekly_view import WeeklyReportView
+            from Weekly_JSON_Report.weekly_controller import WeeklyReportController
             
             # Create new window for Weekly Report
             import tkinter as tk
