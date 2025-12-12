@@ -267,6 +267,26 @@ class DashboardView(tk.Frame):
             pady=10
         )
         self.refresh_btn.pack(fill=tk.X, padx=15, pady=15, side=tk.BOTTOM)
+
+        """
+        Sprint 4: Weekly Report Button
+        """
+
+        self.weekly_report_button = tk.Button(
+            header,
+            text="📊 Weekly Report",
+            font=('Arial', 11, 'bold'),
+            bg="#27ae60",  # Green color
+            fg="white",
+            relief=tk.FLAT,
+            padx=12,
+            pady=8,
+            cursor="hand2",
+            activebackground="#229954",
+            activeforeground="white"
+        )
+        self.weekly_report_button.pack(side=tk.RIGHT, padx=10, pady=25)
+
     
     def create_stat_card(self, parent, title):
         """Create a statistic card (styled like second batch)"""

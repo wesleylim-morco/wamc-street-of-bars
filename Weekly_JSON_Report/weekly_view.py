@@ -124,6 +124,27 @@ class WeeklyReportView:
             frame = tk.Frame(self.notebook, bg=self.bg_color)
             self.notebook.add(frame, text=tab_name)
             self.tabs[tab_name] = frame
+
+        top_frame = ttk.Frame(self.root)
+        top_frame.pack(side=tk.TOP, fill=tk.X, padx=10, pady=5)
+
+        # Add Back button on the left
+        self.back_button = tk.Button(
+            top_frame,
+            text="← Back to City Council",
+            font=('Arial', 10),
+            bg="#3498db",
+            fg="white",
+            relief=tk.FLAT,
+            padx=10,
+            pady=5,
+            cursor="hand2",
+            activebackground="#2980b9",
+            activeforeground="white",
+            command=self._on_back_clicked
+        )
+        self.back_button.pack(side=tk.LEFT, padx=5)
+        ttk.Label(top_frame, text="Report File:").pack(side=tk.LEFT, padx=5)
     
     def _create_metric_card(self, parent, title, value, unit="", color=None):
         if color is None:
@@ -558,3 +579,29 @@ class WeeklyReportView:
     
     def show_error(self, msg):
         messagebox.showerror("Error", msg)
+    
+    # Handle back button click to return to City Council dashboard.
+    def _on_back_clicked(self):
+        try:
+            # Close the weekly report window
+            self.root.destroy()
+            
+            # Open City Council dashboard
+            import tkinter as tk
+            from CityCouncil.cityCouncil_model import DashboardModel
+            from CityCouncil.cityCouncil_view import DashboardView
+            from CityCouncil.cityCouncil_controller import DashboardController
+            
+            root = tk.Tk()
+            root.title("City Council Dashboard")
+            root.geometry("1400x900")
+            root.configure(bg='#f8f9fd')
+            
+            model = DashboardModel('CC_barsData.json')
+            view = DashboardView(root)
+            controller = DashboardController(model, view)
+            
+            root.mainloop()
+            
+        except Exception as e:
+            print(f"Error navigating back to City Council: {e}")

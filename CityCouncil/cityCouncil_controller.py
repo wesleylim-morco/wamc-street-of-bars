@@ -9,7 +9,6 @@ from CrowdnessMap.mapMain import open_map
 
 
 class DashboardController:
-    """Controller: Handles user interactions and updates"""
     
     def __init__(self, model: DashboardModel, view: DashboardView):
         self.model = model
@@ -24,6 +23,10 @@ class DashboardController:
         # Bind Crowdedness Map button
         if hasattr(self.view, "map_button"):
             self.view.map_button.config(command=self.open_map_window)
+
+        #Bind Weekly Report Button
+        if hasattr(self.view, "weekly_report_button"):
+            self.view.weekly_report_button.config(command=self.open_weekly_report)
         
         # Connect model to view
         self.model.attach(self.on_data_changed)
@@ -34,24 +37,18 @@ class DashboardController:
         # Initial data load
         self.on_data_changed()
 
-        """
-        WEEKLY REPORT DASHBOARD FOR SPRINT 4
-        """
         # Bind Weekly Report button
         if hasattr(self.view, "weekly_report_button"):
             self.view.weekly_report_button.config(command=self.open_weekly_report)
     
-    def open_map_window(self):
-        """
-        Opens the crowdedness map window using the shared function.
-        """
+    # Opens the crowdedness map window using the shared function
+    def open_map_window(self): 
         try:
             open_map()
         except Exception as e:
             print(f"Error opening crowdedness map: {e}")
     
     def setup_handlers(self):
-        """Setup event handlers for UI interactions"""
         self.view.filter_buttons['all'].config(command=lambda: self.apply_filter('all'))
         self.view.filter_buttons['alert'].config(command=lambda: self.apply_filter('alert'))
         self.view.filter_buttons['warning'].config(command=lambda: self.apply_filter('warning'))
@@ -63,13 +60,11 @@ class DashboardController:
         self.update_filter_buttons()
     
     def apply_filter(self, filter_type):
-        """Apply filter to bars list"""
         self.current_filter = filter_type
         self.update_filter_buttons()
         self.update_bars_display()
     
     def update_filter_buttons(self):
-        """Update filter button styles"""
         for key, btn in self.view.filter_buttons.items():
             if key == self.current_filter:
                 btn.config(bg=self.view.blue, fg='white')
@@ -77,13 +72,11 @@ class DashboardController:
                 btn.config(bg='#e8e8e8', fg='#34495e')
     
     def refresh_data(self):
-        """Refresh data from file"""
         self.model.refresh_data()
         self.view.refresh_btn.config(text="✓ Refreshed!")
         self.view.after(2000, lambda: self.view.refresh_btn.config(text="🔄 Refresh Data"))
     
-    def on_data_changed(self):
-        """Handle data changes"""
+    def on_data_changed(self):#handle data changes
         # Update statistics
         stats = self.model.get_statistics()
         self.view.update_statistics(stats)
@@ -95,8 +88,8 @@ class DashboardController:
         # Update bars display
         self.update_bars_display()
     
-    def update_bars_display(self):
-        """Update the bars list based on current filter"""
+    # Update the bars list based on current filter
+    def update_bars_display(self): 
         if self.current_filter == 'all':
             bars = self.model.get_bars()
         else:
@@ -104,7 +97,6 @@ class DashboardController:
         
         self.view.update_bars_list(bars, self.model.error_message)
 
-    # ===== Additional behaviour from the richer version (lighting + alerts + search) =====
 
     def check_light_alerts(self, bars):
         """
@@ -138,9 +130,9 @@ class DashboardController:
             # Save state
             self.last_light_states[name] = is_low_now
 
+    # Handles the search logic and updates the view
     def handle_search(self, query):
-        """Handles the search logic and updates the view."""
-        # This is a simplified search (e.g., search by bar name)
+
         all_data = self.model.load_data()  # Assuming this loads all data from the JSON
 
         if not query:
@@ -154,8 +146,8 @@ class DashboardController:
 
         self.view.update_bars_list(filtered_data, self.model.error_message)
 
-    def check_alerts(self):
-        """Periodically checks the model for new alerts and updates the view."""
+    def check_alerts(self): #Periodically checks the model for new alerts and updates the view.
+
         current_data = self.model.load_data()
         new_alerts = self.model.check_for_alerts(current_data.get('bars', []))
 
@@ -228,3 +220,28 @@ class DashboardController:
         except Exception as e:
             from tkinter import messagebox
             messagebox.showerror("Error", f"Failed to open Weekly Report:\n{str(e)}")
+
+    def open_weekly_report(self):
+        try:
+            # Import the weekly report modules
+            import sys
+            import os
+            sys.path.append(os.path.dirname(os.path.dirname(__file__)))
+            
+            from Weekly_JSON_Report.weekly_model import WeeklyReportModel
+            from Weekly_JSON_Report.weekly_view import WeeklyReportView
+            from Weekly_JSON_Report.weekly_controller import WeeklyReportController
+            
+            # Create new window for Weekly Report
+            import tkinter as tk
+            weekly_window = tk.Toplevel(self.view.master)
+            weekly_window.title("Weekly Report")
+            
+            # Create MVC components
+            model = WeeklyReportModel()
+            view = WeeklyReportView(weekly_window)
+            controller = WeeklyReportController(model, view)
+            
+        except Exception as e:
+            print(f"Error opening Weekly Report: {e}")
+

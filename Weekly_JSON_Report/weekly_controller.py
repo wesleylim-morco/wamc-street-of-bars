@@ -1,7 +1,6 @@
 from tkinter import filedialog
 from pathlib import Path
 
-
 class WeeklyReportController:
     
     def __init__(self, model, view):
