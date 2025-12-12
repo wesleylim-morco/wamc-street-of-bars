@@ -1,0 +1,17 @@
+{
+    "week_start": "2025-12-05",
+    "week_end": "2025-12-11",
+    "camera_health": {
+        "total_cameras": 7,
+        "active_cameras": 7,
+        "cameras_with_alerts": 3
+    },
+    "alert_statistics": {
+        "total_alerts": 0,
+        "motion": 0,
+        "intrusion": 0,
+        "loitering": 0
+    },
+    "alerts_by_location": {},
+    "detailed_incidents": []
+}
