@@ -375,6 +375,20 @@ class CustomerView(tk.Frame):
         )
         messagebox.showinfo("Bar details", info)
 
+        # popup = tk.TopLevel(self)
+        # popup.title(bar_data.get['name'])
+        # popup.geometry("400x500")
+        # popup.configure(bg="#1e293b")
+        # popup.resizable(False, False)
+
+        # info = (
+        #     f"Name: {bar_data.get('name','N/A')}\n"
+        #     f"Address: {bar_data.get('address','N/A')}\n"
+        #     f"Status: {bar_data.get('status','N/A')}\n"
+        #     f"Traffic: {bar_data.get('traffic_avg','N/A')}\n"
+        #     f"Air Quality: {bar_data.get('air_quality','N/A')}"
+        # ) 
+
     def create_metric_section(self, parent, label, value, bar_width, bar_color, description) -> None:
         header = tk.Frame(parent, 
                           bg="white",
@@ -420,66 +434,75 @@ class CustomerView(tk.Frame):
             desc.pack(anchor="w", padx=20, pady=(0, 15))
 
 # Potentially remove and change to a full new View
-    def open_details_window(self, bar_data) -> None:
+    def open_details_window(self, bar_data):
         win = tk.Toplevel(self)
-        win.title()
-        win.geometry()
-        win.configure()
+        win.title(f"{bar_data['name']} - Details")
+        win.geometry("550x650")
+        win.configure(bg="#f0f4f8")
 
-        container = tk.Frame()
-        container.pack()
+        container = tk.Frame(win, bg="white", relief="solid", borderwidth=1)
+        container.pack(fill="both", expand=True, padx=30, pady=30)
 
-        header = tk.Frame()
-        header.pack()
+        header = tk.Frame(container, bg="#4da6ff", height=100)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        
+        tk.Label(header, text=bar_data['name'],
+                font=tkfont.Font(family=self.font_family, size=24, weight="bold"), 
+                bg="#4da6ff", fg="white").pack(pady=30)
 
-        tk.Label()
+        content = tk.Frame(container, bg="white")
+        content.pack(fill="both", expand=True, padx=30, pady=30)
 
-        content = tk.Frame()
-        content.pack()
+        self.create_detail_section(content, "📍 Location", bar_data['address'])
 
-        self.create_detail_section()
+        status_text = f"{bar_data['status_icon']} {bar_data['status']}"
+        self.create_detail_section(content, "Status", status_text, bar_data['status_color'])
 
-        status_text = f""
-        self.create_detail_section()
+        tk.Frame(content, bg="#e2e8f0", height=1).pack(fill="x", pady=20)
 
-        tk.Frame()
+        traffic_text = f"{bar_data['traffic_avg']}"
+        if bar_data['traffic_desc']:
+            traffic_text += f"\n{bar_data['traffic_desc']}"
+        self.create_detail_section(content, "👥 Traffic Flow", traffic_text)
 
-        traffic_text = f""
-        if bar_data['']:
-            traffic_text += f""
-        self.create_detail_section()
+        traffic_bar_frame = tk.Frame(content, bg="white")
+        traffic_bar_frame.pack(fill="x", pady=(5, 20))
+        
+        traffic_bg = tk.Frame(traffic_bar_frame, bg="#e2e8f0", height=12)
+        traffic_bg.pack(fill="x")
+        traffic_bg.pack_propagate(False)
+        
+        scaled_traffic = int((bar_data['traffic_width'] / 450) * 100)
+        traffic_fill = tk.Frame(traffic_bg, bg="#4da6ff")
+        traffic_fill.place(relwidth=scaled_traffic/100, relheight=1)
 
-        traffic_bar_frame = tk.Frame()
-        traffic_bar_frame.pack()
+        tk.Frame(content, bg="#e2e8f0", height=1).pack(fill="x", pady=20)
 
-        traffic_bg = tk.Frame()
-        traffic_bg.pack()
+        air_text = f"{bar_data['air_quality']}"
+        if bar_data['air_desc']:
+            air_text += f"\n{bar_data['air_desc']}"
+        self.create_detail_section(content, "🌿 Air Quality", air_text)
 
-        scaled_straffic = int(())
-        traffic_fill = tk.Frame()
-        traffic_fill.place()
+        air_bar_frame = tk.Frame(content, bg="white")
+        air_bar_frame.pack(fill="x", pady=(5, 20))
+        
+        air_bg = tk.Frame(air_bar_frame, bg="#e2e8f0", height=12)
+        air_bg.pack(fill="x")
+        air_bg.pack_propagate(False)
+        
+        scaled_air = int((bar_data['air_width'] / 450) * 100)
+        air_fill = tk.Frame(air_bg, bg="#10b981")
+        air_fill.place(relwidth=scaled_air/100, relheight=1)
 
-        tk.Frame()
-
-        air_text = f""
-        if bar_data['']:
-            air_text += f""
-        self.create_detail_section()
-
-        air_bar_frame = tk.Frame()
-        air_bar_frame.pack()
-
-        air_bg = tk.Frame()
-        air_bg.pack()
-
-        scaled_air = int(())
-        air_fill = tk.Frame()
-        air_fill.place()
-
-        btn_frame = tk.Frame()
-        btn_frame.pack()
-
-        tk.Button()
+        btn_frame = tk.Frame(container, bg="white")
+        btn_frame.pack(fill="x", padx=30, pady=(0, 30))
+        
+        tk.Button(btn_frame, text="Close", bg="#4da6ff", fg="white",
+                font=tkfont.Font(family=self.font_family, size=13, weight="bold"), 
+                relief="flat", cursor="hand2", pady=12, borderwidth=0, highlightthickness=0,
+                activebackground="#3d96ef", activeforeground="white",
+                command=win.destroy).pack(fill="x")
 
     def create_detail_section(self, parent, title, value, color="#2d3748") -> None:
         section = tk.Frame(parent,
