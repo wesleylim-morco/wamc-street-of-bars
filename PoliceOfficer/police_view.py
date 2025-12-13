@@ -172,7 +172,11 @@ class SurveillanceView:
 
         # Inner frame that will hold ALL camera feeds
         self.feed_frame = tk.Frame(self.feed_canvas, bg=self.card_bg)
-        self.feed_canvas.create_window((0, 0), window=self.feed_frame, anchor="nw")
+        self.feed_window = self.feed_canvas.create_window(
+            (0, 0),
+            window=self.feed_frame,
+            anchor="nw"
+        )
 
         # Make scrolling work when feeds are added
         self.feed_frame.bind(
@@ -181,6 +185,14 @@ class SurveillanceView:
                 scrollregion=self.feed_canvas.bbox("all")
             )
         )
+
+        def _resize_feed_frame(event):
+            self.feed_canvas.itemconfig(
+                self.feed_window,
+                width=event.width
+            )
+
+        self.feed_canvas.bind("<Configure>", _resize_feed_frame)
 
         # Right panel
         right_panel = tk.Frame(content_frame, bg=self.card_bg, width=350)
@@ -259,8 +271,15 @@ class SurveillanceView:
             self.create_camera_feed(cam)
 
     def create_camera_feed(self, camera: Camera):
-        feed = tk.Frame(self.feed_frame, bg=self.dark_bg, height=280)
-        feed.pack(fill=tk.X, pady=10)
+        feed = tk.Frame(
+            self.feed_frame,
+            bg =self.dark_bg,
+            height= 280,
+            highlightbackground="#3b82f6",
+            highlightthickness=2,
+            bd=0
+        )
+        feed.pack(fill=tk.X, expand=True, padx=12, pady=12)
         feed.pack_propagate(False)
 
         tk.Label(

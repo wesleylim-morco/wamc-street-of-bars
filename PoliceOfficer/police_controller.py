@@ -44,29 +44,23 @@ class SurveillanceController:
         self.view.update_alerts_display(self.model.alerts)
 
         #Added
-        self.view.update_camera_feeds(self.model.cameras)
+        if self.showing_alerts_only:
+            alert_cameras = self.model.get_alerts_only_cameras()
+            self.view.update_camera_feeds(alert_cameras)
+        else:
+            self.view.update_camera_feeds(self.model.cameras)
 
     def on_all_cameras_clicked(self):
         print("All Cameras tab clicked")
         self.showing_alerts_only = False
-        camera_list = "\n".join([f"Camera {cam.camera_id}: {cam.name} - {cam.location}"
-                                 for cam in self.model.cameras])
-        messagebox.showinfo("All Cameras",
-                            f"Total Cameras: {len(self.model.cameras)}\n\n{camera_list}")
+        self.update_view()
 
     def on_alerts_clicked(self):
         # Show only the cameras with alerts
         print("Alerts Only tab clicked")
         self.showing_alerts_only = True
-        alert_cameras = self.model.get_alerts_only_cameras()
+        self.update_view()
 
-        if alert_cameras:
-            camera_list = "\n".join([f"Camera {cam.camera_id}: {cam.name} - {cam.location}"
-                                     for cam in alert_cameras])
-            messagebox.showwarning("Cameras with Alerts",
-                                   f"Cameras with alerts: {len(alert_cameras)}\n\n{camera_list}")
-        else:
-            messagebox.showinfo("Cameras with Alerts", "No cameras have active alerts.")
 
     def on_alerts_button_clicked(self):
         # Show alert details
