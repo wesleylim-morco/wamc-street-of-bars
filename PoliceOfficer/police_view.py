@@ -3,7 +3,6 @@ from tkinter import messagebox, simpledialog
 from typing import Callable
 from police_model import Camera
 
-# Darken on hover
 def darken_color(hex_color, factor=0.85):
     hex_color = hex_color.lstrip('#')
     r = int(hex_color[0:2], 16)
@@ -28,7 +27,6 @@ class SurveillanceView:
         self.root.geometry("1400x900")
         self.root.configure(bg="#e8ecf1")
 
-        # Colors
         self.bg_color = "#e8ecf1"
         self.card_bg = "#ffffff"
         self.primary_blue = "#4da6ff"
@@ -39,7 +37,6 @@ class SurveillanceView:
         self.text_dark = "#2c3e50"
         self.text_light = "#7f8c8d"
 
-        # Widget
         self.time_label = None
         self.camera_count_label = None
         self.active_count_label = None
@@ -54,7 +51,6 @@ class SurveillanceView:
         self.create_widgets()
 
     def create_widgets(self):
-        # Header
         header = tk.Frame(self.root, bg=self.primary_blue, height=80)
         header.pack(fill=tk.X, padx=20, pady=20)
         header.pack_propagate(False)
@@ -67,7 +63,6 @@ class SurveillanceView:
         tk.Label(header_left, text="Police Surveillance", font=("Arial", 24, "bold"),
                  bg=self.primary_blue, fg="white").pack(anchor="w")
 
-        # Alert button
         alert_btn_frame = tk.Frame(header, bg=self.red, height=40)
         alert_btn_frame.pack(side=tk.RIGHT, padx=20)
         self.alerts_button_label = tk.Label(alert_btn_frame, text="🔔 3 Alerts",
@@ -77,7 +72,6 @@ class SurveillanceView:
         self.alerts_button_label.pack()
         add_hover_darkening(self.alerts_button_label, self.red)
 
-        # Subtitle
         subtitle_frame = tk.Frame(self.root, bg=self.card_bg, height=60)
         subtitle_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
         subtitle_frame.pack_propagate(False)
@@ -86,7 +80,6 @@ class SurveillanceView:
                  text="Live camera inventory, alert triage, and quick actions for Street of Bars",
                  font=("Arial", 13), bg=self.card_bg, fg=self.text_dark).pack(expand=True)
 
-        # Stats cards
         stats_frame = tk.Frame(self.root, bg=self.bg_color)
         stats_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
 
@@ -97,15 +90,12 @@ class SurveillanceView:
         self.alerts_count_label = self.create_stat_card(stats_frame, "●", "0", "Total Alerts",
                                                         self.orange, clickable=True)
 
-        # Main content area
         content_frame = tk.Frame(self.root, bg=self.bg_color)
         content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
 
-        # Left panel
         left_panel = tk.Frame(content_frame, bg=self.card_bg, width=850)
         left_panel.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 10))
 
-        # Tabs
         tab_frame = tk.Frame(left_panel, bg=self.card_bg)
         tab_frame.pack(fill=tk.X, padx=20, pady=20)
 
@@ -123,7 +113,6 @@ class SurveillanceView:
         self.alerts_tab_label.pack(side=tk.LEFT)
         add_hover_darkening(self.alerts_tab_label, "#f0f0f0")
 
-        # Camera info
         camera_info = tk.Frame(left_panel, bg=self.card_bg)
         camera_info.pack(fill=tk.X, padx=20, pady=(0, 15))
 
@@ -151,24 +140,21 @@ class SurveillanceView:
                                              bg=self.card_bg, fg=self.text_light)
         self.camera_address_label.pack(anchor="w")
 
-        # Active badge
         self.camera_status_label = tk.Label(camera_info, text="● active",
                                             font=("Arial", 10, "bold"),
                                             bg="#e6faf3", fg=self.green,
                                             padx=12, pady=5)
         self.camera_status_label.pack(side=tk.RIGHT)
 
-        # Video frame
         video_frame = tk.Frame(left_panel, bg=self.dark_bg, height=400)
         video_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
         video_frame.pack_propagate(False)
 
-        # Live badge
         live_badge = tk.Label(video_frame, text="● LIVE", font=("Arial", 10, "bold"),
                               bg=self.red, fg="white", padx=10, pady=5)
         live_badge.place(x=15, y=15)
 
-        # Video icon and time
+
         video_content = tk.Frame(video_frame, bg=self.dark_bg)
         video_content.place(relx=0.5, rely=0.5, anchor="center")
 
@@ -184,6 +170,30 @@ class SurveillanceView:
                                    font=("Arial", 14), bg=self.dark_bg, fg="#a0aec0")
         self.time_label.pack()
 
+        #Scroll wheel on video sensor                                                           new
+        scroll_container = tk.Frame(left_panel, bg=self.card_bg)
+        scroll_container.pack(fill=tk.BOTH, expand = True, padx=5, pady=(0,20))
+
+        self.cameras_scrollbar = tk.Scrollbar(scroll_container)
+        self.cameras_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
+
+        self.cameras_listbox = tk.Listbox(
+            scroll_container,
+            font=("Arial", 11),
+            bg=self.card_bg,
+            fg=self.text_dark,
+            activestyle="none",
+            selectbackground="#dbe9ff",
+            borderwidth=0,
+            highlightthickness=0,
+        )
+        self.cameras_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand= True)
+        self.cameras_listbox.config(yscrollcommand=self.cameras_scrollbar.set)
+        self.cameras_scrollbar.config(command=self.cameras_listbox.yview)
+
+
+
+
         # Right panel
         right_panel = tk.Frame(content_frame, bg=self.card_bg, width=350)
         right_panel.pack(side=tk.RIGHT, fill=tk.BOTH, padx=(10, 0))
@@ -192,7 +202,7 @@ class SurveillanceView:
         tk.Label(right_panel, text="Operational Cues", font=("Arial", 16, "bold"),
                  bg=self.card_bg, fg=self.text_dark).pack(anchor="w", padx=20, pady=20)
 
-        # Status section
+
         status_frame = tk.Frame(right_panel, bg=self.card_bg)
         status_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
 
@@ -207,14 +217,12 @@ class SurveillanceView:
         tk.Label(status_info, text="● Inactive", font=("Arial", 10),
                  bg=self.card_bg, fg=self.text_light).pack(side=tk.LEFT)
 
-        # Alerts section
         alerts_header_frame = tk.Frame(right_panel, bg=self.card_bg)
         alerts_header_frame.pack(fill=tk.X, padx=20)
 
         tk.Label(alerts_header_frame, text="⚠ Recent Alerts", font=("Arial", 11, "bold"),
                  bg=self.card_bg, fg="#f39c12").pack(anchor="w")
 
-        # Scrollable alerts display
         alerts_container = tk.Frame(right_panel, bg=self.card_bg)
         alerts_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=10)
 
@@ -264,7 +272,6 @@ class SurveillanceView:
             self.camera_status_label.config(text="● inactive", bg="#f5f5f5", fg=self.text_light)
 
     def update_alerts_display(self, alerts):
-        # Update the alerts panel
         self.alerts_display.config(state=tk.NORMAL)
         self.alerts_display.delete(1.0, tk.END)
 
