@@ -116,11 +116,23 @@ class AppModel:
                 bar.update(dashboard)
                 self.bars.append(bar)
 
-            # City Council data (old CC_barsData.json)
+            # City Council data (moved to unified bars_all.json)
             city_council = entry.get("city_council")
             if isinstance(city_council, dict):
                 cc_bar = {"name": name, "address": address}
                 cc_bar.update(city_council)
+
+                # If the same bar had 'dashboard' visual hints (status_color, icon),
+                # pull these in so the CityCouncil view can use dashboard-provided colors.
+                if isinstance(dashboard, dict):
+                    for k in ("status_color", "status_icon", "status"):
+                        if k in dashboard and k not in cc_bar:
+                            cc_bar.setdefault(k, dashboard[k])
+
+                # normalize status string to lower-case for consistent checks
+                if "status" in cc_bar:
+                    cc_bar["status"] = str(cc_bar["status"]).strip().lower()
+
                 self.cityCouncil.append(cc_bar)
 
             # Map data (old map_data.json["bars"])
@@ -308,31 +320,29 @@ class AppModel:
         return self.bars
     
     def load_city_bars(self):
-        """Load bar data from CC_barsData.json for city council view."""
-        cc_data = self._load_json("CC_barsData.json") or {}
-        if isinstance(cc_data, dict) and "bars" in cc_data:
-            bars = cc_data.get("bars", []) or []
-        elif isinstance(cc_data, list):
-            bars = cc_data
-        else:
-            bars = []
-        
+        """Return the city council bars derived from `bars_all.json` (always unified source)."""
+        bars = getattr(self, "cityCouncil", []) or []
+
         # Normalize CC bars to have required display fields
         for idx, bar in enumerate(bars):
             if not isinstance(bar, dict):
                 continue
-            bar.setdefault('id', idx)
-            # Set occupancy based on distance (closer = more crowded)
-            distance = bar.get('distance', 3.0)
-            occupancy = max(0, min(1.0, (5.0 - distance) / 5.0))  # 0-1 range
-            bar.setdefault('occupancy', occupancy)
-            # Generate noise level based on occupancy
-            bar.setdefault('noise_level', int(40 + occupancy * 50))
-            # Ensure current_occupancy for map operations
-            bar.setdefault('current_occupancy', int(occupancy * 100))
-            bar.setdefault('previous_occupancy', max(0, bar['current_occupancy'] - 5))
-            bar.setdefault('capacity', 100)
-        
+            bar.setdefault("id", idx)
+            # Derive occupancy from distance if necessary (compat with older code)
+            distance = bar.get("distance", 3.0)
+            occupancy = max(0, min(1.0, (5.0 - distance) / 5.0))
+            bar.setdefault("occupancy", occupancy)
+            bar.setdefault("noise_level", int(40 + occupancy * 50))
+            bar.setdefault("current_occupancy", int(occupancy * 100))
+            bar.setdefault("previous_occupancy", max(0, bar["current_occupancy"] - 5))
+            bar.setdefault("capacity", 100)
+
+            # Ensure status normalized
+            if "status" in bar:
+                bar["status"] = str(bar["status"]).strip().lower()
+            else:
+                bar.setdefault("status", "normal")
+
         return bars
     
     def update_bars(self):
@@ -623,3 +633,7 @@ class AppModel:
     # Session
     def logout(self) -> None:
         self.current_user = None
+
+    def get_crowd_level(self, percentage):
+        """Compatibility alias used by some views (singular form)."""
+        return self.get_crowd_levels(percentage)

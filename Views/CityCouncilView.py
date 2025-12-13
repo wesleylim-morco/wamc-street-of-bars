@@ -76,7 +76,8 @@ class CityCouncilView(tk.Frame):
             pady=8,
             cursor="hand2",
             activebackground="#1669c1",
-            activeforeground="white"
+            activeforeground="white",
+            command=(self.controller.open_map if hasattr(self.controller, 'open_map') else None),
         )
         self.map_button.pack(side=tk.RIGHT, padx=25, pady=25)
 
@@ -300,13 +301,27 @@ class CityCouncilView(tk.Frame):
     def create_bar_card(self, parent, bar_data):
         """Create a visual card for a single bar (styled like second batch, same data)"""
         status_colors = {
-            'alert': self.alert_red,
-            'warning': self.warning_yellow,
-            'normal': self.normal_green
+            "alert": self.alert_red,
+            "warning": self.warning_yellow,
+            "normal": self.normal_green
         }
-        
-        status = bar_data.get('status', 'normal')
-        
+
+        status = str(bar_data.get("status", "normal") or "normal").lower()
+        # Prefer an explicit color defined in JSON, if provided
+        supplied_status_color = bar_data.get("status_color") or bar_data.get("statusColor")
+
+        # badge background / foreground selection
+        if supplied_status_color:
+            badge_bg = supplied_status_color
+            badge_fg = "white"
+        else:
+            badge_bg = (
+                "#fff3cd" if status == "warning"
+                else "#f8d7da" if status == "alert"
+                else "#d4edda"
+            )
+            badge_fg = status_colors.get(status, self.normal_green)
+
         card = tk.Frame(parent, bg='white', relief=tk.SOLID, borderwidth=1)
         card.pack(fill=tk.X, pady=5)
         
@@ -322,18 +337,13 @@ class CityCouncilView(tk.Frame):
             fg='#2c3e50'
         ).pack(side=tk.LEFT)
         
-        badge_bg = (
-            '#fff3cd' if status == 'warning'
-            else '#f8d7da' if status == 'alert'
-            else '#d4edda'
-        )
-        
+        status_text = f"⚠ {status.upper()}" if status != "normal" else "✓ NORMAL"
         status_badge = tk.Label(
             header,
-            text=f"⚠ {status.upper()}" if status != 'normal' else "✓ NORMAL",
-            font=('Arial', 8, 'bold'),
+            text=status_text,
+            font=("Arial", 8, "bold"),
             bg=badge_bg,
-            fg=status_colors.get(status, self.normal_green),
+            fg=badge_fg,
             padx=8,
             pady=3
         )
@@ -377,14 +387,21 @@ class CityCouncilView(tk.Frame):
         occ_canvas = tk.Canvas(occ_bar_frame, height=8, bg='#ecf0f1', highlightthickness=0)
         occ_canvas.pack(fill=tk.X)
         
+        # Occupancy / progress bar color based on crowd_levels mapping (bars_all.json)
+        occ_pct = (bar_data.get("occupancy", 0) * 100) if bar_data.get("occupancy", 0) <= 1 else bar_data.get("occupancy", 0)
+        crowd_map = getattr(self.controller.model, "crowd_levels", {}) or {}
+        category = self.controller.model.get_crowd_levels(occ_pct)
+        occupancy_color = crowd_map.get(category, {}).get("color", self.blue)
+
+        # use occupancy_color when drawing occupancy canvas
         def draw_occ(event=None):
             canvas_width = occ_canvas.winfo_width()
             if canvas_width > 1:
-                bar_width = (occupancy / 100) * canvas_width
+                bar_width = (occ_pct / 100) * canvas_width
                 occ_canvas.delete("all")
-                occ_canvas.create_rectangle(0, 0, canvas_width, 8, fill='#ecf0f1', outline='')
-                occ_canvas.create_rectangle(0, 0, bar_width, 8, fill=self.blue, outline='')
-        
+                occ_canvas.create_rectangle(0, 0, canvas_width, 8, fill="#ecf0f1", outline="")
+                occ_canvas.create_rectangle(0, 0, bar_width, 8, fill=occupancy_color, outline="")
+
         occ_canvas.bind('<Configure>', draw_occ)
         self.after(100, draw_occ)
         

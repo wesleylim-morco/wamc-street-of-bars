@@ -35,6 +35,10 @@ class AppController:
         # Views and navigation
         self.views: dict[str, tk.Frame] = {}
         self.current_view: tk.Frame | None = None
+
+        self.current_view_name: str | None = None
+        self.previous_view_name: str | None = None
+
         self._build_views()
 
         # Police view reference (surveillance UI)
@@ -128,7 +132,7 @@ class AppController:
         """
         Initial navigation.
         """
-        self.show_view("map")
+        self.show_view("customer")
 
     # ------------------------------------------------------
     # NAVIGATION
@@ -145,6 +149,8 @@ class AppController:
             raise ValueError(f"View '{name}' not registered")
 
         self.current_view = view
+
+        self.current_view_name = name
 
         # Optional hook on the view
         if hasattr(view, "refresh"):
@@ -179,6 +185,16 @@ class AppController:
     def go_to_login(self) -> None:
         self.show_view("login")
 
+    def go_back_to_previous(self):
+        prev = getattr(self, "previous_view_name", None)
+        if not prev or prev not in self.views:
+            prev = "customer" if "customer" in self.views else None
+
+        if prev:
+            self.show_view(prev)
+
+        self.previous_view_name = None
+
     # Customer Control
     def display_bars(self):
         bars = self.model.get_all_bars()
@@ -195,6 +211,12 @@ class AppController:
 
     # Map Functions
     def open_map(self):
+        try:
+            if getattr(self, "current_view_name", None) != "map":
+                self.previous_view_name = getattr(self, "current_view_name", None)
+        
+        except Exception:
+            self.previous_view_name = None
         self.show_view("map")
 
     def update_crowdness(self):

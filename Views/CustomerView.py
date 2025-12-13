@@ -375,20 +375,6 @@ class CustomerView(tk.Frame):
         )
         messagebox.showinfo("Bar details", info)
 
-        # popup = tk.TopLevel(self)
-        # popup.title(bar_data.get['name'])
-        # popup.geometry("400x500")
-        # popup.configure(bg="#1e293b")
-        # popup.resizable(False, False)
-
-        # info = (
-        #     f"Name: {bar_data.get('name','N/A')}\n"
-        #     f"Address: {bar_data.get('address','N/A')}\n"
-        #     f"Status: {bar_data.get('status','N/A')}\n"
-        #     f"Traffic: {bar_data.get('traffic_avg','N/A')}\n"
-        #     f"Air Quality: {bar_data.get('air_quality','N/A')}"
-        # ) 
-
     def create_metric_section(self, parent, label, value, bar_width, bar_color, description) -> None:
         header = tk.Frame(parent, 
                           bg="white",

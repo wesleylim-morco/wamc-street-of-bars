@@ -48,6 +48,8 @@ class MapView(tk.Frame):
         except Exception:
             pass
 
+
+
         self.update_label = tk.Label(
             header_frame,
             text=last_text,
@@ -55,7 +57,22 @@ class MapView(tk.Frame):
             bg="#1e293b",
             fg="#c4b5fd",
         )
-        self.update_label.pack(side=tk.RIGHT, padx=20, pady=10)
+        # Back button (returns to previous view saved by the controller)
+        self.back_btn = tk.Button(
+            header_frame,
+            text="← Back",
+            font=("Arial", 11),
+            bg="#334155",
+            fg="white",
+            relief=tk.FLAT,
+            padx=10,
+            pady=6,
+            cursor="hand2",
+            command=self._on_back_clicked
+        )
+        self.back_btn.pack(side=tk.RIGHT, padx=(10, 5), pady=10)
+
+        self.update_label.pack(side=tk.RIGHT, padx=(0, 10), pady=10)
 
         main_frame = tk.Frame(
             self, 
@@ -465,5 +482,20 @@ class MapView(tk.Frame):
         self.draw_map()
         self.update_bar_list()
 
+        def _delayed_refresh():
+            try:
+                self.draw_map()
+                self.update_bar_list()
+            except Exception:
+                pass
+        self.after(150, _delayed_refresh)
+
     def on_canvas_resize(self, event):
         self.draw_map()
+
+    def _on_back_clicked(self):
+        try:
+            if hasattr(self.controller, "go_back_to_previous"):
+                self.controller.go_back_to_previous()
+        except Exception:
+            pass
