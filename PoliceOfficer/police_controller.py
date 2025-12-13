@@ -43,6 +43,9 @@ class SurveillanceController:
         # Update alerts display
         self.view.update_alerts_display(self.model.alerts)
 
+        #Added
+        self.view.update_camera_feeds(self.model.cameras)
+
     def on_all_cameras_clicked(self):
         print("All Cameras tab clicked")
         self.showing_alerts_only = False

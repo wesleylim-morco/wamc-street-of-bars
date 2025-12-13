@@ -146,53 +146,41 @@ class SurveillanceView:
                                             padx=12, pady=5)
         self.camera_status_label.pack(side=tk.RIGHT)
 
-        video_frame = tk.Frame(left_panel, bg=self.dark_bg, height=400)
-        video_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
-        video_frame.pack_propagate(False)
+        # ============================
+        # Scrollable camera feeds
+        # ============================
+        feed_container = tk.Frame(left_panel, bg=self.card_bg)
+        feed_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
 
-        live_badge = tk.Label(video_frame, text="● LIVE", font=("Arial", 10, "bold"),
-                              bg=self.red, fg="white", padx=10, pady=5)
-        live_badge.place(x=15, y=15)
-
-
-        video_content = tk.Frame(video_frame, bg=self.dark_bg)
-        video_content.place(relx=0.5, rely=0.5, anchor="center")
-
-        tk.Label(video_content, text="🎥", font=("Arial", 48),
-                 bg=self.dark_bg, fg="#4a5568").pack()
-        tk.Label(video_content, text="Live Feed", font=("Arial", 14),
-                 bg=self.dark_bg, fg="#a0aec0").pack()
-
-        tk.Label(video_content, text="🕐", font=("Arial", 24),
-                 bg=self.dark_bg, fg="#4a5568").pack(pady=5)
-
-        self.time_label = tk.Label(video_content, text="00:00:00",
-                                   font=("Arial", 14), bg=self.dark_bg, fg="#a0aec0")
-        self.time_label.pack()
-
-        #Scroll wheel on video sensor                                                           new
-        scroll_container = tk.Frame(left_panel, bg=self.card_bg)
-        scroll_container.pack(fill=tk.BOTH, expand = True, padx=5, pady=(0,20))
-
-        self.cameras_scrollbar = tk.Scrollbar(scroll_container)
-        self.cameras_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
-
-        self.cameras_listbox = tk.Listbox(
-            scroll_container,
-            font=("Arial", 11),
+        # Canvas for vertical scrolling
+        self.feed_canvas = tk.Canvas(
+            feed_container,
             bg=self.card_bg,
-            fg=self.text_dark,
-            activestyle="none",
-            selectbackground="#dbe9ff",
-            borderwidth=0,
-            highlightthickness=0,
+            highlightthickness=0
         )
-        self.cameras_listbox.pack(side=tk.LEFT, fill=tk.BOTH, expand= True)
-        self.cameras_listbox.config(yscrollcommand=self.cameras_scrollbar.set)
-        self.cameras_scrollbar.config(command=self.cameras_listbox.yview)
+        self.feed_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
+        # Scrollbar
+        feed_scrollbar = tk.Scrollbar(
+            feed_container,
+            orient=tk.VERTICAL,
+            command=self.feed_canvas.yview
+        )
+        feed_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
+        self.feed_canvas.configure(yscrollcommand=feed_scrollbar.set)
 
+        # Inner frame that will hold ALL camera feeds
+        self.feed_frame = tk.Frame(self.feed_canvas, bg=self.card_bg)
+        self.feed_canvas.create_window((0, 0), window=self.feed_frame, anchor="nw")
+
+        # Make scrolling work when feeds are added
+        self.feed_frame.bind(
+            "<Configure>",
+            lambda e: self.feed_canvas.configure(
+                scrollregion=self.feed_canvas.bbox("all")
+            )
+        )
 
         # Right panel
         right_panel = tk.Frame(content_frame, bg=self.card_bg, width=350)
@@ -232,6 +220,74 @@ class SurveillanceView:
                                       relief=tk.FLAT)
         self.alerts_display.pack(fill=tk.BOTH, expand=True)
         self.alerts_display.config(state=tk.DISABLED)
+
+    def create_camera_feed(self, camera: Camera):
+        feed = tk.Frame(self.feed_frame,
+                        bg =self.dark_bg,
+                        height= 280,
+                        highlightbackground="#3b82f6", # A blue border
+                        highlightthickness=2,
+                        bd=0
+                        )
+        feed.pack(fill=tk.X, pady=10)
+        feed.pack_propagate(False)
+
+        tk.Label(
+            feed,
+            text=f"● LIVE — {camera.name}",
+            font=("Arial", 11, "bold"),
+            bg=self.red,
+            fg="white",
+            padx=10,
+            pady=5
+        ).place(x=15, y=15)
+
+        center = tk.Frame(feed, bg="#2b3447")
+        center.place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(center, text="🎥", font=("Arial", 48),
+                 bg="#2b3447", fg="#9aa3af").pack()
+        tk.Label(center, text=camera.location,
+                 font=("Arial", 12),
+                 bg="#2b3447", fg="#cbd5e1").pack()
+
+    def update_camera_feeds(self, cameras):
+        for widget in self.feed_frame.winfo_children():
+            widget.destroy()
+
+        for cam in cameras:
+            self.create_camera_feed(cam)
+
+    def create_camera_feed(self, camera: Camera):
+        feed = tk.Frame(self.feed_frame, bg=self.dark_bg, height=280)
+        feed.pack(fill=tk.X, pady=10)
+        feed.pack_propagate(False)
+
+        tk.Label(
+            feed,
+            text=f"● LIVE — {camera.name}",
+            font=("Arial", 11, "bold"),
+            bg=self.red,
+            fg="white",
+            padx=10,
+            pady=5
+        ).place(x=15, y=15)
+
+        center = tk.Frame(feed, bg="#2b3447")
+        center.place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(center, text="🎥", font=("Arial", 48),
+                 bg="#2b3447", fg="#9aa3af").pack()
+        tk.Label(center, text=camera.location,
+                 font=("Arial", 12),
+                 bg="#2b3447", fg="#cbd5e1").pack()
+
+    def update_camera_feeds(self, cameras):
+        for widget in self.feed_frame.winfo_children():
+            widget.destroy()
+
+        for cam in cameras:
+            self.create_camera_feed(cam)
 
     def create_stat_card(self, parent, icon, number, label, color, clickable=False):
         card = tk.Frame(parent, bg=self.card_bg, width=360, height=120)
@@ -288,7 +344,8 @@ class SurveillanceView:
         self.alerts_display.config(state=tk.DISABLED)
 
     def update_time(self, time_str: str):
-        self.time_label.config(text=time_str)
+        if self.time_label is not None: #Changed
+            self.time_label.config(text=time_str)
 
     def bind_all_cameras_tab(self, callback: Callable):
         self.all_cameras_tab.bind("<Button-1>", lambda e: callback())
@@ -300,7 +357,6 @@ class SurveillanceView:
         self.alerts_button_label.bind("<Button-1>", lambda e: callback())
 
     def bind_camera_card_click(self, callback: Callable):
-        # Make camera count card clickable
         parent = self.camera_count_label.master
         parent.bind("<Button-1>", lambda e: callback())
 
