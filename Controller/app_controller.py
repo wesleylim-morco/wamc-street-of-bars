@@ -132,7 +132,7 @@ class AppController:
         """
         Initial navigation.
         """
-        self.show_view("customer")
+        self.show_view("register")
 
     # ------------------------------------------------------
     # NAVIGATION
