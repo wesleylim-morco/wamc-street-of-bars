@@ -136,7 +136,7 @@ class AppController:
         """
         Initial navigation.
         """
-        self.show_view("police")
+        self.show_view("login")
 
     # ------------------------------------------------------
     # NAVIGATION
