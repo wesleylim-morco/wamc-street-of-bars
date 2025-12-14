@@ -91,7 +91,7 @@ class AppModel:
         raw_users = self._load_json("test_users.json") or []
         self.users = self.load_users(raw_users)
 
-        # Load unified bar data from a single JSON file
+        # Load unified bar data
         master = self._load_json("bars_all.json") or {}
         self.crowd_levels = master.get("crowd_levels", {}) or {}
         all_bars = master.get("bars", []) or []
@@ -128,13 +128,29 @@ class AppModel:
 
             dashboard = entry.get("dashboard")
             if isinstance(dashboard, dict):
-                # Overlay real dashboard data when it exists
-                base_bar.update(dashboard)
+                bar = {"name": name, "address": address}
+                bar.update(dashboard)
+                self.bars.append(bar)
 
-            # Every JSON bar becomes visible in the Customer view
-            self.bars.append(base_bar)
+            # City Council data
+            city_council = entry.get("city_council")
+            if isinstance(city_council, dict):
+                cc_bar = {"name": name, "address": address}
+                cc_bar.update(city_council)
 
-            # Map data (old map_data.json["bars"])
+                # If the same bar had 'dashboard' visual hints (status_color, icon),
+                # pull these in so the CityCouncil view can use dashboard-provided colors
+                if isinstance(dashboard, dict):
+                    for k in ("status_color", "status_icon", "status"):
+                        if k in dashboard and k not in cc_bar:
+                            cc_bar.setdefault(k, dashboard[k])
+
+                # normalize status string to lower-case for consistent checks
+                if "status" in cc_bar:
+                    cc_bar["status"] = str(cc_bar["status"]).strip().lower()
+
+                self.cityCouncil.append(cc_bar)
+
             map_info = entry.get("map")
             if isinstance(map_info, dict):
                 map_bar = {"name": name}
@@ -161,7 +177,6 @@ class AppModel:
         try:
             self.initialize_default_data()
         except Exception:
-            # Defensive: ensure attributes exist even if initialization fails
             self.cameras = getattr(self, 'cameras', [])
             self.alerts = getattr(self, 'alerts', [])
             self.selected_camera = getattr(self, 'selected_camera', None)
@@ -169,7 +184,7 @@ class AppModel:
         # Police Officer
 
         
-    # Generic JSON Loader
+
     def _load_json(self, filename: str):
         path = os.path.join(self.json_dir, filename)
         try:
@@ -187,10 +202,7 @@ class AppModel:
 
     # Users
     def load_users(self, raw: list | None = None):
-        """Convert a raw list of user dicts into User objects.
 
-        If `raw` is None, an empty list is returned.
-        """
         users: list[User] = []
         raw = raw or []
         for u in raw:
@@ -200,7 +212,7 @@ class AppModel:
             role = str(u.get("role", ""))
 
             user = User(email=email, name=name, role=role)
-            # attach password as an attribute (not ideal for production)
+            # attach password as an attribute
             setattr(user, "password", password)
             users.append(user)
         return users
@@ -216,7 +228,6 @@ class AppModel:
     
     # Bar Data
     def refresh_from_json(self):
-        # Reload from unified bars_all.json instead of test_bars.json
         master = self._load_json("bars_all.json") or {}
         all_bars = master.get("bars", []) or []
 
@@ -240,22 +251,20 @@ class AppModel:
 
     # Map Data
 
-    # Ensure each mapBar has required fields like current_occupancy for map display.
+    # Ensure each mapBar has required fields like current_occupancy for map display
     def _normalize_map_bars(self):
         for idx, bar in enumerate(self.mapBars):
             if not isinstance(bar, dict):
                 continue
             # Ensure id exists
             bar.setdefault('id', idx)
-            # Ensure occupancy fields (randomly initialized from 0 to capacity)
+            # Ensure occupancy fields
             capacity = bar.get('capacity', 100)
             if 'current_occupancy' not in bar:
                 bar['current_occupancy'] = random.randint(0, int(capacity * 0.8))
             bar.setdefault('previous_occupancy', max(0, bar['current_occupancy'] - 5))
-            # Ensure other fields (as proportions for CityCouncilView)
             bar.setdefault('occupancy', bar['current_occupancy'] / capacity if capacity > 0 else 0)
             bar.setdefault('noise_level', int(40 + (bar['occupancy'] * 50)))
-            # Ensure other fields
             bar.setdefault('last_checkin', datetime.now())
             bar.setdefault('wait_time', 0)
 
@@ -318,7 +327,7 @@ class AppModel:
     def get_all_bars(self):
         return self.bars
     
-    # Return the city council bars derived from `bars_all.json` (always unified source).
+    # Return the city council bars
     def load_city_bars(self):
         
         bars = getattr(self, "cityCouncil", []) or []
@@ -328,7 +337,7 @@ class AppModel:
             if not isinstance(bar, dict):
                 continue
             bar.setdefault("id", idx)
-            # Derive occupancy from distance if necessary (compat with older code)
+            # Derive occupancy from distance
             distance = bar.get("distance", 3.0)
             occupancy = max(0, min(1.0, (5.0 - distance) / 5.0))
             bar.setdefault("occupancy", occupancy)
@@ -425,12 +434,7 @@ class AppModel:
             return "Safe"
 
     def check_for_alerts(self, data):
-        """
-        Checks the given data for any readings that exceed safe thresholds.
-        
-        :param data: The list of sensor readings (e.g., from CC_barsData.json).
-        :return: A list of alert dictionaries, or an empty list if none.
-        """
+
         ALERTS_THRESHOLD = {
             "noise": 85,  # dB
             "temperature": 30 # Celsius
@@ -465,17 +469,12 @@ class AppModel:
 
     # Sensor log helpers
     def load_sensor_log(self):
-        """Load the sensor_log.json file and return the parsed list.
 
-        The file is expected to be a list of timestamped readings and events.
-        """
         data = self._load_json("sensor_log.json") or []
         # Ensure we return a list always
         if isinstance(data, list):
             return data
-        # Some sensors might store data inside a dict e.g., {'logs': [...]}
         if isinstance(data, dict):
-            # Common keys to try
             for k in ("logs", "data", "entries", "sensor_log"):
                 if k in data and isinstance(data[k], list):
                     return data[k]
@@ -563,7 +562,7 @@ class AppModel:
         return [cam for cam in self.cameras if cam.has_alert]
 
     def get_alerts_for_camera(self, camera_id: int) -> List[Alert]:
-        return [alert for alert in self.alerts if alert.camera_id == camera_id] # Get alerts from specific camera
+        return [alert for alert in self.alerts if alert.camera_id == camera_id]
 
     def select_camera(self, camera: PoliceCamera):
         self.selected_camera = camera
@@ -625,14 +624,14 @@ class AppModel:
     def logout(self) -> None:
         self.current_user = None
 
-    # Compatibility alias used by some views (singular form)
+    # Compatibility alias used by some views
     def get_crowd_level(self, percentage):
         return self.get_crowd_levels(percentage)
 
 
-"""
-Weekly Report Dashboard Model Add-On
-""" 
+
+#Weekly Report Dashboard Model
+
 import json
 import os
 from datetime import datetime, timedelta
@@ -644,7 +643,6 @@ import statistics
 class WeeklyReportModel:
     
     def __init__(self, json_dir: str = None):
-        # Use the same directory structure as AppModel
         if json_dir:
             self.json_data_dir = Path(json_dir)
         else:
@@ -655,7 +653,7 @@ class WeeklyReportModel:
         self.reports_dir = self.base_dir / "Weekly Reports"
         self.reports_dir.mkdir(exist_ok=True)
         
-        # Data file paths - UPDATED to use bars_all.json
+        # Data file paths
         self.sensor_log_path = self.base_dir / "sensor_log.json"
         self.bars_all_path = self.json_data_dir / "bars_all.json"
         
@@ -765,11 +763,10 @@ class WeeklyReportModel:
 
     def analyze_bars_all_three_days(self) -> Dict[str, Any]:# Analyze bars_all.json data for 3-day report
         
-        # Load bars_all.json (current state snapshot)
+        # Load bars_all.json
         data = self._load_json(self.bars_all_path)
         all_bars = data.get('bars', []) if isinstance(data, dict) else []
-        
-        # Since bars_all.json is current state, we just analyze it as-is
+
         three_days_ago = datetime.now() - timedelta(days=3)
         
         # Collect data from all sections
@@ -970,7 +967,7 @@ class WeeklyReportModel:
             status = dashboard.get('status', 'Unknown')
             status_summary[status] = status_summary.get(status, 0) + 1
             
-            # Extract AQI from air_quality string
+            # Extract AQI from air_quality
             air_quality = dashboard.get('air_quality', '')
             try:
                 if 'AQI' in air_quality or '(' in air_quality:

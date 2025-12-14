@@ -272,7 +272,7 @@ class BarOwnerView(tk.Frame):
         self.lbl_aq_status.pack(anchor="w", padx=18, pady=(6, 14))
 
     # ──────────────────────────────────────────────
-    # CROWD CARD (WITH CAMERA BUTTON)
+    # CROWD CARD
     # ──────────────────────────────────────────────
     def _seating_card(self, parent):
         card = self._card(parent)
@@ -316,7 +316,7 @@ class BarOwnerView(tk.Frame):
         self.occ_canvas = canvas
         self.occ_bar = canvas.create_rectangle(0, 4, 0, 8, fill=THEME["primary"], outline="")
 
-        # Open Camera Feed Button
+        # NEW: Open Camera Feed Button
         btn_frame = tk.Frame(card, bg=THEME["card"])
         btn_frame.pack(anchor="w", padx=18, pady=(10, 14))
 
@@ -362,7 +362,7 @@ class BarOwnerView(tk.Frame):
         ).pack(anchor="w", padx=18, pady=(0, 16))
 
     # ──────────────────────────────────────────────
-    # UPDATE FUNCTIONS (called from controller)
+    # UPDATE FUNCTIONS
     # ──────────────────────────────────────────────
     def update_lights(self, on: bool, ldr_value: int):
         lux = ldr_value * 10

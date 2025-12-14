@@ -25,7 +25,7 @@ class CustomerView(tk.Frame):
         font_families = ["helvetica", "Segoe UI", "Arial", "sans-serif"]
 
         available_fonts = tkfont.families()
-        self.font_family = "Arial"  # Default fallback
+        self.font_family = "Arial"
         
         for font_name in font_families:
             if font_name in available_fonts:
@@ -75,7 +75,7 @@ class CustomerView(tk.Frame):
         )
         bars.pack(anchor="w", padx=30)
 
-        # Map button (same as before)
+        # Map button
         self.map_button = tk.Button(
             header,
             text="Crowdness Map",
@@ -157,12 +157,7 @@ class CustomerView(tk.Frame):
         self.canvas.itemconfig(self.canvas_window, width=event.width)
     
     def _on_mousewheel(self, event) -> None:
-        """Adaptive mouse-wheel scrolling.
 
-        The scroll amount adapts to how many bar cards are present and the
-        current canvas "page" size so that when there are many bars a single
-        wheel-tick scrolls farther, and when there are few bars it scrolls less.
-        """
         try:
             bbox = self.canvas.bbox("all")
             if not bbox:
@@ -178,7 +173,6 @@ class CustomerView(tk.Frame):
             # Normalize wheel units: Windows typically reports multiples of 120
             units = int(abs(event.delta) / 120) if abs(event.delta) >= 120 else 1
 
-            # More bars -> larger sensitivity (cap to avoid too-fast scrolling)
             num_bars = max(1, len(self.left_side.winfo_children()))
             sensitivity = min(8, max(1, num_bars // 2))
 
@@ -189,7 +183,7 @@ class CustomerView(tk.Frame):
             fraction = base_fraction * units * sensitivity
             fraction = max(0.01, min(1.0, fraction))
 
-            # Preserve expected direction (+delta => scroll up like before)
+            # Preserve expected direction
             direction = -1 if event.delta > 0 else 1
 
             current_top = self.canvas.yview()[0]
@@ -348,11 +342,7 @@ class CustomerView(tk.Frame):
         btn.pack(fill="x", padx=20, pady=(10, 20))
 
     def refresh(self) -> None:
-        """Render bar cards from the controller's model.
 
-        This method is called by the controller when the view is shown so
-        that the latest bar data is displayed.
-        """
         user = getattr(self.controller.model, "current_user", None)
         if user is not None:
             text = f"Hello Dear {user.role.title()} {user.name}"
@@ -382,7 +372,7 @@ class CustomerView(tk.Frame):
             )
             empty_label.pack(pady=20)
 
-            # update scrollregion to match new (small) content
+            # update scrollregion to match new content
             self.content.update_idletasks()
             self.canvas.configure(scrollregion=self.canvas.bbox("all"))
             return
@@ -400,7 +390,7 @@ class CustomerView(tk.Frame):
 
 
     def open_details_window(self, bar_data) -> None:
-        """Simple details popup for a bar (placeholder for a richer details view)."""
+        #Simple details popup for a bar (placeholder for a richer details view).
         if not bar_data:
             return
         info = (
@@ -456,7 +446,7 @@ class CustomerView(tk.Frame):
                            )
             desc.pack(anchor="w", padx=20, pady=(0, 15))
 
-# Potentially remove and change to a full new View
+
     def open_details_window(self, bar_data):
         win = tk.Toplevel(self)
         win.title(f"{bar_data['name']} - Details")

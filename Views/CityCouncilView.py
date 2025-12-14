@@ -210,7 +210,7 @@ class CityCouncilView(tk.Frame):
         main_content = tk.Frame(content, bg='#f8f9fd')
         main_content.pack(fill=tk.BOTH, expand=True, padx=30, pady=(0, 30))
         
-        # Left panel: bars list + filters (wider now)
+        # Left panel: bars list + filters
         left_panel = tk.Frame(main_content, bg=self.card_bg)
         left_panel.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 15))
         
@@ -244,7 +244,7 @@ class CityCouncilView(tk.Frame):
         # Set initial active button
         self.filter_buttons['all'].config(bg=self.blue, fg='white')
         
-        # Grid container for bars (2 columns for better space usage)
+        # Grid container for bars
         self.bars_frame = tk.Frame(left_panel, bg=self.card_bg)
         self.bars_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
         

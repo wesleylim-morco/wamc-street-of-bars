@@ -19,13 +19,7 @@ from Views.PoliceOfficerView import PoliceOfficerView
 from Views.WeeklyReportView import WeeklyReportView
 
 class AppController:
-    """
-    Single controller coordinating:
-    - App model (AppModel)
-    - Surveillance model (SurveillanceModel) for police view
-    - Weekly Report model and view
-    - All views (LoginView, CustomerView, etc.)
-    """
+
 
     def __init__(self, root: tk.Tk):
         self.root = root
@@ -33,7 +27,7 @@ class AppController:
         # Main app model
         self.model = AppModel()
 
-        # Weekly Report Model (shares json_dir with AppModel)
+        # Weekly Report Model
         self.weekly_report_model = WeeklyReportModel(json_dir=str(self.model.json_dir))
 
         self.current_report_type = 'weekly'
@@ -55,13 +49,13 @@ class AppController:
             reg.set_handlers(self._handle_register_submit, self._on_register_field_change)
 
         # Police view reference (surveillance UI)
-        self.police_view: PoliceOfficerView | None = self.views.get("police")  # type: ignore[assignment]
+        self.police_view: PoliceOfficerView | None = self.views.get("police")
 
-        # ---- Wire old SurveillanceController logic ----
+
         # Register as observer on surveillance model
         self.model.add_observer(self.on_model_change)
 
-        # Bind police view events if methods exist
+        # Bind police view events
         if self.police_view is not None:
             pv = self.police_view
 
@@ -82,16 +76,14 @@ class AppController:
         self.update_surveillance_view()
         self.start_time_update()
 
-        # -------------- Owner / sensor logic (from old OwnerController) --------------
+        #Owner / sensor logic
 
-        # Model just for owner/sensor logic
         self.saver = DataSaver()
 
         # background thread shared values
         self.latest_entry = None
         self.data_lock = threading.Lock()
 
-        # previous values (UI updates only when changed)
         self.prev_ldr = None
         self.prev_air = None
         self.prev_crowd = None
@@ -110,11 +102,10 @@ class AppController:
         # Start UI loop for owner view updates
         self.root.after(100, self.ui_update_loop)
 
-        # Start background thread (JSON polling)
+        # Start background thread
         self.stop_thread = False
         threading.Thread(target=self.background_json_reader, daemon=True).start()
 
-        # -------------- Existing wiring for customer view map button --------------
 
         cust = self.views.get("customer")
         if cust and hasattr(cust, "map_button"):
@@ -154,7 +145,6 @@ class AppController:
             self._nav_busy = False
             self._nav_last = 0.0
 
-        # Debounce + lock to stop spam switching
         if self._nav_busy or (now - self._nav_last) < 0.12:
             return
 
@@ -177,7 +167,6 @@ class AppController:
             self.current_view = view
             self.current_view_name = name
 
-            # Show new view first so it has real width/height
             view.pack(fill="both", expand=True)
 
             # Flush geometry so canvases get correct sizes
@@ -190,7 +179,7 @@ class AppController:
             # Preferred hook when a page becomes visible
             if hasattr(view, "on_show"):
                 try:
-                    view.on_show()  # type: ignore[attr-defined]
+                    view.on_show()
                     return
                 except Exception:
                     pass
@@ -198,7 +187,7 @@ class AppController:
             # Fallback hook
             if hasattr(view, "refresh"):
                 try:
-                    view.refresh()  # type: ignore[attr-defined]
+                    view.refresh()
                 except Exception:
                     pass
 
@@ -380,7 +369,6 @@ class AppController:
         self.show_view("register")
 
     def _on_register_field_change(self) -> None:
-        # Called on field change; we could implement live validation in the future.
         pass
 
     def _handle_register_submit(self) -> None:
@@ -450,7 +438,7 @@ class AppController:
         self.show_view("login")
 
     # ------------------------------------------------------
-    # STAFF AND CAMERA BUTTONS (from old OwnerController)
+    # STAFF AND CAMERA BUTTONS
     # ------------------------------------------------------
     def notify_staff(self):
         messagebox.showinfo("Notification", "Floor staff notified.")
@@ -460,7 +448,7 @@ class AppController:
         print("Camera feed clicked")
 
     # ------------------------------------------------------
-    # BACKGROUND JSON READER  (never freezes UI)
+    # BACKGROUND JSON READER
     # ------------------------------------------------------
     def background_json_reader(self): # Reads json every 2 secs
         while not self.stop_thread:
@@ -513,7 +501,6 @@ class AppController:
         self.prev_crowd = crowd
 
         # update owner model thresholds / logic
-        # assumes you have an owner_model attribute somewhere in your code
         self.model.set_ldr(ldr)
         self.model.set_air(air)
         self.model.set_camera(crowd)
@@ -522,11 +509,11 @@ class AppController:
         owner_view = self.views.get("owner")
         if owner_view is not None:
             if hasattr(owner_view, "update_lights"):
-                owner_view.update_lights(self.model.lights_on, ldr)  # type: ignore[attr-defined]
+                owner_view.update_lights(self.model.lights_on, ldr)
             if hasattr(owner_view, "update_air"):
-                owner_view.update_air(self.model.air_status, air)  # type: ignore[attr-defined]
+                owner_view.update_air(self.model.air_status, air)
             if hasattr(owner_view, "update_cam"):
-                owner_view.update_cam(crowd)  # type: ignore[attr-defined]
+                owner_view.update_cam(crowd)
 
 
     def ui_update_loop(self):
@@ -541,7 +528,6 @@ class AppController:
             print("UI LOOP ERROR:", e)
 
         finally:
-            # schedule next UI update (fast, safe)
             self.root.after(200, self.ui_update_loop)
 
     def on_model_change(self):
@@ -569,7 +555,6 @@ class AppController:
         if hasattr(v, "update_alerts_display"):
             v.update_alerts_display(m.alerts)
 
-        # --- Update scrollable camera list ---     added this part
         if hasattr(v, "update_camera_list"):
             cameras = (
                 m.get_alerts_only_cameras()
@@ -581,11 +566,11 @@ class AppController:
                 cameras,
                 m.select_camera
             )
-        # --- Update active tab styling ---
+        # Update active tab styling
         if hasattr(v, "set_active_tab"):
             v.set_active_tab(self.showing_alerts_only)
 
-        # --- Update FEED WALL ---
+        # Update feed wall
         if hasattr(v, "update_camera_feeds"):
             cameras = (
                 m.get_alerts_only_cameras()
@@ -594,7 +579,7 @@ class AppController:
             )
             v.update_camera_feeds(cameras)
 
-    #Added                                                             new
+
     def on_all_cameras_clicked(self):
         self.showing_alerts_only = False
         self.update_surveillance_view()

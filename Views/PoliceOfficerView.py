@@ -55,10 +55,10 @@ class PoliceOfficerView(tk.Frame):
         header.pack(fill=tk.X, padx=20, pady=20)
         header.pack_propagate(False)
 
-        # --- Welcome label (updated in refresh) ---
+        #  Welcome label
         self.welcome_label = tk.Label(
             header,
-            text="Hello Dear Guest",   # temporary
+            text="Hello Dear Guest",
             font=("Arial", 12),
             bg=self.primary_blue,
             fg="white"
@@ -130,9 +130,6 @@ class PoliceOfficerView(tk.Frame):
         self.alerts_tab_label.pack(side=tk.LEFT)
         add_hover_darkening(self.alerts_tab_label, "#f0f0f0")
 
-        # ============================
-        # Scrollable FEED WALL
-        # ============================
 
         feed_container = tk.Frame(left_panel, bg=self.card_bg)
         feed_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
@@ -155,7 +152,7 @@ class PoliceOfficerView(tk.Frame):
 
         self.feed_canvas.configure(yscrollcommand=feed_scrollbar.set)
 
-        # Inner frame (holds all camera feeds)
+        # Inner frame
         self.feed_frame = tk.Frame(self.feed_canvas, bg=self.card_bg)
 
         self.feed_window = self.feed_canvas.create_window(
@@ -221,7 +218,6 @@ class PoliceOfficerView(tk.Frame):
         self.alerts_display.pack(fill=tk.BOTH, expand=True)
         self.alerts_display.config(state=tk.DISABLED)
 
-    #Added this
     def create_camera_feed(self, camera: PoliceCamera):
 
         feed = tk.Frame(
@@ -313,11 +309,8 @@ class PoliceOfficerView(tk.Frame):
         else:
             self.camera_status_label.config(text="● inactive", bg="#f5f5f5", fg=self.text_light)
 
-    #added                                                                                              new
     def set_active_tab(self, alerts_only: bool):
-        """
-        Visually indicate which tab is active.
-        """
+       # Visually indicate which tab is active.
         if alerts_only:
             self.alerts_tab_label.config(bg=self.primary_blue, fg="white")
             self.all_cameras_tab.config(bg="#f0f0f0", fg=self.text_dark)

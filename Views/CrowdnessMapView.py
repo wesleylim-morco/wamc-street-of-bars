@@ -7,7 +7,6 @@ class MapView(tk.Frame):
         super().__init__(master, bg="white")
 
         self.controller = controller
-        # convenience references
         self.root = master
         self.model = getattr(controller, "model", None)
 
