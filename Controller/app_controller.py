@@ -49,6 +49,11 @@ class AppController:
 
         self._build_views()
 
+        # Wire register view handlers (register submission / field change)
+        reg = self.views.get("register")
+        if reg and hasattr(reg, "set_handlers"):
+            reg.set_handlers(self._handle_register_submit, self._on_register_field_change)
+
         # Police view reference (surveillance UI)
         self.police_view: PoliceOfficerView | None = self.views.get("police")  # type: ignore[assignment]
 
@@ -138,7 +143,7 @@ class AppController:
         """
         Initial navigation.
         """
-        self.show_view("login")
+        self.show_view("register")
 
     # ------------------------------------------------------
     # NAVIGATION
@@ -333,6 +338,30 @@ class AppController:
 
     def go_to_register(self) -> None:
         self.show_view("register")
+
+    def _on_register_field_change(self) -> None:
+        # Called on field change; we could implement live validation in the future.
+        pass
+
+    def _handle_register_submit(self) -> None:
+        reg_view = self.views.get("register")
+        if reg_view is None:
+            return
+
+        data = reg_view.get_form_data()
+        result = self.model.register_user(data)
+
+        if not result.ok:
+            reg_view.show_errors(result.field_errors or {}, result.form_error)
+            return
+
+        messagebox.showinfo("Success", "Account created successfully. Please log in.")
+        # clear the form and go to login
+        try:
+            reg_view.refresh()
+        except Exception:
+            pass
+        self.show_view("login")
 
     def go_to_login(self) -> None:
         self.show_view("login")

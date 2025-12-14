@@ -364,21 +364,40 @@ class CustomerView(tk.Frame):
         for w in list(self.left_side.winfo_children()):
             w.destroy()
 
+        # always reset scroll to the top when refreshing
+        self.canvas.yview_moveto(0)
+
         # fetch bars from model
-        bars = []
         try:
             bars = self.controller.model.get_all_bars()
         except Exception:
             bars = []
 
         if not bars:
-            empty_label = tk.Label(self.left_side, text="No bars available", font=self.body_font, bg="#f0f4f8")
+            empty_label = tk.Label(
+                self.left_side,
+                text="No bars available",
+                font=self.body_font,
+                bg="#f0f4f8",
+            )
             empty_label.pack(pady=20)
+
+            # update scrollregion to match new (small) content
+            self.content.update_idletasks()
+            self.canvas.configure(scrollregion=self.canvas.bbox("all"))
             return
 
+        # create all bar cards
         for bar in bars:
-            # bind the current bar to the button command
-            self.create_bar_card(bar, command=lambda b=bar: self.open_details_window(b))
+            self.create_bar_card(
+                bar,
+                command=lambda b=bar: self.open_details_window(b)
+            )
+
+        # force geometry update, then update scrollregion
+        self.content.update_idletasks()
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
 
     def open_details_window(self, bar_data) -> None:
         """Simple details popup for a bar (placeholder for a richer details view)."""

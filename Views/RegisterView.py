@@ -127,6 +127,8 @@ class RegisterView(tk.Frame):
 
         
         self.nameEntry = rounded_input(inner_container, "Username", self.name_var)
+        self.name_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
+        self.name_error.pack(fill="x", pady=(0, 10))
 
         
         self.emailEntry = rounded_input(inner_container, "Email", self.email_var)
@@ -200,8 +202,8 @@ class RegisterView(tk.Frame):
         )
         self.message_label.pack(pady=(0, 15))
         
-        # Register Button
-        self.registerBtn = tk.Button(
+        # Create Account Button
+        self.createBtn = tk.Button(
             inner_container,
             text="Create Account",
             font=("Arial", 14, "bold"),
@@ -214,9 +216,13 @@ class RegisterView(tk.Frame):
             cursor="hand2",
             command=self._on_submit_click
         )
-        self.registerBtn.pack(fill="x", ipady=12, pady=(10, 0))
+        self.createBtn.pack(fill="x", ipady=12, pady=(10, 0))
 
-        self.registerBtn = tk.Button(
+        self.createBtn.bind("<Enter>", lambda e: self.createBtn.config(bg="#1E88E5"))
+        self.createBtn.bind("<Leave>", lambda e: self.createBtn.config(bg="#2196F3"))
+
+        # Login Button
+        self.loginBtn = tk.Button(
             inner_container,
             text="Login",
             font=("Arial", 14, "bold"),
@@ -229,10 +235,10 @@ class RegisterView(tk.Frame):
             cursor="hand2",
             command=self._on_login_button_clicked
         )
-        self.registerBtn.pack(fill="x", ipady=12, pady=(10, 0))
-        
-        self.registerBtn.bind("<Enter>", lambda e: self.registerBtn.config(bg="#1E88E5"))
-        self.registerBtn.bind("<Leave>", lambda e: self.registerBtn.config(bg="#2196F3"))
+        self.loginBtn.pack(fill="x", ipady=12, pady=(10, 0))
+
+        self.loginBtn.bind("<Enter>", lambda e: self.loginBtn.config(bg="#1E88E5"))
+        self.loginBtn.bind("<Leave>", lambda e: self.loginBtn.config(bg="#2196F3"))
         
         self.bind_all("<Return>", lambda _e: self._on_submit_click())
     
@@ -298,6 +304,23 @@ class RegisterView(tk.Frame):
     def set_handlers(self, on_submit, on_field_change):
         self._on_submit = on_submit
         self._on_field_change = on_field_change
+
+    def refresh(self) -> None:
+        self.name_var.set("")
+        self.email_var.set("")
+        self.password_var.set("")
+        self.confirmPwd_var.set("")
+        self.role_var.set("Select Role")
+        self.show_errors({}, None)
+
+        # Bind change handlers so controller can validate live
+        try:
+            self.nameEntry.bind("<KeyRelease>", self._on_any_field_change)
+            self.emailEntry.bind("<KeyRelease>", self._on_any_field_change)
+            self.passwordEntry.bind("<KeyRelease>", self._on_any_field_change)
+            self.confirmPasswordEntry.bind("<KeyRelease>", self._on_any_field_change)
+        except Exception:
+            pass
     
     def get_form_data(self):
         return {
@@ -312,6 +335,7 @@ class RegisterView(tk.Frame):
         self.email_error.config(text="")
         self.password_error.config(text="")
         self.confirm_error.config(text="")
+        self.name_error.config(text="")
         self.message_label.config(text="")
         if "email" in field_errors:
             self.email_error.config(text=field_errors["email"])
@@ -319,6 +343,14 @@ class RegisterView(tk.Frame):
             self.password_error.config(text=field_errors["password"])
         if "confirm" in field_errors:
             self.confirm_error.config(text=field_errors["confirm"])
+        # name or role errors don't have dedicated labels so show them in the form message
+        extra = []
+        if "name" in field_errors:
+            self.name_error.config(text=field_errors["name"])
+        if "role" in field_errors:
+            extra.append(field_errors["role"])
+        if extra:
+            self.message_label.config(text="; ".join(extra), fg="#f44336")
         if form_error:
             self.message_label.config(text=form_error, fg="#f44336")
     
