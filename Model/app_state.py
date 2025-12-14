@@ -104,34 +104,35 @@ class AppModel:
             if not isinstance(entry, dict):
                 continue
 
-            name = entry.get("name")
+            name = entry.get("name", f"Bar #{idx+1}")
             address = entry.get("address", "")
 
-            # Dashboard data (old test_bars.json)
+            # ---- CUSTOMER VIEW BARS (always create one) ----
+            # Base defaults so CustomerView never crashes on missing keys
+            base_bar = {
+                "name": name,
+                "address": address,
+                # status panel
+                "status": "Unknown",
+                "status_icon": "",
+                "status_color": "#4a5568",
+                # traffic section
+                "traffic_avg": "N/A",
+                "traffic_width": 0,
+                "traffic_desc": "",
+                # air quality section
+                "air_quality": "N/A",
+                "air_width": 0,
+                "air_desc": "",
+            }
+
             dashboard = entry.get("dashboard")
             if isinstance(dashboard, dict):
-                bar = {"name": name, "address": address}
-                bar.update(dashboard)
-                self.bars.append(bar)
+                # Overlay real dashboard data when it exists
+                base_bar.update(dashboard)
 
-            # City Council data (moved to unified bars_all.json)
-            city_council = entry.get("city_council")
-            if isinstance(city_council, dict):
-                cc_bar = {"name": name, "address": address}
-                cc_bar.update(city_council)
-
-                # If the same bar had 'dashboard' visual hints (status_color, icon),
-                # pull these in so the CityCouncil view can use dashboard-provided colors.
-                if isinstance(dashboard, dict):
-                    for k in ("status_color", "status_icon", "status"):
-                        if k in dashboard and k not in cc_bar:
-                            cc_bar.setdefault(k, dashboard[k])
-
-                # normalize status string to lower-case for consistent checks
-                if "status" in cc_bar:
-                    cc_bar["status"] = str(cc_bar["status"]).strip().lower()
-
-                self.cityCouncil.append(cc_bar)
+            # Every JSON bar becomes visible in the Customer view
+            self.bars.append(base_bar)
 
             # Map data (old map_data.json["bars"])
             map_info = entry.get("map")
