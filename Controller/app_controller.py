@@ -132,7 +132,7 @@ class AppController:
         """
         Initial navigation.
         """
-        self.show_view("register")
+        self.show_view("login")
 
     # ------------------------------------------------------
     # NAVIGATION
@@ -166,18 +166,28 @@ class AppController:
 
         if not user:
             if hasattr(self.current_view, "show_error"):
-                self.current_view.show_error("Invalid email or password")  # type: ignore[attr-defined]
+                self.current_view.show_error("Invalid email or password")
+            else:
+                messagebox.showerror("Login failed", "Invalid email or password")
             return
 
-        # Role-based routing can be extended here
-        if user.role == "customer":
+        role = user.role.strip().lower()
+
+        if role == "customer":
             self.show_view("customer")
-        elif user.role == "city council":
+
+        elif role == "city council":
             self.show_view("city")
-        elif user.role == "bar owner":
+
+        elif role == "bar owner":
             self.show_view("owner")
-        elif user.role == "police officer":
+
+        elif role == "police":
             self.show_view("police")
+
+        else:
+            messagebox.showerror("Error", f"Unknown role: {role}")
+
 
     def go_to_register(self) -> None:
         self.show_view("register")
