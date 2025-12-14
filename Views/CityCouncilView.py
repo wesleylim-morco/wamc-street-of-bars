@@ -26,15 +26,14 @@ class CityCouncilView(tk.Frame):
         self._create_widgets()
     
     def refresh(self):
-        """Load and display CC_barsData.json when view is shown."""
-        # --- user name display (from the first view) ---
+        #Load and display CC_barsData.json when view is shown.
         user = getattr(self.controller.model, "current_user", None)
         if user is not None:
             self.welcome_label.config(text=f"Hello Dear {user.role.title()} {user.name}")
         else:
             self.welcome_label.config(text="Hello Dear Guest")
 
-        # --- existing second-view functionality ---
+        # existing second-view functionality
         try:
             bars = self.controller.model.load_city_bars()
             self.all_bars_data = bars  # Store for filtering
@@ -209,7 +208,7 @@ class CityCouncilView(tk.Frame):
         main_content = tk.Frame(content, bg='#f8f9fd')
         main_content.pack(fill=tk.BOTH, expand=True, padx=30, pady=(0, 30))
         
-        # Left panel: bars list + filters (wider now)
+        # Left panel: bars list + filters
         left_panel = tk.Frame(main_content, bg=self.card_bg)
         left_panel.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 15))
         
@@ -243,11 +242,11 @@ class CityCouncilView(tk.Frame):
         # Set initial active button
         self.filter_buttons['all'].config(bg=self.blue, fg='white')
         
-        # Grid container for bars (2 columns for better space usage)
+        # Grid container for bars
         self.bars_frame = tk.Frame(left_panel, bg=self.card_bg)
         self.bars_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
         
-        # Right panel: thresholds / legends
+        # Right panel
         right_panel = tk.Frame(main_content, bg=self.card_bg, width=320)
         right_panel.pack(side=tk.RIGHT, fill=tk.BOTH)
         right_panel.pack_propagate(False)
@@ -410,7 +409,7 @@ class CityCouncilView(tk.Frame):
         # Normalize status to lowercase
         status = str(bar_data.get("status", "normal") or "normal").lower()
         
-        # Determine badge colors based on status (consistent coloring)
+        # Determine badge colors based on status
         if status == "alert":
             badge_bg = "#f8d7da"
             badge_fg = self.alert_red
