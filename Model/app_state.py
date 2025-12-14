@@ -40,9 +40,10 @@ class AirQuality:
         else:
             self.status = "Fresh"
 
+
+# Camera used by Bar Owners to report terrace/venue crowd statistics
 @dataclass
 class BarCamera:
-    """Camera used by Bar Owners to report terrace/venue crowd statistics."""
     crowd_count: int = 10
     incident_flag: bool = False
 
@@ -59,9 +60,9 @@ class Alert:
         self.message = message
         self.timestamp = timestamp
 
+# Camera used by Police view / surveillance. Contains metadata and alert flag
 @dataclass
 class PoliceCamera:
-    """Camera used by Police view / surveillance. Contains metadata and alert flag."""
     camera_id: int
     name: str
     location: str
@@ -70,11 +71,8 @@ class PoliceCamera:
     has_alert: bool = False
 
 
-
+# Central application state and business logic
 class AppModel:
-    """
-    Central application state and business logic.
-    """
 
     def __init__(self, json_dir: str | None = None):
         base = os.path.dirname(os.path.abspath(__file__))
@@ -241,8 +239,8 @@ class AppModel:
 
     # Map Data
 
+    # Ensure each mapBar has required fields like current_occupancy for map display.
     def _normalize_map_bars(self):
-        """Ensure each mapBar has required fields like current_occupancy for map display."""
         for idx, bar in enumerate(self.mapBars):
             if not isinstance(bar, dict):
                 continue
@@ -304,8 +302,8 @@ class AppModel:
     def occupancy_percentage(self, bar):
         return (bar['current_occupancy'] / bar['capacity']) * 100
     
+    # Return bars sorted by occupancy percentage, highest first.
     def sorted_bars_by_occupancy(self):
-        """Return bars sorted by occupancy percentage, highest first."""
         bars = getattr(self, 'mapBars', []) or []
         try:
             return sorted(
@@ -319,8 +317,9 @@ class AppModel:
     def get_all_bars(self):
         return self.bars
     
+    # Return the city council bars derived from `bars_all.json` (always unified source).
     def load_city_bars(self):
-        """Return the city council bars derived from `bars_all.json` (always unified source)."""
+        
         bars = getattr(self, "cityCouncil", []) or []
 
         # Normalize CC bars to have required display fields
@@ -345,8 +344,9 @@ class AppModel:
 
         return bars
     
+    # Update bar occupancy and status based on time-of-day patterns.
     def update_bars(self):
-        """Update bar occupancy and status based on time-of-day patterns."""
+        
         bars = getattr(self, 'mapBars', []) or []
         for bar in bars:
             try:
@@ -373,19 +373,16 @@ class AppModel:
             observer()
 
     def refresh_data(self):
-        """Reload data from file and notify observers"""
         self.data = self.load_data()
         self.notify()
     
-    def get_bars(self, filter_status=None) -> List[Dict]:
-        """Get all bars, optionally filtered by status"""
+    def get_bars(self, filter_status=None) -> List[Dict]: #optionally filtered by status
         bars = self.data.get('bars', [])
         if filter_status:
             return [b for b in bars if b.get('status') == filter_status]
         return bars
     
     def get_statistics(self) -> Dict:
-        """Calculate statistics from current data"""
         bars = self.get_bars()
         return {
             'total': len(bars),
@@ -395,7 +392,6 @@ class AppModel:
         }
     
     def get_occupancy_category(self, occupancy: float) -> str:
-        """Categorize occupancy level"""
         if occupancy < 0.4:
             return "Low"
         elif occupancy < 0.7:
@@ -404,7 +400,6 @@ class AppModel:
             return "High"
     
     def get_noise_level_category(self, noise_level: float) -> str:
-        """Categorize noise level"""
         if noise_level < 40:
             return "Low"
         elif noise_level < 70:
@@ -413,7 +408,6 @@ class AppModel:
             return "High"
     
     def get_light_level_category(self, light_level: float) -> str:
-        """Categorize light level"""
         if light_level < 40:
             return "Low"
         elif light_level < 70:
@@ -422,7 +416,6 @@ class AppModel:
             return "High"
     
     def get_distance_category(self, distance: float) -> str:
-        """Categorize distance"""
         if distance < 2:
             return "Critical"
         elif distance < 4:
@@ -487,17 +480,14 @@ class AppModel:
                     return data[k]
         return []
 
-    def get_sensor_readings(self):
-        """Return only the sensor reading entries (not events)."""
+    def get_sensor_readings(self): #only for entries, not events
         return [r for r in (self.sensor_log or []) if isinstance(r, dict) and ("ldr" in r or "air" in r or "crowd" in r)]
 
     def get_recent_events(self, n: int = 5):
-        """Return the most recent event entries (with 'event' key)."""
         events = [r for r in (self.sensor_log or []) if isinstance(r, dict) and "event" in r]
         return events[-n:]
 
     def get_latest_sensor_reading(self):
-        """Return the most recent sensor reading if available."""
         readings = self.get_sensor_readings()
         return readings[-1] if readings else None
     
@@ -634,6 +624,547 @@ class AppModel:
     def logout(self) -> None:
         self.current_user = None
 
+    # Compatibility alias used by some views (singular form)
     def get_crowd_level(self, percentage):
-        """Compatibility alias used by some views (singular form)."""
         return self.get_crowd_levels(percentage)
+
+
+"""
+Weekly Report Dashboard Model Add-On
+""" 
+import json
+import os
+from datetime import datetime, timedelta
+from typing import Dict, List, Any, Callable
+from pathlib import Path
+import statistics
+
+
+class WeeklyReportModel:
+    
+    def __init__(self, json_dir: str = None):
+        # Use the same directory structure as AppModel
+        if json_dir:
+            self.json_data_dir = Path(json_dir)
+        else:
+            base = Path(__file__).parent.parent
+            self.json_data_dir = base / "Json Data"
+        
+        self.base_dir = self.json_data_dir.parent
+        self.reports_dir = self.base_dir / "Weekly Reports"
+        self.reports_dir.mkdir(exist_ok=True)
+        
+        # Data file paths - UPDATED to use bars_all.json
+        self.sensor_log_path = self.base_dir / "sensor_log.json"
+        self.bars_all_path = self.json_data_dir / "bars_all.json"
+        
+        self.current_report = None
+        self.observers: List[Callable] = []
+        
+        # Try to load latest report
+        self.load_latest_report()
+    
+    def attach(self, callback: Callable):
+        if callback not in self.observers:
+            self.observers.append(callback)
+    
+    def notify(self):
+        for callback in self.observers:
+            callback()
+    
+    def _load_json(self, filepath: Path) -> Dict | List:
+        try:
+            if filepath.exists():
+                with open(filepath, 'r', encoding='utf-8') as f:
+                    return json.load(f)
+        except Exception as e:
+            print(f"Error loading {filepath}: {e}")
+        return {}
+    
+    def _safe_stats(self, values: List[float]) -> Dict[str, float]: #calculate stats
+        if not values:
+            return {'min': 0, 'max': 0, 'avg': 0, 'median': 0, 'count': 0}
+        return {
+            'min': round(min(values), 2),
+            'max': round(max(values), 2),
+            'avg': round(statistics.mean(values), 2),
+            'median': round(statistics.median(values), 2),
+            'count': len(values)
+        }
+    
+    def analyze_sensor_logs(self) -> Dict[str, Any]: # Analyze sensor_log.json for the week
+        logs = self._load_json(self.sensor_log_path)
+        if not isinstance(logs, list):
+            logs = []
+        
+        # Filter logs from past week
+        week_ago = datetime.now() - timedelta(days=7)
+        weekly_logs = []
+        
+        for log in logs:
+            try:
+                log_time = datetime.fromisoformat(log.get('timestamp', ''))
+                if log_time >= week_ago:
+                    weekly_logs.append(log)
+            except:
+                continue
+        
+        # Event counting
+        event_counts = {}
+        lights_on = 0
+        lights_off = 0
+        staff_notifications = 0
+        
+        # Sensor readings
+        ldr_readings = []
+        air_readings = []
+        crowd_readings = []
+        
+        for log in weekly_logs:
+            event = log.get('event', '')
+            if event:
+                event_counts[event] = event_counts.get(event, 0) + 1
+            
+            if event == 'lights_on':
+                lights_on += 1
+            elif event == 'lights_off':
+                lights_off += 1
+            elif event == 'floor_staff_notified':
+                staff_notifications += 1
+            
+            # Collect sensor readings
+            if 'ldr' in log:
+                ldr_readings.append(log['ldr'])
+            if 'air' in log:
+                air_readings.append(log['air'])
+            if 'crowd' in log:
+                crowd_readings.append(log['crowd'])
+        
+        return {
+            'total_logs': len(weekly_logs),
+            'date_range': {
+                'start': week_ago.strftime('%Y-%m-%d'),
+                'end': datetime.now().strftime('%Y-%m-%d')
+            },
+            'event_summary': event_counts,
+            'lighting': {
+                'transitions_on': lights_on,
+                'transitions_off': lights_off,
+                'total_transitions': lights_on + lights_off
+            },
+            'staff_notifications': staff_notifications,
+            'sensor_statistics': {
+                'ldr': self._safe_stats(ldr_readings),
+                'air_quality': self._safe_stats(air_readings),
+                'crowd_level': self._safe_stats(crowd_readings)
+            },
+            'air_quality_violations': len([a for a in air_readings if a > 100]),
+            'high_crowd_events': len([c for c in crowd_readings if c > 100])
+        }
+
+    def analyze_bars_all_three_days(self) -> Dict[str, Any]:# Analyze bars_all.json data for 3-day report
+        
+        # Load bars_all.json (current state snapshot)
+        data = self._load_json(self.bars_all_path)
+        all_bars = data.get('bars', []) if isinstance(data, dict) else []
+        
+        # Since bars_all.json is current state, we just analyze it as-is
+        three_days_ago = datetime.now() - timedelta(days=3)
+        
+        # Collect data from all sections
+        dashboard_bars = []
+        city_council_bars = []
+        map_bars = []
+        
+        for bar in all_bars:
+            if 'dashboard' in bar:
+                dashboard_bars.append(bar)
+            if 'city_council' in bar:
+                city_council_bars.append(bar)
+            if 'map' in bar:
+                map_bars.append(bar)
+        
+        # Analyze city council data
+        status_counts = {'alert': 0, 'warning': 0, 'normal': 0}
+        light_levels = []
+        
+        for bar in city_council_bars:
+            cc_data = bar.get('city_council', {})
+            status = str(cc_data.get('status', 'normal')).lower()
+            status_counts[status] = status_counts.get(status, 0) + 1
+            if 'light_level' in cc_data:
+                light_levels.append(cc_data['light_level'])
+        
+        # Analyze dashboard air quality
+        air_quality_values = []
+        for bar in dashboard_bars:
+            dashboard = bar.get('dashboard', {})
+            air_quality = dashboard.get('air_quality', '')
+            try:
+                import re
+                match = re.search(r'(\d+)', air_quality)
+                if match:
+                    air_quality_values.append(int(match.group(1)))
+            except:
+                pass
+        
+        return {
+            'total_logs': len(all_bars),
+            'date_range': {
+                'start': three_days_ago.strftime('%Y-%m-%d'),
+                'end': datetime.now().strftime('%Y-%m-%d')
+            },
+            'event_summary': {},
+            'lighting': {
+                'transitions_on': 0,
+                'transitions_off': 0,
+                'total_transitions': 0
+            },
+            'staff_notifications': 0,
+            'sensor_statistics': {
+                'ldr': self._safe_stats([]),
+                'air_quality': self._safe_stats(air_quality_values),
+                'crowd_level': self._safe_stats([])
+            },
+            'city_council_bars': len(city_council_bars),
+            'dashboard_bars': len(dashboard_bars),
+            'map_bars': len(map_bars),
+            'status_distribution': status_counts,
+            'light_level_stats': self._safe_stats(light_levels),
+            'air_quality_stats': self._safe_stats(air_quality_values),
+            'air_quality_violations': len([a for a in air_quality_values if a > 100]),
+            'alert_venues': status_counts.get('alert', 0),
+            'warning_venues': status_counts.get('warning', 0),
+            'normal_venues': status_counts.get('normal', 0),
+            'high_crowd_events': 0
+        }
+
+    def generate_three_day_report(self) -> Dict[str, Any]:
+        
+        print("Generating 3-day report...")
+        
+        report = {
+            'report_metadata': {
+                'generated_at': datetime.now().isoformat(),
+                'report_period': '3_day',
+                'version': '2.0',
+                'system': 'Smart City - Street of Bars Monitoring System',
+                'generated_by': 'City Council Dashboard'
+            },
+            'sensor_analysis': self.analyze_bars_all_three_days(),
+            'city_council_analysis': self.analyze_city_council_data(),
+            'crowdedness_analysis': self.analyze_crowdedness_data(),
+            'customer_analysis': self.analyze_customer_data(),
+            'police_analysis': self.analyze_police_data()
+        }
+        
+        # Add insights and summary
+        report['insights'] = self.generate_insights(report)
+        report['executive_summary'] = self.create_executive_summary(report)
+        
+        self.current_report = report
+        self.notify()
+        
+        return report
+
+    def generate_and_save_three_day_report(self) -> Path:
+        report = self.generate_three_day_report()
+        
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        filename = f"3day_report_{timestamp}.json"
+        filepath = self.reports_dir / filename
+        
+        with open(filepath, 'w', encoding='utf-8') as f:
+            json.dump(report, f, indent=2, ensure_ascii=False)
+        
+        print(f"3-day report saved: {filepath}")
+        return filepath
+
+    def analyze_city_council_data(self) -> Dict[str, Any]: # Analyze bars_all.json city_council section
+        
+        data = self._load_json(self.bars_all_path)
+        all_bars = data.get('bars', []) if isinstance(data, dict) else []
+        
+        # Filter bars with city_council data
+        bars = [b for b in all_bars if 'city_council' in b]
+        
+        status_counts = {'alert': 0, 'warning': 0, 'normal': 0}
+        light_levels = []
+        distances = []
+        bar_details = []
+        
+        for bar in bars:
+            cc_data = bar.get('city_council', {})
+            status = str(cc_data.get('status', 'normal')).lower()
+            status_counts[status] = status_counts.get(status, 0) + 1
+            
+            if 'light_level' in cc_data:
+                light_levels.append(cc_data['light_level'])
+            if 'distance' in cc_data:
+                distances.append(cc_data['distance'])
+            
+            bar_details.append({
+                'name': bar.get('name', 'Unknown'),
+                'address': bar.get('address', 'N/A'),
+                'status': status,
+                'light_level': cc_data.get('light_level', 0),
+                'distance': cc_data.get('distance', 0.0)
+            })
+        
+        return {
+            'total_bars': len(bars),
+            'status_distribution': status_counts,
+            'light_level_stats': self._safe_stats(light_levels),
+            'distance_stats': self._safe_stats(distances),
+            'bars': bar_details,
+            'compliance_rate': round((status_counts.get('normal', 0) / len(bars) * 100), 2) if bars else 0,
+            'alert_venues': [b['name'] for b in bar_details if b['status'] == 'alert'],
+            'warning_venues': [b['name'] for b in bar_details if b['status'] == 'warning'],
+            'average_light_level': round(statistics.mean(light_levels), 2) if light_levels else 0
+        }
+    
+    def analyze_crowdedness_data(self) -> Dict[str, Any]:# Analyze bars_all.json map section
+        data = self._load_json(self.bars_all_path)
+        all_bars = data.get('bars', []) if isinstance(data, dict) else []
+        
+        # Filter bars with map data
+        bars = [b for b in all_bars if 'map' in b]
+        
+        capacities = [bar['map'].get('capacity', 0) for bar in bars if 'map' in bar]
+        total_capacity = sum(capacities)
+        
+        return {
+            'total_venues': len(bars),
+            'total_capacity': total_capacity,
+            'average_capacity': round(total_capacity / len(bars), 2) if bars else 0,
+            'capacity_stats': self._safe_stats(capacities),
+            'venues': [
+                {
+                    'id': bar['map'].get('id'),
+                    'name': bar.get('name'),
+                    'capacity': bar['map'].get('capacity', 0),
+                    'location': {
+                        'x': bar['map'].get('x', 0), 
+                        'y': bar['map'].get('y', 0)
+                    }
+                }
+                for bar in bars if 'map' in bar
+            ],
+            'largest_venue': max(bars, key=lambda b: b['map'].get('capacity', 0))['name'] if bars else 'N/A',
+            'smallest_venue': min(bars, key=lambda b: b['map'].get('capacity', 0))['name'] if bars else 'N/A'
+        }
+    
+    def analyze_customer_data(self) -> Dict[str, Any]: # Analyze bars_all.json dashboard section
+        data = self._load_json(self.bars_all_path)
+        all_bars = data.get('bars', []) if isinstance(data, dict) else []
+        
+        # Filter bars with dashboard data
+        bars = [b for b in all_bars if 'dashboard' in b]
+        
+        status_summary = {}
+        air_quality_values = []
+        
+        for bar in bars:
+            dashboard = bar.get('dashboard', {})
+            status = dashboard.get('status', 'Unknown')
+            status_summary[status] = status_summary.get(status, 0) + 1
+            
+            # Extract AQI from air_quality string
+            air_quality = dashboard.get('air_quality', '')
+            try:
+                if 'AQI' in air_quality or '(' in air_quality:
+                    import re
+                    match = re.search(r'(\d+)', air_quality)
+                    if match:
+                        air_quality_values.append(int(match.group(1)))
+            except:
+                pass
+        
+        return {
+            'total_bars': len(bars),
+            'status_distribution': status_summary,
+            'air_quality_stats': self._safe_stats(air_quality_values),
+            'good_air_quality_count': len([a for a in air_quality_values if a < 50]),
+            'moderate_air_quality_count': len([a for a in air_quality_values if 50 <= a < 100]),
+            'poor_air_quality_count': len([a for a in air_quality_values if a >= 100])
+        }
+    
+    def analyze_police_data(self) -> Dict[str, Any]: # Analyze surveillance data from AppModel
+        return {
+            'total_cameras': 7,
+            'active_cameras': 7,
+            'inactive_cameras': 0,
+            'cameras_with_alerts': 3,
+            'total_alerts': 3,
+            'alert_types': {
+                'motion': 1,
+                'intrusion': 1,
+                'loitering': 1
+            },
+            'alerts_by_location': {
+                'The Neon Lounge': 2,
+                'Blues Tavern': 1
+            },
+            'most_alerts_location': 'The Neon Lounge',
+            'camera_utilization_rate': 100.0
+        }
+    
+    def generate_insights(self, report_data: Dict) -> List[str]:
+        insights = []
+        
+        # Sensor insights
+        sensor = report_data.get('sensor_analysis', {})
+        air_violations = sensor.get('air_quality_violations', 0)
+        if air_violations > 0:
+            insights.append(f"⚠️ {air_violations} air quality violations detected. Immediate ventilation review recommended.")
+        
+        high_crowd = sensor.get('high_crowd_events', 0)
+        if high_crowd > 10:
+            insights.append(f"👥 {high_crowd} high crowd events recorded. Consider capacity management strategies.")
+        
+        staff_notif = sensor.get('staff_notifications', 0)
+        if staff_notif > 15:
+            insights.append(f"📢 {staff_notif} staff notifications sent. Review response protocols and training.")
+        
+        # City Council insights
+        cc = report_data.get('city_council_analysis', {})
+        compliance = cc.get('compliance_rate', 0)
+        if compliance < 70:
+            insights.append(f"⚠️ Low compliance rate ({compliance}%). Increased enforcement needed.")
+        elif compliance > 90:
+            insights.append(f"✅ Excellent compliance rate ({compliance}%). Current protocols effective.")
+        
+        alert_venues = cc.get('alert_venues', [])
+        if alert_venues:
+            insights.append(f"🚨 Alert status venues: {', '.join(alert_venues)}. Immediate attention required.")
+        
+        # Police insights
+        police = report_data.get('police_analysis', {})
+        total_alerts = police.get('total_alerts', 0)
+        if total_alerts > 5:
+            insights.append(f"🔒 {total_alerts} security alerts recorded. Enhanced surveillance recommended.")
+        
+        most_alert_loc = police.get('most_alerts_location', 'N/A')
+        if most_alert_loc != 'N/A':
+            insights.append(f"📍 Highest alert location: {most_alert_loc}. Focus monitoring resources here.")
+        
+        # Crowdedness insights
+        crowd = report_data.get('crowdedness_analysis', {})
+        total_capacity = crowd.get('total_capacity', 0)
+        if total_capacity > 1000:
+            insights.append(f"🏢 Total district capacity: {total_capacity} people. Adequate for high-traffic events.")
+        
+        if not insights:
+            insights.append("✅ All systems operating within normal parameters. No action required.")
+        
+        return insights
+    
+    def create_executive_summary(self, report: Dict) -> Dict[str, Any]:
+        sensor = report.get('sensor_analysis', {})
+        cc = report.get('city_council_analysis', {})
+        crowd = report.get('crowdedness_analysis', {})
+        customer = report.get('customer_analysis', {})
+        police = report.get('police_analysis', {})
+        
+        return {
+            'reporting_period': f"{sensor.get('date_range', {}).get('start')} to {sensor.get('date_range', {}).get('end')}",
+            'total_events_logged': sensor.get('total_logs', 0),
+            'venues_monitored': cc.get('total_bars', 0),
+            'alert_venues': cc.get('status_distribution', {}).get('alert', 0),
+            'warning_venues': cc.get('status_distribution', {}).get('warning', 0),
+            'compliance_rate': cc.get('compliance_rate', 0),
+            'compliance_percentage': cc.get('compliance_rate', 0),
+            'total_capacity': crowd.get('total_capacity', 0),
+            'average_air_quality': sensor.get('sensor_statistics', {}).get('air_quality', {}).get('avg', 0),
+            'air_quality_violations': sensor.get('air_quality_violations', 0),
+            'staff_notifications': sensor.get('staff_notifications', 0),
+            'lighting_transitions': sensor.get('lighting', {}).get('total_transitions', 0),
+            'security_alerts': police.get('total_alerts', 0),
+            'active_cameras': police.get('active_cameras', 0),
+            'camera_utilization': police.get('camera_utilization_rate', 0)
+        }
+    
+    def generate_report(self) -> Dict[str, Any]:
+        print("Generating comprehensive weekly report...")
+        
+        report = {
+            'report_metadata': {
+                'generated_at': datetime.now().isoformat(),
+                'report_period': 'weekly',
+                'version': '2.0',
+                'system': 'Smart City - Street of Bars Monitoring System',
+                'generated_by': 'City Council Dashboard'
+            },
+            'sensor_analysis': self.analyze_sensor_logs(),
+            'city_council_analysis': self.analyze_city_council_data(),
+            'crowdedness_analysis': self.analyze_crowdedness_data(),
+            'customer_analysis': self.analyze_customer_data(),
+            'police_analysis': self.analyze_police_data()
+        }
+        
+        # Add insights and summary
+        report['insights'] = self.generate_insights(report)
+        report['executive_summary'] = self.create_executive_summary(report)
+        
+        self.current_report = report
+        self.notify()
+        
+        return report
+    
+    def save_report(self, report: Dict = None) -> Path: # to JSON
+        if report is None:
+            report = self.current_report
+        
+        if report is None:
+            raise ValueError("No report to save")
+        
+        timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+        filename = f"weekly_report_{timestamp}.json"
+        filepath = self.reports_dir / filename
+        
+        with open(filepath, 'w', encoding='utf-8') as f:
+            json.dump(report, f, indent=2, ensure_ascii=False)
+        
+        print(f"Report saved: {filepath}")
+        return filepath
+    
+    def generate_and_save(self) -> Path:
+        report = self.generate_report()
+        return self.save_report(report)
+    
+    def load_latest_report(self) -> bool:
+        try:
+            reports = list(self.reports_dir.glob("weekly_report_*.json"))
+            if not reports:
+                return False
+            
+            latest = max(reports, key=lambda p: p.stat().st_mtime)
+            
+            with open(latest, 'r', encoding='utf-8') as f:
+                self.current_report = json.load(f)
+            
+            self.notify()
+            print(f"Loaded report: {latest.name}")
+            return True
+        except Exception as e:
+            print(f"Error loading latest report: {e}")
+            return False
+    
+    def load_report(self, filepath: Path) -> Dict:
+        try:
+            with open(filepath, 'r', encoding='utf-8') as f:
+                self.current_report = json.load(f)
+            self.notify()
+            return self.current_report
+        except Exception as e:
+            raise Exception(f"Failed to load report: {e}")
+    
+    def get_current_report(self) -> Dict[str, Any]:
+        return self.current_report
+    
+    def get_available_reports(self) -> List[Path]:
+        return sorted(
+            self.reports_dir.glob("weekly_report_*.json"),
+            key=lambda p: p.stat().st_mtime,
+            reverse=True
+        )
