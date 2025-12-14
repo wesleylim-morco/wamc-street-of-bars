@@ -3,24 +3,24 @@
     "name": "Chris",
     "email": "chris@gmail.com",
     "password": "12345",
-    "role": "Customer"
+    "role": "customer"
   },
   {
     "name": "Albert",
     "email": "albert@gmail.com",
     "password": "12345",
-    "role": "Bar Owner"
+    "role": "bar owner"
   },
   {
     "name": "Waseem",
     "email": "waseem@gmail.com",
     "password": "12345",
-    "role": "Police Officer"
+    "role": "police"
   },
   {
     "name": "wesley",
     "email": "wesley@gmail.com",
     "password": "12345",
-    "role": "City Council"
+    "role": "city council"
   }
 ]

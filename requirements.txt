@@ -1,0 +1,14 @@
+# WAMC - Smart City IoT Monitoring System
+# This application is a desktop app built with Python and Tkinter.
+# It runs on:
+#   - macOS
+#   - Windows
+#   - Linux
+#
+# The project uses ONLY Python's standard library (tkinter, json, threading, etc.)
+# and does not require any third-party pip packages.
+#
+# A virtual environment (venv) is mandatory for running the project,
+# but once it is created and activated, no additional packages need to be installed.
+
+python>=3.10
