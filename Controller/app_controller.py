@@ -141,9 +141,9 @@ class AppController:
     # ------------------------------------------------------
     def start(self) -> None:
         """
-        Initial navigation.
+        Initial navigation
         """
-        self.show_view("city")
+        self.show_view("login")
 
     # ------------------------------------------------------
     # NAVIGATION

@@ -60,8 +60,9 @@ class BarOwnerView(tk.Frame):
 
     def _build_structure(self):
         # Header
-        self.header = tk.Frame(self, bg=THEME["primary"], height=80)
+        self.header = tk.Frame(self, bg=THEME["primary"], height=100)
         self.header.pack(fill=tk.X, side=tk.TOP)
+        self.header.pack_propagate(False)
 
         # Body wrapper
         body = tk.Frame(self, bg=THEME["bg"])
@@ -84,6 +85,9 @@ class BarOwnerView(tk.Frame):
             self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
         self.scroll.bind("<Configure>", update_scroll)
+        
+        # Enable mousewheel scrolling
+        self.canvas.bind_all("<MouseWheel>", lambda e: self.canvas.yview_scroll(int(-1*(e.delta/120)), "units"))
 
     def _force_canvas_resize(self):
         try:
@@ -106,7 +110,8 @@ class BarOwnerView(tk.Frame):
         tk.Label(left, text="Bar Owner View",
                     bg=THEME["primary"], fg="white",
                     font=("Segoe UI", 20, "bold")).pack(anchor="w")
-                # Welcome label (updated in refresh)
+        
+        # Welcome label (updated in refresh)
         self.welcome_label = tk.Label(
             left,
             text="Hello Dear Guest",
@@ -115,18 +120,6 @@ class BarOwnerView(tk.Frame):
             font=("Segoe UI", 11, "bold")
         )
         self.welcome_label.pack(anchor="w", pady=(6, 0))
-
-
-        # Status pill on right
-        right = tk.Frame(self.header, bg=THEME["primary"])
-        right.pack(side=tk.RIGHT, padx=24)
-
-        pill = tk.Frame(right, bg="#1d4ed8", bd=0)
-        pill.pack(pady=16)
-        tk.Label(pill, text="Live sensor feed",
-                    bg="#1d4ed8", fg="#e0f2fe",
-                    font=("Segoe UI", 9, "bold")
-        ).pack(padx=16, pady=6)
 
     # ──────────────────────────────────────────────
     # CARD FACTORY
@@ -156,24 +149,29 @@ class BarOwnerView(tk.Frame):
             font=("Segoe UI", 11), justify="left"
         ).pack(anchor="w", padx=20, pady=14)
 
-        # Three-column layout
+        # Three-column layout - use proper grid for better responsiveness
         row = tk.Frame(self.scroll, bg=THEME["bg"])
-        row.pack(fill=tk.X, expand=True, padx=10, pady=(4, 10))
+        row.pack(fill=tk.BOTH, expand=True, padx=10, pady=(4, 10))
+        
+        # Configure columns to have equal weight
+        row.columnconfigure(0, weight=1, uniform="col")
+        row.columnconfigure(1, weight=1, uniform="col")
+        row.columnconfigure(2, weight=1, uniform="col")
 
-        left = tk.Frame(row, bg=THEME["bg"])
-        left.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        # Build 3 columns using grid
+        left_frame = tk.Frame(row, bg=THEME["bg"])
+        left_frame.grid(row=0, column=0, sticky="nsew", padx=5)
+        
+        middle_frame = tk.Frame(row, bg=THEME["bg"])
+        middle_frame.grid(row=0, column=1, sticky="nsew", padx=5)
+        
+        right_frame = tk.Frame(row, bg=THEME["bg"])
+        right_frame.grid(row=0, column=2, sticky="nsew", padx=5)
 
-        middle = tk.Frame(row, bg=THEME["bg"])
-        middle.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-
-        right = tk.Frame(row, bg=THEME["bg"])
-        right.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-
-        # Build 3 columns
-        self._lighting_card(left)
-        self._air_card(left)
-        self._seating_card(middle)
-        self._logic_card(right)
+        self._lighting_card(left_frame)
+        self._air_card(left_frame)
+        self._seating_card(middle_frame)
+        self._logic_card(right_frame)
 
         # Footer row
         footer = self._card(self.scroll)
@@ -189,7 +187,8 @@ class BarOwnerView(tk.Frame):
             font=("Segoe UI", 10, "bold"),
             bd=0,
             padx=18,
-            pady=8
+            pady=8,
+            cursor="hand2"
         )
         self.notify_btn.pack(side=tk.LEFT)
 
@@ -317,7 +316,7 @@ class BarOwnerView(tk.Frame):
         self.occ_canvas = canvas
         self.occ_bar = canvas.create_rectangle(0, 4, 0, 8, fill=THEME["primary"], outline="")
 
-        # NEW: Open Camera Feed Button
+        # Open Camera Feed Button
         btn_frame = tk.Frame(card, bg=THEME["card"])
         btn_frame.pack(anchor="w", padx=18, pady=(10, 14))
 
@@ -331,7 +330,8 @@ class BarOwnerView(tk.Frame):
             bd=0,
             font=("Segoe UI", 10, "bold"),
             padx=16,
-            pady=6
+            pady=6,
+            cursor="hand2"
         )
         self.open_cam_btn.pack(side=tk.LEFT)
 
@@ -391,6 +391,13 @@ class BarOwnerView(tk.Frame):
         frac = min(1.0, max(0.0, crowd_value / 120))
         width = int(frac * 400)
         self.occ_canvas.coords(self.occ_bar, 0, 4, width, 8)
+    
+    def on_show(self):
+        """Called when view becomes visible"""
+        self.refresh()
+        # Force geometry update
+        self.after(100, self._force_canvas_resize)
+    
     def refresh(self):
         user = getattr(self.controller.model, "current_user", None)
 
@@ -400,5 +407,7 @@ class BarOwnerView(tk.Frame):
             text = "Hello Dear Guest"
 
         self.welcome_label.config(text=text)
-
         
+        # Force update to ensure everything is visible
+        self.update_idletasks()
+        self._force_canvas_resize()

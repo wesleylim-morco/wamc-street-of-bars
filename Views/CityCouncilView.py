@@ -20,24 +20,23 @@ class CityCouncilView(tk.Frame):
 
         self.stat_cards = {}
         self.filter_buttons = {}
-        self.current_filter = 'all'  # Track current filter
-        self.all_bars_data = []  # Store all bars data
+        self.current_filter = 'all'
+        self.all_bars_data = []
         
         self._create_widgets()
     
     def refresh(self):
         """Load and display CC_barsData.json when view is shown."""
-        # --- user name display (from the first view) ---
+        # Update welcome label with user info
         user = getattr(self.controller.model, "current_user", None)
         if user is not None:
             self.welcome_label.config(text=f"Hello Dear {user.role.title()} {user.name}")
         else:
             self.welcome_label.config(text="Hello Dear Guest")
 
-        # --- existing second-view functionality ---
         try:
             bars = self.controller.model.load_city_bars()
-            self.all_bars_data = bars  # Store for filtering
+            self.all_bars_data = bars
 
             stats = {
                 'total': len(bars),
@@ -46,22 +45,30 @@ class CityCouncilView(tk.Frame):
             }
 
             self.update_statistics(stats)
-            self.apply_filter(self.current_filter)  # Apply current filter
+            self.apply_filter(self.current_filter)
 
         except Exception as e:
             self.update_bars_list([], error_message=f"Failed to load bars_all.json: {str(e)}")
 
-
-
     def _create_widgets(self):
         
         # Header
-        header = tk.Frame(self, bg=self.bg_primary, height=80)
+        header = tk.Frame(self, bg=self.bg_primary, height=100)
         header.pack(fill=tk.X, padx=0, pady=0)
         header.pack_propagate(False)
         
         header_left = tk.Frame(header, bg=self.bg_primary)
-        header_left.pack(side=tk.LEFT, padx=30, pady=15)
+        header_left.pack(side=tk.LEFT, padx=30, pady=10)
+        
+        # Welcome label at the very top
+        self.welcome_label = tk.Label(
+            header_left,
+            text="Hello Dear Guest",
+            font=('Arial', 11, 'bold'),
+            bg=self.bg_primary,
+            fg='#eaf2f8'
+        )
+        self.welcome_label.pack(anchor=tk.W, pady=(0, 5))
         
         tk.Label(
             header_left,
@@ -78,16 +85,6 @@ class CityCouncilView(tk.Frame):
             bg=self.bg_primary,
             fg='white'
         ).pack(anchor=tk.W)
-
-        # Welcome label 
-        self.welcome_label = tk.Label(
-            header_left,
-            text="Hello Dear Guest",
-            font=('Arial', 11, 'bold'),
-            bg=self.bg_primary,
-            fg='#eaf2f8'
-        )
-        self.welcome_label.pack(anchor=tk.W, pady=(6, 0))
 
         # Header buttons container
         header_buttons = tk.Frame(header, bg=self.bg_primary)
@@ -127,10 +124,7 @@ class CityCouncilView(tk.Frame):
         )
         self.weekly_report_button.pack(side=tk.LEFT, padx=(0, 10))
 
-        
-        
-
-         # Crowdedness Map button
+        # Crowdedness Map button
         self.map_button = tk.Button(
             header_buttons,
             text="🗺️ Crowdedness Map",
@@ -170,7 +164,14 @@ class CityCouncilView(tk.Frame):
         self.main_canvas.bind("<Configure>", self._on_canvas_configure)
 
         # Enable mousewheel scrolling
-        self.main_canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        def _on_mousewheel_main(event):
+            try:
+                self.main_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
+            except Exception:
+                pass
+        
+        self.main_canvas.bind("<Enter>", lambda e: self.main_canvas.bind_all("<MouseWheel>", _on_mousewheel_main))
+        self.main_canvas.bind("<Leave>", lambda e: self.main_canvas.unbind_all("<MouseWheel>"))
 
         # Info text
         info_frame = tk.Frame(content, bg=self.card_bg)
@@ -205,7 +206,7 @@ class CityCouncilView(tk.Frame):
             )
             self.stat_cards[key] = card
         
-        # Main content area - two columns
+        # Main content area - two columns with fixed right panel
         main_content = tk.Frame(content, bg='#f8f9fd')
         main_content.pack(fill=tk.BOTH, expand=True, padx=30, pady=(0, 30))
         
@@ -247,9 +248,9 @@ class CityCouncilView(tk.Frame):
         self.bars_frame = tk.Frame(left_panel, bg=self.card_bg)
         self.bars_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
         
-        # Right panel: thresholds / legends
-        right_panel = tk.Frame(main_content, bg=self.card_bg, width=320)
-        right_panel.pack(side=tk.RIGHT, fill=tk.BOTH)
+        # Right panel: thresholds / legends - ALWAYS VISIBLE
+        right_panel = tk.Frame(main_content, bg=self.card_bg, width=340)
+        right_panel.pack(side=tk.RIGHT, fill=tk.Y)
         right_panel.pack_propagate(False)
         
         tk.Label(
@@ -261,9 +262,9 @@ class CityCouncilView(tk.Frame):
         ).pack(pady=20, padx=20, anchor=tk.W)
         
         thresholds_frame = tk.Frame(right_panel, bg=self.card_bg)
-        thresholds_frame.pack(fill='both', expand=True, padx=20, pady=(0, 20))
+        thresholds_frame.pack(fill='both', expand=True, padx=20, pady=(0, 10))
         
-        # Occupancy legend (matching crowdedness map thresholds)
+        # Occupancy legend
         occ_frame = tk.Frame(thresholds_frame, bg=self.card_bg)
         occ_frame.pack(fill='x', pady=(0, 15))
         tk.Label(
@@ -281,7 +282,7 @@ class CityCouncilView(tk.Frame):
         
         # Light level legend
         light_frame = tk.Frame(thresholds_frame, bg=self.card_bg)
-        light_frame.pack(fill='x', pady=(15, 0))
+        light_frame.pack(fill='x', pady=(15, 10))
         tk.Label(
             light_frame,
             text="💡 Light Level",
@@ -293,7 +294,11 @@ class CityCouncilView(tk.Frame):
         self.create_threshold_item(light_frame, "Medium", "40–70", "#fff3cd")
         self.create_threshold_item(light_frame, "High", ">70", "#d4edda")
         
-        # Refresh button
+        # Spacer to push refresh button to bottom
+        spacer = tk.Frame(right_panel, bg=self.card_bg)
+        spacer.pack(fill=tk.BOTH, expand=True)
+        
+        # Refresh button at bottom of right panel
         self.refresh_btn = tk.Button(
             right_panel,
             text="🔄 Refresh Data",
@@ -337,15 +342,19 @@ class CityCouncilView(tk.Frame):
         
         # Update display
         self.update_bars_list(filtered_bars)
+        
+        # Force scroll region update
+        self.update_idletasks()
+        self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all"))
 
     def _on_canvas_configure(self, event):
         self.main_canvas.itemconfig(self.canvas_window, width=event.width)
+        # Force update scroll region
+        self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all"))
 
     def _on_mousewheel(self, event):
-        try:
-            self.main_canvas.yview_scroll(int(-1*(event.delta/120)), "units")
-        except Exception:
-            pass
+        # This method is no longer used
+        pass
 
     def _on_weekly_report_clicked(self):
         if hasattr(self.controller, 'show_weekly_report'):
@@ -410,7 +419,7 @@ class CityCouncilView(tk.Frame):
         # Normalize status to lowercase
         status = str(bar_data.get("status", "normal") or "normal").lower()
         
-        # Determine badge colors based on status (consistent coloring)
+        # Determine badge colors based on status
         if status == "alert":
             badge_bg = "#f8d7da"
             badge_fg = self.alert_red
@@ -460,7 +469,7 @@ class CityCouncilView(tk.Frame):
                 fg='#7f8c8d'
             ).pack(anchor=tk.W, padx=15, pady=(0, 10))
         
-        # Occupancy (using crowdedness map thresholds)
+        # Occupancy
         occupancy = bar_data.get('occupancy', 0)
         occ_pct = (occupancy * 100) if occupancy <= 1 else occupancy
         
@@ -483,7 +492,7 @@ class CityCouncilView(tk.Frame):
             fg='#34495e'
         ).pack(side=tk.RIGHT)
         
-        # Occupancy progress bar with crowdedness map colors
+        # Occupancy progress bar
         occ_bar_frame = tk.Frame(card, bg='white')
         occ_bar_frame.pack(fill=tk.X, padx=15, pady=(2, 8))
         
@@ -576,6 +585,10 @@ class CityCouncilView(tk.Frame):
             row = idx // 2
             col = idx % 2
             self.create_bar_card(self.bars_frame, bar, row, col)
+        
+        # Force geometry update
+        self.bars_frame.update_idletasks()
+        self.main_canvas.configure(scrollregion=self.main_canvas.bbox("all"))
     
     def update_statistics(self, stats: Dict):
         self.stat_cards['total'].value_label.config(text=str(stats.get('total', 0)))

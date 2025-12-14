@@ -17,59 +17,82 @@ class RegisterView(tk.Frame):
         self.build_ui()
 
     def build_ui(self) -> None:
-        # Canvas background
-        canvas = tk.Canvas(self, highlightthickness=0, bd=0)
+        # Main container with scrolling capability
+        main_container = tk.Frame(self, bg="white")
+        main_container.pack(fill="both", expand=True)
+        
+        # Canvas for background
+        canvas = tk.Canvas(main_container, highlightthickness=0, bd=0)
         canvas.pack(fill="both", expand=True)
+        
+        # Scrollbar
+        scrollbar = tk.Scrollbar(main_container, orient="vertical", command=canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        canvas.configure(yscrollcommand=scrollbar.set)
 
         self._canvas = canvas
-        center_container = tk.Frame(canvas, bg="white", bd=0, highlightthickness=0)
-        self._canvas_window = canvas.create_window(0, 0, window=center_container, anchor="center")
+        
+        # Scrollable frame
+        scroll_frame = tk.Frame(canvas, bg="white", bd=0, highlightthickness=0)
+        self._scroll_window = canvas.create_window(0, 0, window=scroll_frame, anchor="n")
+        
+        # Center container
+        center_container = tk.Frame(scroll_frame, bg="white", bd=0, highlightthickness=0)
+        center_container.pack(expand=True, pady=30)
 
         def _on_configure(e):
+            # Draw background
             self.draw_split_background(canvas, e.width, e.height)
-            canvas.coords(self._canvas_window, e.width / 2, e.height / 2)
+            # Center the scroll window horizontally
+            canvas.itemconfig(self._scroll_window, width=e.width)
+            # Update scroll region
+            canvas.configure(scrollregion=canvas.bbox("all"))
 
         canvas.bind("<Configure>", _on_configure)
+        scroll_frame.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        
+        # Enable mousewheel scrolling
+        canvas.bind_all("<MouseWheel>", lambda e: canvas.yview_scroll(int(-1*(e.delta/120)), "units"))
 
         card = tk.Frame(center_container, bg="white", bd=0, highlightthickness=0, relief="flat")
         card.pack()
 
         inner_container = tk.Frame(card, bg="white", bd=0, highlightthickness=0)
-        inner_container.pack(padx=50, pady=40)
+        inner_container.pack(padx=40, pady=30)
 
         # Title
         title = tk.Label(
             inner_container,
             text="Create Account",
-            font=("Arial", 32, "bold"),
+            font=("Arial", 26, "bold"),
             bg="white",
             fg="#2196F3"
         )
-        title.pack(pady=(0, 10))
+        title.pack(pady=(0, 8))
 
         subtitle = tk.Label(
             inner_container,
             text="Join us to discover the Best Bars",
-            font=("Arial", 12),
+            font=("Arial", 11),
             bg="white",
             fg="#78909C"
         )
-        subtitle.pack(pady=(0, 30))
+        subtitle.pack(pady=(0, 20))
 
         def rounded_input(parent, label_text, variable, show=None):
             tk.Label(
                 parent,
                 text=label_text,
-                font=("Arial", 11, "bold"),
+                font=("Arial", 10, "bold"),
                 bg="white",
                 fg="#37474F",
                 anchor="w"
-            ).pack(fill="x", pady=(0, 5))
+            ).pack(fill="x", pady=(0, 4))
 
             container = tk.Frame(parent, bg="white", bd=0, highlightthickness=0)
-            container.pack(fill="x", pady=(0, 15))
+            container.pack(fill="x", pady=(0, 8))
             container.pack_propagate(False)
-            container.configure(height=48)
+            container.configure(height=40)
 
             canvas_box = tk.Canvas(
                 container,
@@ -79,12 +102,12 @@ class RegisterView(tk.Frame):
             )
             canvas_box.pack(fill="both", expand=True)
 
-            radius = 18
+            radius = 16
 
             def draw_rounded(event):
                 canvas_box.delete("box")
                 w = event.width
-                h = 36
+                h = 32
                 r = radius
                 y0 = (event.height - h) / 2
                 y1 = y0 + h
@@ -107,7 +130,7 @@ class RegisterView(tk.Frame):
             entry = tk.Entry(
                 container,
                 textvariable=variable,
-                font=("Arial", 13),
+                font=("Arial", 11),
                 bg="#F5F5F5",
                 fg="#263238",
                 relief="flat",
@@ -118,35 +141,35 @@ class RegisterView(tk.Frame):
                 highlightcolor="#F5F5F5",
                 insertbackground="#2196F3"
             )
-            entry.place(relx=0.06, rely=0.5, relwidth=0.88, anchor="w", height=22)
+            entry.place(relx=0.06, rely=0.5, relwidth=0.88, anchor="w", height=20)
 
             return entry
 
         self.nameEntry = rounded_input(inner_container, "Username", self.name_var)
-        self.name_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
-        self.name_error.pack(fill="x", pady=(0, 10))
+        self.name_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 8))
+        self.name_error.pack(fill="x", pady=(0, 6))
 
         self.emailEntry = rounded_input(inner_container, "Email", self.email_var)
-        self.email_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
-        self.email_error.pack(fill="x", pady=(0, 10))
+        self.email_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 8))
+        self.email_error.pack(fill="x", pady=(0, 6))
 
         self.passwordEntry = rounded_input(inner_container, "Password", self.password_var, show="●")
-        self.password_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
-        self.password_error.pack(fill="x", pady=(0, 10))
+        self.password_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 8))
+        self.password_error.pack(fill="x", pady=(0, 6))
 
         self.confirmPasswordEntry = rounded_input(inner_container, "Confirm Password", self.confirmPwd_var, show="●")
-        self.confirm_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
-        self.confirm_error.pack(fill="x", pady=(0, 10))
+        self.confirm_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 8))
+        self.confirm_error.pack(fill="x", pady=(0, 6))
 
         role_label = tk.Label(
             inner_container,
             text="Role",
-            font=("Arial", 11, "bold"),
+            font=("Arial", 10, "bold"),
             bg="white",
             fg="#37474F",
             anchor="w"
         )
-        role_label.pack(fill="x", pady=(0, 5))
+        role_label.pack(fill="x", pady=(0, 4))
 
         role_frame = tk.Frame(
             inner_container,
@@ -154,7 +177,7 @@ class RegisterView(tk.Frame):
             bd=0,
             highlightthickness=0
         )
-        role_frame.pack(fill="x", pady=(0, 15))
+        role_frame.pack(fill="x", pady=(0, 8))
 
         self.roleChoice = OptionMenu(
             role_frame,
@@ -165,7 +188,7 @@ class RegisterView(tk.Frame):
             "City Council"
         )
         self.roleChoice.config(
-            font=("Arial", 12),
+            font=("Arial", 11),
             bg="#F5F5F5",
             fg="#263238",
             activebackground="#E3F2FD",
@@ -173,31 +196,31 @@ class RegisterView(tk.Frame):
             relief="flat",
             bd=0,
             highlightthickness=0,
-            width=30,
+            width=28,
             anchor="w"
         )
         self.roleChoice["menu"].config(
-            font=("Arial", 11),
+            font=("Arial", 10),
             bg="white",
             fg="#263238",
             activebackground="#E3F2FD",
             activeforeground="#1976D2"
         )
-        self.roleChoice.pack(fill="x", padx=14, pady=10)
+        self.roleChoice.pack(fill="x", padx=10, pady=6)
 
         self.message_label = tk.Label(
             inner_container,
             text="",
             fg="#f44336",
             bg="white",
-            font=("Arial", 10, "bold")
+            font=("Arial", 9, "bold")
         )
-        self.message_label.pack(pady=(0, 15))
+        self.message_label.pack(pady=(0, 8))
 
         self.createBtn = tk.Button(
             inner_container,
             text="Create Account",
-            font=("Arial", 14, "bold"),
+            font=("Arial", 12, "bold"),
             bg="#2196F3",
             fg="white",
             activebackground="#1976D2",
@@ -207,7 +230,7 @@ class RegisterView(tk.Frame):
             cursor="hand2",
             command=self._on_submit_click
         )
-        self.createBtn.pack(fill="x", ipady=12, pady=(10, 0))
+        self.createBtn.pack(fill="x", ipady=10, pady=(8, 0))
 
         self.createBtn.bind("<Enter>", lambda e: self.createBtn.config(bg="#1E88E5"))
         self.createBtn.bind("<Leave>", lambda e: self.createBtn.config(bg="#2196F3"))
@@ -215,7 +238,7 @@ class RegisterView(tk.Frame):
         self.loginBtn = tk.Button(
             inner_container,
             text="Login",
-            font=("Arial", 14, "bold"),
+            font=("Arial", 12, "bold"),
             bg="#2196F3",
             fg="white",
             activebackground="#1976D2",
@@ -225,7 +248,7 @@ class RegisterView(tk.Frame):
             cursor="hand2",
             command=self._on_login_button_clicked
         )
-        self.loginBtn.pack(fill="x", ipady=12, pady=(10, 0))
+        self.loginBtn.pack(fill="x", ipady=10, pady=(8, 0))
 
         self.loginBtn.bind("<Enter>", lambda e: self.loginBtn.config(bg="#1E88E5"))
         self.loginBtn.bind("<Leave>", lambda e: self.loginBtn.config(bg="#2196F3"))
@@ -290,7 +313,6 @@ class RegisterView(tk.Frame):
         self._on_submit = on_submit
         self._on_field_change = on_field_change
 
-    # Called by controller after view becomes visible
     def on_show(self) -> None:
         self.refresh()
 
@@ -324,7 +346,8 @@ class RegisterView(tk.Frame):
                 return
 
             self.draw_split_background(c, w, h)
-            c.coords(win, w / 2, h / 2)
+            # Update scroll region
+            c.configure(scrollregion=c.bbox("all"))
 
         self.after_idle(_redraw)
 
