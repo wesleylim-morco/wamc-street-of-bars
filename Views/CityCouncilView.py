@@ -26,6 +26,13 @@ class CityCouncilView(tk.Frame):
     
     def refresh(self):
         """Load and display CC_barsData.json when view is shown."""
+        user = getattr(self.controller.model, "current_user", None)
+        if user is not None:
+            self.welcome_label.config(
+                text=f"Hello Dear {user.role.title()} {user.name}"
+            )
+        else:
+            self.welcome_label.config(text="Hello Dear Guest")
         try:
             bars = self.controller.model.load_city_bars()
             stats = {
@@ -64,6 +71,17 @@ class CityCouncilView(tk.Frame):
             bg=self.bg_primary,
             fg='white'
         ).pack(anchor=tk.W)
+
+        # Welcome label 
+        self.welcome_label = tk.Label(
+            header_left,
+            text="Hello Dear Guest",
+            font=('Arial', 11, 'bold'),
+            bg=self.bg_primary,
+            fg='#eaf2f8'
+        )
+        self.welcome_label.pack(anchor=tk.W, pady=(6, 0))
+
 
         self.map_button = tk.Button(
             header,
