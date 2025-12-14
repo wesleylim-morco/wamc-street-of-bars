@@ -1,5 +1,6 @@
+# RegisterView.py
 import tkinter as tk
-from tkinter import messagebox, StringVar, OptionMenu
+from tkinter import messagebox, OptionMenu
 
 class RegisterView(tk.Frame):
     def __init__(self, master: tk.Misc, controller):
@@ -12,28 +13,30 @@ class RegisterView(tk.Frame):
         self.role_var = tk.StringVar(value="Select Role")
         self._on_submit = None
         self._on_field_change = None
+        self._return_bound = False
         self.build_ui()
-    
+
     def build_ui(self) -> None:
         # Canvas background
         canvas = tk.Canvas(self, highlightthickness=0, bd=0)
         canvas.pack(fill="both", expand=True)
-        canvas.bind("<Configure>", lambda e: self.draw_split_background(canvas, e.width, e.height))
-        
-        # Center container
+
+        self._canvas = canvas
         center_container = tk.Frame(canvas, bg="white", bd=0, highlightthickness=0)
-        canvas_window = canvas.create_window(0, 0, window=center_container, anchor="center")
-        
-        def update_window_position(event):
-            canvas.coords(canvas_window, event.width / 2, event.height / 2)
-        canvas.bind("<Configure>", lambda e: [self.draw_split_background(canvas, e.width, e.height), update_window_position(e)])
-        
+        self._canvas_window = canvas.create_window(0, 0, window=center_container, anchor="center")
+
+        def _on_configure(e):
+            self.draw_split_background(canvas, e.width, e.height)
+            canvas.coords(self._canvas_window, e.width / 2, e.height / 2)
+
+        canvas.bind("<Configure>", _on_configure)
+
         card = tk.Frame(center_container, bg="white", bd=0, highlightthickness=0, relief="flat")
         card.pack()
-        
+
         inner_container = tk.Frame(card, bg="white", bd=0, highlightthickness=0)
         inner_container.pack(padx=50, pady=40)
-        
+
         # Title
         title = tk.Label(
             inner_container,
@@ -43,7 +46,7 @@ class RegisterView(tk.Frame):
             fg="#2196F3"
         )
         title.pack(pady=(0, 10))
-        
+
         subtitle = tk.Label(
             inner_container,
             text="Join us to discover the Best Bars",
@@ -54,7 +57,6 @@ class RegisterView(tk.Frame):
         subtitle.pack(pady=(0, 30))
 
         def rounded_input(parent, label_text, variable, show=None):
-            # Label
             tk.Label(
                 parent,
                 text=label_text,
@@ -64,7 +66,6 @@ class RegisterView(tk.Frame):
                 anchor="w"
             ).pack(fill="x", pady=(0, 5))
 
-            # Container
             container = tk.Frame(parent, bg="white", bd=0, highlightthickness=0)
             container.pack(fill="x", pady=(0, 15))
             container.pack_propagate(False)
@@ -87,17 +88,15 @@ class RegisterView(tk.Frame):
                 r = radius
                 y0 = (event.height - h) / 2
                 y1 = y0 + h
-                # center rectangle
+
                 canvas_box.create_rectangle(
                     r, y0, w - r, y1,
                     fill="#F5F5F5", outline="", tags="box"
                 )
-                # left circle
                 canvas_box.create_oval(
                     0, y0, 2 * r, y1,
                     fill="#F5F5F5", outline="", tags="box"
                 )
-                # right circle
                 canvas_box.create_oval(
                     w - 2 * r, y0, w, y1,
                     fill="#F5F5F5", outline="", tags="box"
@@ -105,7 +104,6 @@ class RegisterView(tk.Frame):
 
             canvas_box.bind("<Configure>", draw_rounded)
 
-           
             entry = tk.Entry(
                 container,
                 textvariable=variable,
@@ -120,41 +118,36 @@ class RegisterView(tk.Frame):
                 highlightcolor="#F5F5F5",
                 insertbackground="#2196F3"
             )
-            # place slightly inside to look nice
             entry.place(relx=0.06, rely=0.5, relwidth=0.88, anchor="w", height=22)
 
             return entry
 
-        
         self.nameEntry = rounded_input(inner_container, "Username", self.name_var)
         self.name_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
         self.name_error.pack(fill="x", pady=(0, 10))
 
-        
         self.emailEntry = rounded_input(inner_container, "Email", self.email_var)
         self.email_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
         self.email_error.pack(fill="x", pady=(0, 10))
 
-        
         self.passwordEntry = rounded_input(inner_container, "Password", self.password_var, show="●")
         self.password_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
         self.password_error.pack(fill="x", pady=(0, 10))
 
-        
         self.confirmPasswordEntry = rounded_input(inner_container, "Confirm Password", self.confirmPwd_var, show="●")
         self.confirm_error = tk.Label(inner_container, text="", fg="#f44336", bg="white", font=("Arial", 9))
         self.confirm_error.pack(fill="x", pady=(0, 10))
-        
+
         role_label = tk.Label(
-            inner_container, 
-            text="Role", 
+            inner_container,
+            text="Role",
             font=("Arial", 11, "bold"),
             bg="white",
             fg="#37474F",
             anchor="w"
         )
         role_label.pack(fill="x", pady=(0, 5))
-        
+
         role_frame = tk.Frame(
             inner_container,
             bg="#F5F5F5",
@@ -162,7 +155,7 @@ class RegisterView(tk.Frame):
             highlightthickness=0
         )
         role_frame.pack(fill="x", pady=(0, 15))
-        
+
         self.roleChoice = OptionMenu(
             role_frame,
             self.role_var,
@@ -191,18 +184,16 @@ class RegisterView(tk.Frame):
             activeforeground="#1976D2"
         )
         self.roleChoice.pack(fill="x", padx=14, pady=10)
-        
-        # Form-level error message
+
         self.message_label = tk.Label(
-            inner_container, 
-            text="", 
-            fg="#f44336", 
+            inner_container,
+            text="",
+            fg="#f44336",
             bg="white",
             font=("Arial", 10, "bold")
         )
         self.message_label.pack(pady=(0, 15))
-        
-        # Create Account Button
+
         self.createBtn = tk.Button(
             inner_container,
             text="Create Account",
@@ -221,7 +212,6 @@ class RegisterView(tk.Frame):
         self.createBtn.bind("<Enter>", lambda e: self.createBtn.config(bg="#1E88E5"))
         self.createBtn.bind("<Leave>", lambda e: self.createBtn.config(bg="#2196F3"))
 
-        # Login Button
         self.loginBtn = tk.Button(
             inner_container,
             text="Login",
@@ -239,13 +229,15 @@ class RegisterView(tk.Frame):
 
         self.loginBtn.bind("<Enter>", lambda e: self.loginBtn.config(bg="#1E88E5"))
         self.loginBtn.bind("<Leave>", lambda e: self.loginBtn.config(bg="#2196F3"))
-        
-        self.bind_all("<Return>", lambda _e: self._on_submit_click())
-    
+
+        # Prevent stacking the Return binding
+        if not self._return_bound:
+            self.bind_all("<Return>", lambda _e: self._on_submit_click())
+            self._return_bound = True
+
     def draw_split_background(self, canvas, width, height):
         canvas.delete("background")
 
-        # Base white
         canvas.create_rectangle(
             0, 0, width, height,
             fill="white", outline="",
@@ -254,7 +246,6 @@ class RegisterView(tk.Frame):
 
         circle_size = max(width, height) * 0.8
 
-        # Left dark blue circle
         canvas.create_oval(
             -circle_size * 0.5,
             -circle_size * 0.5,
@@ -265,7 +256,6 @@ class RegisterView(tk.Frame):
             tags="background"
         )
 
-        # Right light blue circle
         canvas.create_oval(
             width - circle_size * 0.5,
             height - circle_size * 0.5,
@@ -277,7 +267,7 @@ class RegisterView(tk.Frame):
         )
 
         canvas.create_text(
-            width * 0.18,             
+            width * 0.18,
             height / 2,
             text="WA",
             font=("Arial", int(height * 0.38), "bold"),
@@ -285,9 +275,8 @@ class RegisterView(tk.Frame):
             tags="background"
         )
 
-       
         canvas.create_text(
-            width * 0.82,              
+            width * 0.82,
             height / 2,
             text="MC",
             font=("Arial", int(height * 0.38), "bold"),
@@ -297,13 +286,13 @@ class RegisterView(tk.Frame):
 
         canvas.tag_lower("background")
 
-        
-    def _on_register_clicked(self) -> None:
-        self._on_submit_click()
-        
     def set_handlers(self, on_submit, on_field_change):
         self._on_submit = on_submit
         self._on_field_change = on_field_change
+
+    # Called by controller after view becomes visible
+    def on_show(self) -> None:
+        self.refresh()
 
     def refresh(self) -> None:
         self.name_var.set("")
@@ -313,7 +302,6 @@ class RegisterView(tk.Frame):
         self.role_var.set("Select Role")
         self.show_errors({}, None)
 
-        # Bind change handlers so controller can validate live
         try:
             self.nameEntry.bind("<KeyRelease>", self._on_any_field_change)
             self.emailEntry.bind("<KeyRelease>", self._on_any_field_change)
@@ -321,7 +309,25 @@ class RegisterView(tk.Frame):
             self.confirmPasswordEntry.bind("<KeyRelease>", self._on_any_field_change)
         except Exception:
             pass
-    
+
+        def _redraw():
+            c = getattr(self, "_canvas", None)
+            win = getattr(self, "_canvas_window", None)
+            if not c or not win:
+                return
+
+            self.update_idletasks()
+            w = c.winfo_width()
+            h = c.winfo_height()
+            if w <= 1 or h <= 1:
+                self.after(10, _redraw)
+                return
+
+            self.draw_split_background(c, w, h)
+            c.coords(win, w / 2, h / 2)
+
+        self.after_idle(_redraw)
+
     def get_form_data(self):
         return {
             "name": self.name_var.get(),
@@ -330,20 +336,21 @@ class RegisterView(tk.Frame):
             "confirm": self.confirmPwd_var.get(),
             "role": self.role_var.get()
         }
-    
+
     def show_errors(self, field_errors: dict, form_error: str | None):
         self.email_error.config(text="")
         self.password_error.config(text="")
         self.confirm_error.config(text="")
         self.name_error.config(text="")
         self.message_label.config(text="")
+
         if "email" in field_errors:
             self.email_error.config(text=field_errors["email"])
         if "password" in field_errors:
             self.password_error.config(text=field_errors["password"])
         if "confirm" in field_errors:
             self.confirm_error.config(text=field_errors["confirm"])
-        # name or role errors don't have dedicated labels so show them in the form message
+
         extra = []
         if "name" in field_errors:
             self.name_error.config(text=field_errors["name"])
@@ -353,11 +360,11 @@ class RegisterView(tk.Frame):
             self.message_label.config(text="; ".join(extra), fg="#f44336")
         if form_error:
             self.message_label.config(text=form_error, fg="#f44336")
-    
+
     def _on_submit_click(self):
         if self._on_submit:
             self._on_submit()
-    
+
     def _on_any_field_change(self, _event):
         if self._on_field_change:
             self._on_field_change()

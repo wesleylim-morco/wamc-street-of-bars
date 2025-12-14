@@ -1,3 +1,4 @@
+# LoginView.py
 import tkinter as tk
 from tkinter import messagebox
 
@@ -9,31 +10,30 @@ class LoginView(tk.Frame):
         self.email_var = tk.StringVar()
         self.password_var = tk.StringVar()
 
+        self._return_bound = False
         self._build_ui()
 
     def _build_ui(self) -> None:
         # Canvas & background
         canvas = tk.Canvas(self, highlightthickness=0, bd=0)
         canvas.pack(fill="both", expand=True)
-        canvas.bind("<Configure>", lambda e: self._draw_background(canvas, e.width, e.height))
 
+        self._canvas = canvas
         center_container = tk.Frame(canvas, bg="white", bd=0, highlightthickness=0)
-        canvas_window = canvas.create_window(0, 0, window=center_container, anchor="center")
+        self._canvas_window = canvas.create_window(0, 0, window=center_container, anchor="center")
 
-        def update_window_position(event):
-            canvas.coords(canvas_window, event.width / 2, event.height / 2)
+        def _on_configure(e):
+            self._draw_background(canvas, e.width, e.height)
+            canvas.coords(self._canvas_window, e.width / 2, e.height / 2)
 
-        canvas.bind(
-            "<Configure>",
-            lambda e: [self._draw_background(canvas, e.width, e.height), update_window_position(e)]
-        )
+        canvas.bind("<Configure>", _on_configure)
 
-        # Card 
+        # Card
         card = tk.Frame(
             center_container,
             bg="white",
             bd=0,
-            highlightbackground="#E5E7EB",  # light grey border (card look)
+            highlightbackground="#E5E7EB",
             highlightthickness=1
         )
         card.pack(padx=10, pady=10)
@@ -58,7 +58,7 @@ class LoginView(tk.Frame):
             fg="#78909C"
         ).pack(pady=(0, 30))
 
-        #  Rounded input helper
+        # Rounded input helper
         def rounded_input(parent, label, variable, show=None):
             tk.Label(
                 parent,
@@ -121,7 +121,7 @@ class LoginView(tk.Frame):
         self.email_entry = rounded_input(inner, "Email", self.email_var)
         self.password_entry = rounded_input(inner, "Password", self.password_var, show="●")
 
-        # Login button 
+        # Login button
         login_button = tk.Button(
             inner,
             text="Login",
@@ -157,9 +157,12 @@ class LoginView(tk.Frame):
         create_account_button.bind("<Enter>", lambda e: create_account_button.config(bg="#1E88E5"))
         create_account_button.bind("<Leave>", lambda e: create_account_button.config(bg="#2196F3"))
 
-        self.bind_all("<Return>", lambda _e: self._on_login_clicked())
+        # Prevent stacking the Return binding
+        if not self._return_bound:
+            self.bind_all("<Return>", lambda _e: self._on_login_clicked())
+            self._return_bound = True
 
-    # Background 
+    # Background
     def _draw_background(self, canvas, width, height):
         canvas.delete("background")
 
@@ -197,7 +200,7 @@ class LoginView(tk.Frame):
 
         canvas.tag_lower("background")
 
-    # Controller hooks 
+    # Controller hooks
     def _on_login_clicked(self) -> None:
         self.controller.login(
             self.email_var.get(),
@@ -210,6 +213,29 @@ class LoginView(tk.Frame):
     def show_error(self, message: str) -> None:
         messagebox.showerror("Login error", message)
 
+    # Called by controller after view becomes visible
+    def on_show(self) -> None:
+        self.refresh()
+
     def refresh(self) -> None:
         self.email_var.set("")
         self.password_var.set("")
+
+        def _redraw():
+            c = getattr(self, "_canvas", None)
+            win = getattr(self, "_canvas_window", None)
+            if not c or not win:
+                return
+
+            self.update_idletasks()
+            w = c.winfo_width()
+            h = c.winfo_height()
+
+            if w <= 1 or h <= 1:
+                self.after(10, _redraw)
+                return
+
+            self._draw_background(c, w, h)
+            c.coords(win, w / 2, h / 2)
+
+        self.after_idle(_redraw)

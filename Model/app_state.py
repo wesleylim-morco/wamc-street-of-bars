@@ -5,13 +5,9 @@ from datetime import datetime
 import random
 from dataclasses import dataclass
 
-from dataclasses import dataclass, field
-
-
-@dataclass
 class RegistrationResult:
     ok: bool
-    field_errors: Dict[str, str] = field(default_factory=dict)
+    field_errors: Dict[str, str]
     form_error: Optional[str] = None
 
 class User:
@@ -108,55 +104,36 @@ class AppModel:
             if not isinstance(entry, dict):
                 continue
 
-            name = entry.get("name", f"Bar #{idx+1}")
+            name = entry.get("name")
             address = entry.get("address", "")
 
-            # ---- CUSTOMER VIEW BARS (always create one) ----
-            # Base defaults so CustomerView never crashes on missing keys
-            base_bar = {
-                "name": name,
-                "address": address,
-                # status panel
-                "status": "Unknown",
-                "status_icon": "",
-                "status_color": "#4a5568",
-                # traffic section
-                "traffic_avg": "N/A",
-                "traffic_width": 0,
-                "traffic_desc": "",
-                # air quality section
-                "air_quality": "N/A",
-                "air_width": 0,
-                "air_desc": "",
-            }
-
+            # Dashboard data (old test_bars.json)
             dashboard = entry.get("dashboard")
             if isinstance(dashboard, dict):
-                # Overlay real dashboard data when it exists
-                base_bar.update(dashboard)
+                bar = {"name": name, "address": address}
+                bar.update(dashboard)
+                self.bars.append(bar)
 
-            # Every JSON bar becomes visible in the Customer view
-            self.bars.append(base_bar)
-
-            # ---- CITY COUNCIL DATA ----
+            # City Council data (moved to unified bars_all.json)
             city_council = entry.get("city_council")
             if isinstance(city_council, dict):
                 cc_bar = {"name": name, "address": address}
                 cc_bar.update(city_council)
 
-                # Reuse dashboard visual hints when available
+                # If the same bar had 'dashboard' visual hints (status_color, icon),
+                # pull these in so the CityCouncil view can use dashboard-provided colors.
                 if isinstance(dashboard, dict):
                     for k in ("status_color", "status_icon", "status"):
                         if k in dashboard and k not in cc_bar:
                             cc_bar.setdefault(k, dashboard[k])
 
-                # Normalize status string
+                # normalize status string to lower-case for consistent checks
                 if "status" in cc_bar:
                     cc_bar["status"] = str(cc_bar["status"]).strip().lower()
 
                 self.cityCouncil.append(cc_bar)
 
-            # ---- MAP DATA ----
+            # Map data (old map_data.json["bars"])
             map_info = entry.get("map")
             if isinstance(map_info, dict):
                 map_bar = {"name": name}
@@ -168,7 +145,6 @@ class AppModel:
 
         # Normalize mapBars to ensure they have required fields for display
         self._normalize_map_bars()
-
 
         # Load sensor log
         self.sensor_log = self.load_sensor_log()
@@ -227,82 +203,6 @@ class AppModel:
             setattr(user, "password", password)
             users.append(user)
         return users
-
-    def _save_json(self, filename: str, data) -> None:
-        path = os.path.join(self.json_dir, filename)
-        try:
-            os.makedirs(self.json_dir, exist_ok=True)
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(data, f, indent=2)
-        except Exception as exc:
-            print(f"[Error] Could not save JSON {path}: {exc}")
-
-    def register_user(self, form: dict) -> RegistrationResult:
-        """Register a new user.
-
-        form: {name, email, password, confirm, role}
-        Returns RegistrationResult with field_errors/form_error on failure.
-        """
-        name = (form.get("name") or "").strip()
-        email = (form.get("email") or "").strip()
-        password = form.get("password") or ""
-        confirm = form.get("confirm") or ""
-        role = (form.get("role") or "").strip()
-        # Normalize role names chosen from UI to canonical stored values
-        role_norm = role.lower()
-        role_map = {
-            "police officer": "police",
-            "police": "police",
-            "bar owner": "bar owner",
-            "city council": "city council",
-            "customer": "customer"
-        }
-        role_canonical = role_map.get(role_norm, role_norm)
-
-        field_errors: Dict[str, str] = {}
-
-        if not name:
-            field_errors["name"] = "Name is required"
-
-        if not email or "@" not in email:
-            field_errors["email"] = "A valid email is required"
-
-        if any((getattr(u, "email", "").strip().lower() == email.lower()) for u in self.users):
-            field_errors["email"] = "Email already registered"
-
-        if not password or len(password) < 4:
-            field_errors["password"] = "Password must be at least 4 characters"
-
-        if password != confirm:
-            field_errors["confirm"] = "Passwords do not match"
-
-        if role in ("", "Select Role"):
-            field_errors["role"] = "Please select a role"
-
-        if field_errors:
-            return RegistrationResult(ok=False, field_errors=field_errors)
-
-        # Create and persist the user (store canonical role)
-        user = User(email=email, name=name, role=role_canonical)
-        setattr(user, "password", password)
-        self.users.append(user)
-
-        # Persist to test_users.json in the json_dir
-        raw = []
-        for u in self.users:
-            raw.append({
-                "name": getattr(u, "name", ""),
-                "email": getattr(u, "email", ""),
-                "password": getattr(u, "password", ""),
-                "role": getattr(u, "role", "")
-            })
-
-        try:
-            self._save_json("test_users.json", raw)
-        except Exception as exc:
-            return RegistrationResult(ok=False, field_errors={}, form_error=f"Could not save user: {exc}")
-
-        return RegistrationResult(ok=True)
 
     def authenticate(self, email: str, password: str):
         email = (email or "").strip()

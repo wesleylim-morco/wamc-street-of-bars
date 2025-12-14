@@ -27,25 +27,30 @@ class CityCouncilView(tk.Frame):
     
     def refresh(self):
         """Load and display CC_barsData.json when view is shown."""
+        # --- user name display (from the first view) ---
         user = getattr(self.controller.model, "current_user", None)
         if user is not None:
-            self.welcome_label.config(
-                text=f"Hello Dear {user.role.title()} {user.name}"
-            )
+            self.welcome_label.config(text=f"Hello Dear {user.role.title()} {user.name}")
         else:
             self.welcome_label.config(text="Hello Dear Guest")
+
+        # --- existing second-view functionality ---
         try:
             bars = self.controller.model.load_city_bars()
             self.all_bars_data = bars  # Store for filtering
+
             stats = {
                 'total': len(bars),
-                'alerts': sum(1 for b in bars if b.get('status') == 'alert'),
-                'warnings': sum(1 for b in bars if b.get('status') == 'warning')
+                'alerts': sum(1 for b in bars if str(b.get('status', '')).lower() == 'alert'),
+                'warnings': sum(1 for b in bars if str(b.get('status', '')).lower() == 'warning')
             }
+
             self.update_statistics(stats)
             self.apply_filter(self.current_filter)  # Apply current filter
+
         except Exception as e:
             self.update_bars_list([], error_message=f"Failed to load bars_all.json: {str(e)}")
+
 
 
     def _create_widgets(self):
@@ -73,6 +78,16 @@ class CityCouncilView(tk.Frame):
             bg=self.bg_primary,
             fg='white'
         ).pack(anchor=tk.W)
+
+        # Welcome label 
+        self.welcome_label = tk.Label(
+            header_left,
+            text="Hello Dear Guest",
+            font=('Arial', 11, 'bold'),
+            bg=self.bg_primary,
+            fg='#eaf2f8'
+        )
+        self.welcome_label.pack(anchor=tk.W, pady=(6, 0))
 
         # Header buttons container
         header_buttons = tk.Frame(header, bg=self.bg_primary)
@@ -112,18 +127,10 @@ class CityCouncilView(tk.Frame):
         )
         self.weekly_report_button.pack(side=tk.LEFT, padx=(0, 10))
 
-        # Crowdedness Map button
-        # Welcome label 
-        self.welcome_label = tk.Label(
-            header_left,
-            text="Hello Dear Guest",
-            font=('Arial', 11, 'bold'),
-            bg=self.bg_primary,
-            fg='#eaf2f8'
-        )
-        self.welcome_label.pack(anchor=tk.W, pady=(6, 0))
+        
+        
 
-
+         # Crowdedness Map button
         self.map_button = tk.Button(
             header_buttons,
             text="🗺️ Crowdedness Map",

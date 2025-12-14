@@ -137,34 +137,74 @@ class AppController:
         self.views["weekly_report"] = WeeklyReportView(self.root, self)
 
     # ------------------------------------------------------
-    # APPLICATION LIFECYCLE                                         put police back to "register" when done
+    # APPLICATION LIFECYCLE                                   
     # ------------------------------------------------------
     def start(self) -> None:
         """
         Initial navigation.
         """
-        self.show_view("register")
+        self.show_view("city")
 
     # ------------------------------------------------------
     # NAVIGATION
     # ------------------------------------------------------
     def show_view(self, name: str) -> None:
-        if self.current_view is not None:
-            self.current_view.pack_forget()
+        now = time.time()
+        if not hasattr(self, "_nav_busy"):
+            self._nav_busy = False
+            self._nav_last = 0.0
 
-        view = self.views.get(name)
-        if view is None:
-            raise ValueError(f"View '{name}' not registered")
+        # Debounce + lock to stop spam switching
+        if self._nav_busy or (now - self._nav_last) < 0.12:
+            return
 
-        self.current_view = view
+        self._nav_busy = True
+        self._nav_last = now
 
-        self.current_view_name = name
+        try:
+            # Hide current view
+            if self.current_view is not None:
+                try:
+                    self.current_view.pack_forget()
+                except Exception:
+                    pass
 
-        # Optional hook on the view
-        if hasattr(view, "refresh"):
-            view.refresh()  # type: ignore[attr-defined]
+            # Get target view
+            view = self.views.get(name)
+            if view is None:
+                raise ValueError(f"View '{name}' not registered")
 
-        view.pack(fill="both", expand=True)
+            self.current_view = view
+            self.current_view_name = name
+
+            # Show new view first so it has real width/height
+            view.pack(fill="both", expand=True)
+
+            # Flush geometry so canvases get correct sizes
+            try:
+                self.root.update_idletasks()
+                view.update_idletasks()
+            except Exception:
+                pass
+
+            # Preferred hook when a page becomes visible
+            if hasattr(view, "on_show"):
+                try:
+                    view.on_show()  # type: ignore[attr-defined]
+                    return
+                except Exception:
+                    pass
+
+            # Fallback hook
+            if hasattr(view, "refresh"):
+                try:
+                    view.refresh()  # type: ignore[attr-defined]
+                except Exception:
+                    pass
+
+        finally:
+            self._nav_busy = False
+
 
     # ------------------------------------------------------
     # WEEKLY REPORT FUNCTIONS
