@@ -25,7 +25,15 @@ class CityCouncilView(tk.Frame):
         
         self._create_widgets()
     
-    def refresh(self): # Load and display bars_all.json when view is shown.
+    def refresh(self):
+        """Load and display CC_barsData.json when view is shown."""
+        user = getattr(self.controller.model, "current_user", None)
+        if user is not None:
+            self.welcome_label.config(
+                text=f"Hello Dear {user.role.title()} {user.name}"
+            )
+        else:
+            self.welcome_label.config(text="Hello Dear Guest")
         try:
             bars = self.controller.model.load_city_bars()
             self.all_bars_data = bars  # Store for filtering
@@ -105,6 +113,17 @@ class CityCouncilView(tk.Frame):
         self.weekly_report_button.pack(side=tk.LEFT, padx=(0, 10))
 
         # Crowdedness Map button
+        # Welcome label 
+        self.welcome_label = tk.Label(
+            header_left,
+            text="Hello Dear Guest",
+            font=('Arial', 11, 'bold'),
+            bg=self.bg_primary,
+            fg='#eaf2f8'
+        )
+        self.welcome_label.pack(anchor=tk.W, pady=(6, 0))
+
+
         self.map_button = tk.Button(
             header_buttons,
             text="🗺️ Crowdedness Map",

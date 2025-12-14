@@ -45,6 +45,16 @@ class CustomerView(tk.Frame):
         header = tk.Frame(self, bg="#4da6ff", height=120)
         header.pack(fill="x", padx=40, pady=40)
 
+        
+        self.welcome_label = tk.Label(
+            header,
+            text="Hello Dear Guest",      
+            font=self.body_font,
+            fg="white",
+            bg="#4da6ff"
+        )
+        self.welcome_label.pack(anchor="w", padx=30, pady=(10, 0))
+
         # "Discover" text
         discover = tk.Label(
             header, 
@@ -52,7 +62,7 @@ class CustomerView(tk.Frame):
             font=self.body_font, 
             fg="white",
             bg="#4da6ff",
-            )
+        )
         discover.pack(anchor="w", padx=30, pady=(15, 0))
 
         # "Bars" label
@@ -62,10 +72,10 @@ class CustomerView(tk.Frame):
             font=self.title_font, 
             fg="white", 
             bg="#4da6ff",
-            )
+        )
         bars.pack(anchor="w", padx=30)
 
-        # Map button (exposed as self.map_button so controller can wire it)
+        # Map button (same as before)
         self.map_button = tk.Button(
             header,
             text="Crowdness Map",
@@ -82,6 +92,7 @@ class CustomerView(tk.Frame):
             command=(self.controller.open_map if hasattr(self.controller, 'open_map') else None),
         )
         self.map_button.pack(anchor="e", padx=30, pady=(0, 10))
+
 
     def create_subtitle(self) -> None:
         subtitle_frame = tk.Frame(
@@ -342,6 +353,13 @@ class CustomerView(tk.Frame):
         This method is called by the controller when the view is shown so
         that the latest bar data is displayed.
         """
+        user = getattr(self.controller.model, "current_user", None)
+        if user is not None:
+            text = f"Hello Dear {user.role.title()} {user.name}"
+        else:
+            text = "Hello Dear Guest"
+        self.welcome_label.config(text=text)
+
         # clear existing cards
         for w in list(self.left_side.winfo_children()):
             w.destroy()
