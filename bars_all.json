@@ -1,0 +1,84 @@
+{
+  "crowd_levels": {
+    "empty": {
+      "color": "#10b981",
+      "label": "Empty",
+      "range": "0-20%",
+      "icon": "😴"
+    },
+    "quiet": {
+      "color": "#34d399",
+      "label": "Quiet",
+      "range": "20-40%",
+      "icon": "🍃"
+    },
+    "moderate": {
+      "color": "#fbbf24",
+      "label": "Moderate",
+      "range": "40-60%",
+      "icon": "👥"
+    },
+    "busy": {
+      "color": "#fb923c",
+      "label": "Busy",
+      "range": "60-80%",
+      "icon": "🔥"
+    },
+    "packed": {
+      "color": "#ef4444",
+      "label": "Packed",
+      "range": "80-100%",
+      "icon": "🚫"
+    }
+  },
+
+  "bars": [
+    {
+      "name": "The Neon Lounge",
+      "address": "Street of Bars #12",
+      "dashboard": {
+        "status": "Busy",
+        "status_icon": "📈",
+        "status_color": "#e63946",
+        "traffic_avg": "2.5m avg",
+        "traffic_width": 180,
+        "traffic_desc": "Popular time",
+        "air_quality": "Good (46 AQI)",
+        "air_width": 230,
+        "air_desc": "Fresh and pleasant"
+      },
+      "city_council": {
+        "light_level": 82,
+        "distance": 2.3,
+        "status": "warning"
+      }
+    },
+    {
+      "name": "Purple Haze Bar",
+      "address": "Street of Bars #15",
+      "dashboard": {
+        "status": "Quiet",
+        "status_icon": "🌱",
+        "status_color": "#10b981",
+        "traffic_avg": "8.1m avg",
+        "traffic_width": 450,
+        "traffic_desc": "Relaxed atmosphere",
+        "air_quality": "Good (29 AQI)",
+        "air_width": 150,
+        "air_desc": ""
+      },
+      "city_council": {
+        "light_level": 42,
+        "distance": 4.1,
+        "status": "warning"
+      }
+    }
+  ],
+
+  "latest_sensor": {
+    "timestamp": "2025-12-04T20:10:04",
+    "ldr": 22,
+    "air": 138,
+    "crowd": 63
+  }
+}
