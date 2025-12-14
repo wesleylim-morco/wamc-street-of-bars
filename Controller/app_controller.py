@@ -130,13 +130,13 @@ class AppController:
         self.views["weekly_report"] = WeeklyReportView(self.root, self)
 
     # ------------------------------------------------------
-    # APPLICATION LIFECYCLE
+    # APPLICATION LIFECYCLE                                         put police back to "register" when done
     # ------------------------------------------------------
     def start(self) -> None:
         """
         Initial navigation.
         """
-        self.show_view("login")
+        self.show_view("police")
 
     # ------------------------------------------------------
     # NAVIGATION
@@ -462,9 +462,7 @@ class AppController:
             if hasattr(owner_view, "update_cam"):
                 owner_view.update_cam(crowd)  # type: ignore[attr-defined]
 
-    # ------------------------------------------------------
-    # UI LOOP (lightweight, Tk-safe)
-    # ------------------------------------------------------
+
     def ui_update_loop(self):
         try:
             with self.data_lock:
@@ -480,13 +478,12 @@ class AppController:
             # schedule next UI update (fast, safe)
             self.root.after(200, self.ui_update_loop)
 
-    # ------------------------------------------------------
-    # SURVEILLANCE (OLD SurveillanceController LOGIC)
-    # ------------------------------------------------------
     def on_model_change(self):
+
         self.update_surveillance_view()
 
     def update_surveillance_view(self):
+
         if self.police_view is None:
             return
 
@@ -501,44 +498,44 @@ class AppController:
                 m.get_total_alerts()
             )
 
-        # Update the selected camera info
-        if m.selected_camera and hasattr(v, "update_camera_info"):
-            v.update_camera_info(m.selected_camera)
 
         # Update alerts display
         if hasattr(v, "update_alerts_display"):
             v.update_alerts_display(m.alerts)
 
-    def on_all_cameras_clicked(self):
-        print("All Cameras tab clicked")
-        self.showing_alerts_only = False
+        # --- Update scrollable camera list ---     added this part
+        if hasattr(v, "update_camera_list"):
+            cameras = (
+                m.get_alerts_only_cameras()
+                if self.showing_alerts_only
+                else m.cameras
+            )
 
-        camera_list = "\n".join(
-            [f"Camera {cam.camera_id}: {cam.name} - {cam.location}"
-             for cam in self.model.cameras]
-        )
-        messagebox.showinfo(
-            "All Cameras",
-            f"Total Cameras: {len(self.model.cameras)}\n\n{camera_list}"
-        )
+            v.update_camera_list(
+                cameras,
+                m.select_camera
+            )
+        # --- Update active tab styling ---
+        if hasattr(v, "set_active_tab"):
+            v.set_active_tab(self.showing_alerts_only)
+
+        # --- Update FEED WALL ---
+        if hasattr(v, "update_camera_feeds"):
+            cameras = (
+                m.get_alerts_only_cameras()
+                if self.showing_alerts_only
+                else m.cameras
+            )
+            v.update_camera_feeds(cameras)
+
+    #Added                                                             new
+    def on_all_cameras_clicked(self):
+        self.showing_alerts_only = False
+        self.update_surveillance_view()
 
     def on_alerts_clicked(self):
-        # Show only the cameras with alerts
-        print("Alerts Only tab clicked")
         self.showing_alerts_only = True
-        alert_cameras = self.model.get_alerts_only_cameras()
-
-        if alert_cameras:
-            camera_list = "\n".join(
-                [f"Camera {cam.camera_id}: {cam.name} - {cam.location}"
-                 for cam in alert_cameras]
-            )
-            messagebox.showwarning(
-                "Cameras with Alerts",
-                f"Cameras with alerts: {len(alert_cameras)}\n\n{camera_list}"
-            )
-        else:
-            messagebox.showinfo("Cameras with Alerts", "No cameras have active alerts.")
+        self.update_surveillance_view()
 
     def on_alerts_button_clicked(self):
         # Show alert details

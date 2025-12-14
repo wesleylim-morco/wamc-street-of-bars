@@ -4,7 +4,6 @@ from typing import Callable
 from Model.app_state import PoliceCamera
 
 
-# Darken on hover
 def darken_color(hex_color, factor=0.85):
     hex_color = hex_color.lstrip('#')
     r = int(hex_color[0:2], 16)
@@ -36,7 +35,7 @@ class PoliceOfficerView(tk.Frame):
         self.text_dark = "#2c3e50"
         self.text_light = "#7f8c8d"
 
-        # Widget
+
         self.time_label = None
         self.camera_count_label = None
         self.active_count_label = None
@@ -51,7 +50,7 @@ class PoliceOfficerView(tk.Frame):
         self.create_widgets()
 
     def create_widgets(self):
-        # Header
+
         header = tk.Frame(self, bg=self.primary_blue, height=80)
         header.pack(fill=tk.X, padx=20, pady=20)
         header.pack_propagate(False)
@@ -75,7 +74,7 @@ class PoliceOfficerView(tk.Frame):
         tk.Label(header_left, text="Police Surveillance", font=("Arial", 24, "bold"),
                  bg=self.primary_blue, fg="white").pack(anchor="w")
 
-        # Alert button
+
         alert_btn_frame = tk.Frame(header, bg=self.red, height=40)
         alert_btn_frame.pack(side=tk.RIGHT, padx=20)
         self.alerts_button_label = tk.Label(alert_btn_frame, text="🔔 6 Alerts",
@@ -85,7 +84,7 @@ class PoliceOfficerView(tk.Frame):
         self.alerts_button_label.pack()
         add_hover_darkening(self.alerts_button_label, self.red)
 
-        # Subtitle
+
         subtitle_frame = tk.Frame(self, bg=self.card_bg, height=60)
         subtitle_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
         subtitle_frame.pack_propagate(False)
@@ -94,7 +93,7 @@ class PoliceOfficerView(tk.Frame):
                  text="Live camera inventory, alert triage, and quick actions for Street of Bars",
                  font=("Arial", 13), bg=self.card_bg, fg=self.text_dark).pack(expand=True)
 
-        # Stats cards
+
         stats_frame = tk.Frame(self, bg=self.bg_color)
         stats_frame.pack(fill=tk.X, padx=20, pady=(0, 20))
 
@@ -105,7 +104,7 @@ class PoliceOfficerView(tk.Frame):
         self.alerts_count_label = self.create_stat_card(stats_frame, "●", "0", "Total Alerts",
                                                         self.orange, clickable=True)
 
-        # Main content area
+
         content_frame = tk.Frame(self, bg=self.bg_color)
         content_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
 
@@ -131,66 +130,55 @@ class PoliceOfficerView(tk.Frame):
         self.alerts_tab_label.pack(side=tk.LEFT)
         add_hover_darkening(self.alerts_tab_label, "#f0f0f0")
 
-        # Camera info
-        camera_info = tk.Frame(left_panel, bg=self.card_bg)
-        camera_info.pack(fill=tk.X, padx=20, pady=(0, 15))
+        # ============================
+        # Scrollable FEED WALL
+        # ============================
 
-        cam_left = tk.Frame(camera_info, bg=self.card_bg)
-        cam_left.pack(side=tk.LEFT)
+        feed_container = tk.Frame(left_panel, bg=self.card_bg)
+        feed_container.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
 
-        tk.Label(cam_left, text="📷", font=("Arial", 24),
-                 bg=self.card_bg).pack(side=tk.LEFT, padx=(0, 15))
+        # Canvas (scrollable area)
+        self.feed_canvas = tk.Canvas(
+            feed_container,
+            bg=self.card_bg,
+            highlightthickness=0
+        )
+        self.feed_canvas.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
 
-        cam_details = tk.Frame(cam_left, bg=self.card_bg)
-        cam_details.pack(side=tk.LEFT)
+        # Vertical scrollbar
+        feed_scrollbar = tk.Scrollbar(
+            feed_container,
+            orient=tk.VERTICAL,
+            command=self.feed_canvas.yview
+        )
+        feed_scrollbar.pack(side=tk.RIGHT, fill=tk.Y)
 
-        self.camera_name_label = tk.Label(cam_details, text="Camera Name",
-                                          font=("Arial", 14, "bold"),
-                                          bg=self.card_bg, fg=self.text_dark)
-        self.camera_name_label.pack(anchor="w")
+        self.feed_canvas.configure(yscrollcommand=feed_scrollbar.set)
 
-        self.camera_location_label = tk.Label(cam_details, text="Location",
-                                              font=("Arial", 11),
-                                              bg=self.card_bg, fg=self.text_light)
-        self.camera_location_label.pack(anchor="w")
+        # Inner frame (holds all camera feeds)
+        self.feed_frame = tk.Frame(self.feed_canvas, bg=self.card_bg)
 
-        self.camera_address_label = tk.Label(cam_details, text="Address",
-                                             font=("Arial", 10),
-                                             bg=self.card_bg, fg=self.text_light)
-        self.camera_address_label.pack(anchor="w")
+        self.feed_window = self.feed_canvas.create_window(
+            (0, 0),
+            window=self.feed_frame,
+            anchor="nw"
+        )
 
-        # Active badge
-        self.camera_status_label = tk.Label(camera_info, text="● active",
-                                            font=("Arial", 10, "bold"),
-                                            bg="#e6faf3", fg=self.green,
-                                            padx=12, pady=5)
-        self.camera_status_label.pack(side=tk.RIGHT)
+        # Update scroll region when feeds change
+        self.feed_frame.bind(
+            "<Configure>",
+            lambda e: self.feed_canvas.configure(
+                scrollregion=self.feed_canvas.bbox("all")
+            )
+        )
 
-        # Video frame
-        video_frame = tk.Frame(left_panel, bg=self.dark_bg, height=400)
-        video_frame.pack(fill=tk.BOTH, expand=True, padx=20, pady=(0, 20))
-        video_frame.pack_propagate(False)
+        # Make feeds stretch full width
+        def _resize_feed_frame(event):
+            self.feed_canvas.itemconfig(self.feed_window, width=event.width)
 
-        # Live badge
-        live_badge = tk.Label(video_frame, text="● LIVE", font=("Arial", 10, "bold"),
-                              bg=self.red, fg="white", padx=10, pady=5)
-        live_badge.place(x=15, y=15)
+        self.feed_canvas.bind("<Configure>", _resize_feed_frame)
 
-        # Video icon and time
-        video_content = tk.Frame(video_frame, bg=self.dark_bg)
-        video_content.place(relx=0.5, rely=0.5, anchor="center")
 
-        tk.Label(video_content, text="🎥", font=("Arial", 48),
-                 bg=self.dark_bg, fg="#4a5568").pack()
-        tk.Label(video_content, text="Live Feed", font=("Arial", 14),
-                 bg=self.dark_bg, fg="#a0aec0").pack()
-
-        tk.Label(video_content, text="🕐", font=("Arial", 24),
-                 bg=self.dark_bg, fg="#4a5568").pack(pady=5)
-
-        self.time_label = tk.Label(video_content, text="00:00:00",
-                                   font=("Arial", 14), bg=self.dark_bg, fg="#a0aec0")
-        self.time_label.pack()
 
         # Right panel
         right_panel = tk.Frame(content_frame, bg=self.card_bg, width=350)
@@ -233,6 +221,60 @@ class PoliceOfficerView(tk.Frame):
         self.alerts_display.pack(fill=tk.BOTH, expand=True)
         self.alerts_display.config(state=tk.DISABLED)
 
+    #Added this
+    def create_camera_feed(self, camera: PoliceCamera):
+
+        feed = tk.Frame(
+            self.feed_frame,
+            bg=self.dark_bg,
+            height=280,
+            highlightbackground=self.red if camera.has_alert else "#3b82f6",
+            highlightthickness=2
+        )
+        feed.pack(fill=tk.X, padx=12, pady=12)
+        feed.pack_propagate(False)
+
+        # LIVE badge (top-left)
+        tk.Label(
+            feed,
+            text=f"● LIVE — {camera.name}",
+            font=("Arial", 11, "bold"),
+            bg=self.red,
+            fg="white",
+            padx=10,
+            pady=5
+        ).place(x=15, y=15)
+
+        # Center placeholder (video icon + location)
+        center = tk.Frame(feed, bg="#2b3447")
+        center.place(relx=0.5, rely=0.5, anchor="center")
+
+        tk.Label(
+            center,
+            text="🎥",
+            font=("Arial", 48),
+            bg="#2b3447",
+            fg="#9aa3af"
+        ).pack()
+
+        tk.Label(
+            center,
+            text=camera.location,
+            font=("Arial", 12),
+            bg="#2b3447",
+            fg="#cbd5e1"
+        ).pack()
+
+    def update_camera_feeds(self, cameras):
+
+        # Remove existing feeds
+        for widget in self.feed_frame.winfo_children():
+            widget.destroy()
+
+        # Create a feed tile for each camera
+        for cam in cameras:
+            self.create_camera_feed(cam)
+
     def create_stat_card(self, parent, icon, number, label, color, clickable=False):
         card = tk.Frame(parent, bg=self.card_bg, width=360, height=120)
         card.pack(side=tk.LEFT, expand=True, fill=tk.BOTH, padx=5)
@@ -271,6 +313,18 @@ class PoliceOfficerView(tk.Frame):
         else:
             self.camera_status_label.config(text="● inactive", bg="#f5f5f5", fg=self.text_light)
 
+    #added                                                                                              new
+    def set_active_tab(self, alerts_only: bool):
+        """
+        Visually indicate which tab is active.
+        """
+        if alerts_only:
+            self.alerts_tab_label.config(bg=self.primary_blue, fg="white")
+            self.all_cameras_tab.config(bg="#f0f0f0", fg=self.text_dark)
+        else:
+            self.all_cameras_tab.config(bg=self.primary_blue, fg="white")
+            self.alerts_tab_label.config(bg="#f0f0f0", fg=self.text_dark)
+
     def update_alerts_display(self, alerts):
         # Update the alerts panel
         self.alerts_display.config(state=tk.NORMAL)
@@ -289,7 +343,8 @@ class PoliceOfficerView(tk.Frame):
         self.alerts_display.config(state=tk.DISABLED)
 
     def update_time(self, time_str: str):
-        self.time_label.config(text=time_str)
+        if self.time_label is not None:
+            self.time_label.config(text=time_str)
 
     def bind_all_cameras_tab(self, callback: Callable):
         self.all_cameras_tab.bind("<Button-1>", lambda e: callback())
