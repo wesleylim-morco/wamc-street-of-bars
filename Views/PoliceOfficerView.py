@@ -23,6 +23,8 @@ def add_hover_darkening(widget, normal_color, factor=0.85):
 class PoliceOfficerView(tk.Frame):
     def __init__(self, master: tk.Misc, controller):
         super().__init__(master, bg="white")
+        self.controller = controller 
+        # Colors
         self.bg_color = "#e8ecf1"
         self.card_bg = "#ffffff"
         self.primary_blue = "#4da6ff"
@@ -52,6 +54,17 @@ class PoliceOfficerView(tk.Frame):
         header = tk.Frame(self, bg=self.primary_blue, height=80)
         header.pack(fill=tk.X, padx=20, pady=20)
         header.pack_propagate(False)
+
+        # --- Welcome label (updated in refresh) ---
+        self.welcome_label = tk.Label(
+            header,
+            text="Hello Dear Guest",   # temporary
+            font=("Arial", 12),
+            bg=self.primary_blue,
+            fg="white"
+        )
+        self.welcome_label.pack(anchor="w", padx=20, pady=(8, 0))
+
 
         header_left = tk.Frame(header, bg=self.primary_blue)
         header_left.pack(side=tk.LEFT, padx=20)
@@ -354,3 +367,13 @@ class PoliceOfficerView(tk.Frame):
     def bind_alert_card_click(self, callback: Callable):
         parent = self.alerts_count_label.master
         parent.bind("<Button-1>", lambda e: callback())
+
+    def refresh(self):
+        user = getattr(self.controller.model, "current_user", None)
+
+        if user is not None:
+            text = f"Hello Dear {user.role.title()} {user.name}"
+        else:
+            text = "Hello Dear Guest"
+
+        self.welcome_label.config(text=text)

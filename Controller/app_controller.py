@@ -2,12 +2,13 @@ import json
 import tkinter as tk
 import threading
 import time
-from tkinter import messagebox
+from tkinter import messagebox, filedialog
 from datetime import datetime
+from pathlib import Path
 
 from owner_sources import DataSaver, DATA_FILE
 
-from Model.app_state import AppModel
+from Model.app_state import AppModel, WeeklyReportModel
 from Views.LoginView import LoginView
 from Views.CustomerView import CustomerView
 from Views.RegisterView import RegisterView
@@ -15,12 +16,14 @@ from Views.CrowdnessMapView import MapView
 from Views.CityCouncilView import CityCouncilView
 from Views.BarOwnerView import BarOwnerView
 from Views.PoliceOfficerView import PoliceOfficerView
+from Views.WeeklyReportView import WeeklyReportView
 
 class AppController:
     """
     Single controller coordinating:
     - App model (AppModel)
     - Surveillance model (SurveillanceModel) for police view
+    - Weekly Report model and view
     - All views (LoginView, CustomerView, etc.)
     """
 
@@ -29,6 +32,9 @@ class AppController:
 
         # Main app model
         self.model = AppModel()
+
+        # Weekly Report Model (shares json_dir with AppModel)
+        self.weekly_report_model = WeeklyReportModel(json_dir=str(self.model.json_dir))
 
         self.showing_alerts_only = False
 
@@ -114,9 +120,6 @@ class AppController:
     # VIEW CONSTRUCTION
     # ------------------------------------------------------
     def _build_views(self) -> None:
-        """
-        Instantiate all views and register them.
-        """
         self.views["login"] = LoginView(self.root, self)
         self.views["customer"] = CustomerView(self.root, self)
         self.views["register"] = RegisterView(self.root, self)
@@ -124,6 +127,7 @@ class AppController:
         self.views["city"] = CityCouncilView(self.root, self)
         self.views["owner"] = BarOwnerView(self.root, self)
         self.views["police"] = PoliceOfficerView(self.root, self)
+        self.views["weekly_report"] = WeeklyReportView(self.root, self)
 
     # ------------------------------------------------------
     # APPLICATION LIFECYCLE                                         put police back to "register" when done
@@ -138,9 +142,7 @@ class AppController:
     # NAVIGATION
     # ------------------------------------------------------
     def show_view(self, name: str) -> None:
-        """
-        Hide current view, show requested view.
-        """
+
         if self.current_view is not None:
             self.current_view.pack_forget()
 
@@ -159,6 +161,149 @@ class AppController:
         view.pack(fill="both", expand=True)
 
     # ------------------------------------------------------
+    # WEEKLY REPORT FUNCTIONS
+    # ------------------------------------------------------
+    def show_weekly_report(self) -> None:
+        # Save previous view for back button
+        if self.current_view_name and self.current_view_name != "weekly_report":
+            self.previous_view_name = self.current_view_name
+    
+        self.show_view("weekly_report")
+    
+        # Try to load the most recent WEEKLY report from disk
+        try:
+            reports = list(self.weekly_report_model.reports_dir.glob("weekly_report_*.json"))
+            if reports:
+                latest_weekly = max(reports, key=lambda p: p.stat().st_mtime)
+                self.weekly_report_model.load_report(latest_weekly)
+                report = self.weekly_report_model.get_current_report()
+                self.views["weekly_report"].display_report(report)
+            else:
+                # No weekly reports found, clear the view
+                self.views["weekly_report"].display_report(None)
+        except Exception:
+            # If loading fails, clear the view
+            self.views["weekly_report"].display_report(None)
+
+    def show_three_day_report(self) -> None:
+        # Save previous view for back button
+        if self.current_view_name and self.current_view_name != "weekly_report":
+            self.previous_view_name = self.current_view_name
+    
+        self.show_view("weekly_report")
+    
+        # Try to load the most recent 3-DAY report, or generate if none exists
+        try:
+            reports = list(self.weekly_report_model.reports_dir.glob("3day_report_*.json"))
+            if reports:
+                latest_3day = max(reports, key=lambda p: p.stat().st_mtime)
+                self.weekly_report_model.load_report(latest_3day)
+                report = self.weekly_report_model.get_current_report()
+                self.views["weekly_report"].display_report(report)
+            else:
+                # No 3-day reports found, generate one
+                self.generate_three_day_report()
+        except Exception:
+            # If loading fails, generate a new one
+            self.generate_three_day_report()
+           
+    def handle_weekly_report_action(self, action: str) -> None:
+        if action == "generate":
+            self.generate_weekly_report()
+        elif action == "load":
+            self.load_weekly_report()
+        elif action == "back":
+            self.go_back_from_weekly_report()
+
+    def generate_weekly_report(self) -> None:
+        try:
+            print("Generating weekly report...")
+            filepath = self.weekly_report_model.generate_and_save()  # ← Weekly
+        
+            report = self.weekly_report_model.get_current_report()
+            self.views["weekly_report"].display_report(report)
+        
+            messagebox.showinfo(
+            "Success", 
+            f"Report generated successfully!\n\nSaved to: {filepath.name}"
+            )
+        except Exception as e:
+            messagebox.showerror("Error", f"Error generating report:\n{str(e)}")
+            
+            # Display the new report
+            report = self.weekly_report_model.get_current_report()
+            self.views["weekly_report"].display_report(report)
+            
+            messagebox.showinfo(
+                "Success", 
+                f"Report generated successfully!\n\nSaved to: {filepath.name}"
+            )
+        except Exception as e:
+            messagebox.showerror("Error", f"Error generating report:\n{str(e)}")
+
+    def load_weekly_report(self) -> None:
+        report_dir = self.weekly_report_model.reports_dir
+        report_dir.mkdir(exist_ok=True)
+        
+        filepath = filedialog.askopenfilename(
+            initialdir=report_dir,
+            title="Select Weekly Report",
+            filetypes=[
+                ("JSON files", "*.json"),
+                ("All files", "*.*")
+            ]
+        )
+        
+        if filepath:
+            try:
+                self.weekly_report_model.load_report(Path(filepath))
+                report = self.weekly_report_model.get_current_report()
+                self.views["weekly_report"].display_report(report)
+                
+                messagebox.showinfo(
+                    "Success", 
+                    f"Report loaded successfully!\n\n{Path(filepath).name}"
+                )
+            except Exception as e:
+                messagebox.showerror("Error", f"Error loading report:\n{str(e)}")
+
+    def go_back_from_weekly_report(self) -> None: #navigate from weekly dash to previous page
+        prev = getattr(self, "previous_view_name", None)
+        if not prev or prev not in self.views:
+            prev = "city"  # Default back to city council
+        
+        if prev:
+            self.show_view(prev)
+        
+        self.previous_view_name = None
+
+    def show_three_day_report(self) -> None:
+        # Save previous view for back button
+        if self.current_view_name and self.current_view_name != "weekly_report":
+            self.previous_view_name = self.current_view_name
+        
+        self.show_view("weekly_report")
+        
+        # Generate and display 3-day report
+        self.generate_three_day_report()
+
+    def generate_three_day_report(self) -> None:
+        try:
+            print("Generating 3-day report...")
+            filepath = self.weekly_report_model.generate_and_save_three_day_report()
+            
+            # Display the new report
+            report = self.weekly_report_model.get_current_report()
+            self.views["weekly_report"].display_report(report)
+            
+            messagebox.showinfo(
+                "Success", 
+                f"3-Day Report generated successfully!\n\nSaved to: {filepath.name}"
+            )
+        except Exception as e:
+            messagebox.showerror("Error", f"Error generating 3-day report:\n{str(e)}")
+        
+    # ------------------------------------------------------
     # AUTH / GENERAL BUSINESS ACTIONS
     # ------------------------------------------------------
     def login(self, email: str, password: str) -> None:
@@ -166,18 +311,28 @@ class AppController:
 
         if not user:
             if hasattr(self.current_view, "show_error"):
-                self.current_view.show_error("Invalid email or password")  # type: ignore[attr-defined]
+                self.current_view.show_error("Invalid email or password")
+            else:
+                messagebox.showerror("Login failed", "Invalid email or password")
             return
 
-        # Role-based routing can be extended here
-        if user.role == "customer":
+        role = user.role.strip().lower()
+
+        if role == "customer":
             self.show_view("customer")
-        elif user.role == "city council":
+
+        elif role == "city council":
             self.show_view("city")
-        elif user.role == "bar owner":
+
+        elif role == "bar owner":
             self.show_view("owner")
-        elif user.role == "police officer":
+
+        elif role == "police":
             self.show_view("police")
+
+        else:
+            messagebox.showerror("Error", f"Unknown role: {role}")
+
 
     def go_to_register(self) -> None:
         self.show_view("register")
@@ -225,9 +380,6 @@ class AppController:
         self.views["map"].refresh()
 
     def logout(self) -> None:
-        """
-        Log out current user and return to login screen.
-        """
         self.model.logout()
         self.show_view("login")
 
@@ -244,8 +396,7 @@ class AppController:
     # ------------------------------------------------------
     # BACKGROUND JSON READER  (never freezes UI)
     # ------------------------------------------------------
-    def background_json_reader(self):
-        """Runs in a thread. Reads JSON every 2 seconds."""
+    def background_json_reader(self): #reads JSON every 2 secs
         while not self.stop_thread:
             try:
                 entry = self._get_latest_sensor_entry()
@@ -297,17 +448,17 @@ class AppController:
 
         # update owner model thresholds / logic
         # assumes you have an owner_model attribute somewhere in your code
-        self.owner_model.set_ldr(ldr)
-        self.owner_model.set_air(air)
-        self.owner_model.set_camera(crowd)
+        self.model.set_ldr(ldr)
+        self.model.set_air(air)
+        self.model.set_camera(crowd)
 
         # update owner view if available
         owner_view = self.views.get("owner")
         if owner_view is not None:
             if hasattr(owner_view, "update_lights"):
-                owner_view.update_lights(self.owner_model.lights_on, ldr)  # type: ignore[attr-defined]
+                owner_view.update_lights(self.model.lights_on, ldr)  # type: ignore[attr-defined]
             if hasattr(owner_view, "update_air"):
-                owner_view.update_air(self.owner_model.air_status, air)  # type: ignore[attr-defined]
+                owner_view.update_air(self.model.air_status, air)  # type: ignore[attr-defined]
             if hasattr(owner_view, "update_cam"):
                 owner_view.update_cam(crowd)  # type: ignore[attr-defined]
 

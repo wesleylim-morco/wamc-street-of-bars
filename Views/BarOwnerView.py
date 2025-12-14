@@ -33,6 +33,7 @@ def _setup_ttk():
 class BarOwnerView(tk.Frame):
     def __init__(self, master: tk.Misc, controller):
         super().__init__(master, bg="white")
+        self.controller = controller 
 
         _setup_ttk()
 
@@ -105,6 +106,16 @@ class BarOwnerView(tk.Frame):
         tk.Label(left, text="Bar Owner View",
                     bg=THEME["primary"], fg="white",
                     font=("Segoe UI", 20, "bold")).pack(anchor="w")
+                # Welcome label (updated in refresh)
+        self.welcome_label = tk.Label(
+            left,
+            text="Hello Dear Guest",
+            bg=THEME["primary"],
+            fg="#e0f2fe",
+            font=("Segoe UI", 11, "bold")
+        )
+        self.welcome_label.pack(anchor="w", pady=(6, 0))
+
 
         # Status pill on right
         right = tk.Frame(self.header, bg=THEME["primary"])
@@ -380,5 +391,14 @@ class BarOwnerView(tk.Frame):
         frac = min(1.0, max(0.0, crowd_value / 120))
         width = int(frac * 400)
         self.occ_canvas.coords(self.occ_bar, 0, 4, width, 8)
+    def refresh(self):
+        user = getattr(self.controller.model, "current_user", None)
+
+        if user is not None:
+            text = f"Hello Dear {user.role.title()} {user.name}"
+        else:
+            text = "Hello Dear Guest"
+
+        self.welcome_label.config(text=text)
 
         
