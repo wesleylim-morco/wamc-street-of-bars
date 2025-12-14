@@ -133,7 +133,7 @@ class AppController:
     # APPLICATION LIFECYCLE
     # ------------------------------------------------------
     def start(self) -> None:
-        self.show_view("register")
+        self.show_view("city")
 
     # ------------------------------------------------------
     # NAVIGATION
