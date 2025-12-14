@@ -36,6 +36,8 @@ class AppController:
         # Weekly Report Model (shares json_dir with AppModel)
         self.weekly_report_model = WeeklyReportModel(json_dir=str(self.model.json_dir))
 
+        self.current_report_type = 'weekly'
+
         self.showing_alerts_only = False
 
         # Views and navigation
@@ -142,7 +144,6 @@ class AppController:
     # NAVIGATION
     # ------------------------------------------------------
     def show_view(self, name: str) -> None:
-
         if self.current_view is not None:
             self.current_view.pack_forget()
 
@@ -168,9 +169,11 @@ class AppController:
         if self.current_view_name and self.current_view_name != "weekly_report":
             self.previous_view_name = self.current_view_name
     
+        # Set report type to weekly
+        self.current_report_type = 'weekly'
+    
         self.show_view("weekly_report")
     
-        # Try to load the most recent WEEKLY report from disk
         try:
             reports = list(self.weekly_report_model.reports_dir.glob("weekly_report_*.json"))
             if reports:
@@ -182,29 +185,20 @@ class AppController:
                 # No weekly reports found, clear the view
                 self.views["weekly_report"].display_report(None)
         except Exception:
-            # If loading fails, clear the view
+            
             self.views["weekly_report"].display_report(None)
 
     def show_three_day_report(self) -> None:
-        # Save previous view for back button
+       
         if self.current_view_name and self.current_view_name != "weekly_report":
             self.previous_view_name = self.current_view_name
     
-        self.show_view("weekly_report")
+            
+            self.current_report_type = '3_day'
     
-        # Try to load the most recent 3-DAY report, or generate if none exists
-        try:
-            reports = list(self.weekly_report_model.reports_dir.glob("3day_report_*.json"))
-            if reports:
-                latest_3day = max(reports, key=lambda p: p.stat().st_mtime)
-                self.weekly_report_model.load_report(latest_3day)
-                report = self.weekly_report_model.get_current_report()
-                self.views["weekly_report"].display_report(report)
-            else:
-                # No 3-day reports found, generate one
-                self.generate_three_day_report()
-        except Exception:
-            # If loading fails, generate a new one
+            self.show_view("weekly_report")
+    
+            
             self.generate_three_day_report()
            
     def handle_weekly_report_action(self, action: str) -> None:
@@ -215,31 +209,31 @@ class AppController:
         elif action == "back":
             self.go_back_from_weekly_report()
 
-    def generate_weekly_report(self) -> None:
+    def generate_weekly_report(self) -> None: # Generate new weekly or 3-day report based on current view
         try:
-            print("Generating weekly report...")
-            filepath = self.weekly_report_model.generate_and_save()  # ← Weekly
-        
-            report = self.weekly_report_model.get_current_report()
-            self.views["weekly_report"].display_report(report)
-        
-            messagebox.showinfo(
-            "Success", 
-            f"Report generated successfully!\n\nSaved to: {filepath.name}"
-            )
-        except Exception as e:
-            messagebox.showerror("Error", f"Error generating report:\n{str(e)}")
             
-            # Display the new report
-            report = self.weekly_report_model.get_current_report()
-            self.views["weekly_report"].display_report(report)
+            if self.current_report_type == '3_day':
+                print("Generating 3-day report...")
+                filepath = self.weekly_report_model.generate_and_save_three_day_report()
+                report = self.weekly_report_model.get_current_report()
+                self.views["weekly_report"].display_report(report)
             
-            messagebox.showinfo(
+                messagebox.showinfo(
                 "Success", 
-                f"Report generated successfully!\n\nSaved to: {filepath.name}"
+                f"3-Day Report generated successfully!\n\nSaved to: {filepath.name}"
+            )
+            else:
+                print("Generating weekly report...")
+                filepath = self.weekly_report_model.generate_and_save()
+                report = self.weekly_report_model.get_current_report()
+                self.views["weekly_report"].display_report(report)
+            
+                messagebox.showinfo(
+                "Success", 
+                f"Weekly Report generated successfully!\n\nSaved to: {filepath.name}"
             )
         except Exception as e:
-            messagebox.showerror("Error", f"Error generating report:\n{str(e)}")
+                messagebox.showerror("Error", f"Error generating report:\n{str(e)}")
 
     def load_weekly_report(self) -> None:
         report_dir = self.weekly_report_model.reports_dir
@@ -267,7 +261,7 @@ class AppController:
             except Exception as e:
                 messagebox.showerror("Error", f"Error loading report:\n{str(e)}")
 
-    def go_back_from_weekly_report(self) -> None: #navigate from weekly dash to previous page
+    def go_back_from_weekly_report(self) -> None:
         prev = getattr(self, "previous_view_name", None)
         if not prev or prev not in self.views:
             prev = "city"  # Default back to city council
@@ -289,19 +283,22 @@ class AppController:
 
     def generate_three_day_report(self) -> None:
         try:
+            # Make sure we in 3-day mode
+            self.current_report_type = '3_day'
+        
             print("Generating 3-day report...")
             filepath = self.weekly_report_model.generate_and_save_three_day_report()
-            
+        
             # Display the new report
             report = self.weekly_report_model.get_current_report()
             self.views["weekly_report"].display_report(report)
-            
+        
             messagebox.showinfo(
-                "Success", 
-                f"3-Day Report generated successfully!\n\nSaved to: {filepath.name}"
-            )
+            "Success", 
+            f"3-Day Report generated successfully!\n\nSaved to: {filepath.name}"
+        )
         except Exception as e:
-            messagebox.showerror("Error", f"Error generating 3-day report:\n{str(e)}")
+         messagebox.showerror("Error", f"Error generating 3-day report:\n{str(e)}")
         
     # ------------------------------------------------------
     # AUTH / GENERAL BUSINESS ACTIONS
@@ -396,7 +393,7 @@ class AppController:
     # ------------------------------------------------------
     # BACKGROUND JSON READER  (never freezes UI)
     # ------------------------------------------------------
-    def background_json_reader(self): #reads JSON every 2 secs
+    def background_json_reader(self): # Reads json every 2 secs
         while not self.stop_thread:
             try:
                 entry = self._get_latest_sensor_entry()
