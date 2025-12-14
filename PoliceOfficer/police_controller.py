@@ -10,10 +10,8 @@ class SurveillanceController:
         self.view = view
         self.showing_alerts_only = False
 
-        # Register as observer
         self.model.add_observer(self.on_model_change)
 
-        # Bind view events
         self.view.bind_all_cameras_tab(self.on_all_cameras_clicked)
         self.view.bind_alerts_tab(self.on_alerts_clicked)
         self.view.bind_alerts_button(self.on_alerts_button_clicked)
@@ -29,14 +27,13 @@ class SurveillanceController:
         self.update_view()
 
     def update_view(self):
-        # Update stats
         self.view.update_stats(
             self.model.get_total_cameras(),
             self.model.get_active_cameras(),
             self.model.get_total_alerts()
         )
 
-        # Update the selected camera info
+
         if self.model.selected_camera:
             self.view.update_camera_info(self.model.selected_camera)
 
@@ -82,7 +79,6 @@ class SurveillanceController:
         messagebox.showwarning("All Alerts", alert_details)
 
     def on_camera_card_clicked(self):
-        # Information about cameras
         camera_details = f"Total Cameras: {self.model.get_total_cameras()}\n\n"
         camera_details += "Camera List:\n" + "=" * 40 + "\n"
 
@@ -122,7 +118,6 @@ class SurveillanceController:
 
         details = f"Total Alerts: {len(self.model.alerts)}\n\n"
 
-        # Group alerts by type
         alert_types = {}
         for alert in self.model.alerts:
             if alert.alert_type not in alert_types:
