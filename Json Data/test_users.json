@@ -1,0 +1,26 @@
+[
+  {
+    "name": "Chris",
+    "email": "chris@gmail.com",
+    "password": "12345",
+    "role": "customer"
+  },
+  {
+    "name": "Albert",
+    "email": "albert@gmail.com",
+    "password": "12345",
+    "role": "bar owner"
+  },
+  {
+    "name": "Waseem",
+    "email": "waseem@gmail.com",
+    "password": "12345",
+    "role": "police"
+  },
+  {
+    "name": "wesley",
+    "email": "wesley@gmail.com",
+    "password": "12345",
+    "role": "city council"
+  }
+]
