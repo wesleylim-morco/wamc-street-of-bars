@@ -146,12 +146,12 @@ class CrowdednessMapView(BaseView):
         scrollbar.pack(side="right", fill="y")
         
         # Load all the bars
-        bar_names = self.controller.load_bars_from_json()
+        bars = self.controller.load_bars_from_json()
 
         # List of Bars
         mylist = Listbox(list_container, yscrollcommand=scrollbar.set)
-        for name in bar_names:
-            mylist.insert(END, name)
+        for bar in bars:
+            mylist.insert(END, bar.get("name"))
         
         mylist.pack(side="left", fill="both")
 

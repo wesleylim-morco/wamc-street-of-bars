@@ -3,12 +3,52 @@
     {
         "id": 1,
         "name": "The Neon Lounge",
-        "address": "Street of Bars #12"
+        "address": "Street of Bars #12",
+        "status_icon": "Unknown",
+        "status": "Unknown"
     },
     {
         "id": 2,
         "name": "Purple Haze Bar",
-        "address": "Street of Bars #15"
+        "address": "Street of Bars #15",
+        "owner_email": "asdas",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
     }
-  ]
+]
 }

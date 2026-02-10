@@ -156,6 +156,16 @@ class Controller:
             return f"Hello Dear {user.role.title()} {user.name}"
         return "Hello Dear Guest"
 
-    def load_bars_from_json(self) -> None:
+    def load_bars_from_json(self) -> list[dict]:
         bars = self.model.load_bars()
-        return [b.name for b in bars]
+
+        items: list[dict] = []
+
+        for b in bars:
+            items.append({
+                "id": b.id,
+                "name": b.name,
+                "address": b.address
+            })
+
+        return items
