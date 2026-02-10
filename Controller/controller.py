@@ -1,0 +1,153 @@
+import tkinter as tk
+from tkinter import messagebox
+
+from model import Model
+
+from LoginView import LoginView
+from RegisterView import RegisterView
+from CustomerView import CustomerView
+from BarOwnerView import BarOwnerView
+from CityCouncilView import CityCouncilView
+from PoliceOfficerView import PoliceOfficerView
+from CrowdednessMapView import CrowdednessMapView
+
+class AuthController:
+    def __init__(self, app):
+        self.app = app
+
+    def login(self, email:str, password:str):
+        user = self.app.model.authenticate(email, password)
+
+        if not user:
+            messagebox.showerror(
+                "Login Error", 
+                "Invalid email or password"
+            )
+            print("Invalid email or password, or fail")
+            return
+
+        role = (user.role or "").strip().lower()
+
+        routes = {
+            "customer": "Customer",
+            "city council": "City",
+            "bar owner": "Owner",
+            "police officer": "Police"
+        }
+
+        message = "\n".join([
+            "Login successful.",
+            "",
+            f"Email: {email.strip()}",
+            f"Role: {role.strip()}",
+        ])
+        
+        messagebox.showinfo(title="Login Successful", message=message)
+
+        page = routes.get(role)
+        if not page:
+            print(f"Unknown role: {role}")
+            return
+        self.app.nav.route(page)
+
+    def register(self, username:str, email: str, password: str, confirm: str, role: str):
+        result = self.app.model.create_account(username, email, password, confirm, role)
+
+        if not result.ok:
+            if result.field_errors:
+                lines = [f"{k}: {v}" for k, v in result.field_errors.items()]
+                messagebox.showerror("Registration Error", "\n".join(lines))
+
+            messagebox.showerror(
+                "Registration Error", 
+                result.form_error or "Registration failed"
+            )
+            return False
+        
+        message = "\n".join([
+            "Account created successfully.",
+            "",
+            f"Name: {username.strip()}",
+            f"Email: {email.strip()}",
+            f"Role: {role.strip()}",
+        ])
+        
+        messagebox.showinfo(title="Account Created", message=message)
+
+        self.app.nav.route("Login")        
+        return True
+
+class NavigationController:
+    def __init__(self, app):
+        self.app = app
+
+        self.current_view: str | None = None
+        self.history: list[str] = []
+
+    def show(self, name: str) -> None:
+        frame = self.app.frames.get(name)
+        if frame is None:
+            raise KeyError(
+                f"View '{name}' not registered. Registered: {list(self.app.frames.keys())}"
+            )
+        frame.tkraise()
+
+        self.current_view = name
+
+        print(f"CURRENT: {self.current_view}")
+        print(f"HISTORY: {self.history}")
+
+    def route(self, name: str) -> None:
+        name = (name or "").strip()
+        if not name or name not in self.app.frames:
+            return
+
+        if self.current_view and self.current_view != name:
+            self.history.append(self.current_view)
+
+        self.show(name)
+
+    def go_back(self, fallback: str = "Customer") -> None:
+        while self.history and self.history[-1] == self.current_view:
+            self.history.pop()
+
+        if self.history:
+            self.show(self.history.pop())
+            return
+
+        if fallback in self.app.frames:
+            self.show(fallback)
+
+class Controller:
+    def __init__(self, root: tk.Tk, container: tk.Frame):
+        self.root = root
+        self.container = container
+        self.model = Model()
+
+        self.nav = NavigationController(self)
+        self.auth = AuthController(self)
+
+        self.frames: dict[str, tk.Frame] = {}
+
+        self._register_views()
+        # Starter Page
+        self.nav.show("Map")
+
+    def _register_views(self) -> None:
+        pages = {
+            "Login": LoginView,
+            "Register": RegisterView,
+            "Customer": CustomerView,
+            "Owner": BarOwnerView,
+            "City": CityCouncilView,
+            "Police": PoliceOfficerView,
+            "Map": CrowdednessMapView
+        }
+
+        for name, view_cls in pages.items():
+            frame = view_cls(self.container, controller=self)
+            frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+            self.frames[name] = frame
+
+    def load_bars_from_json(self) -> None:
+        pass

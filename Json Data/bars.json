@@ -1,0 +1,14 @@
+{
+    "bars": [
+    {
+        "id": 1,
+        "name": "The Neon Lounge",
+        "address": "Street of Bars #12"
+    },
+    {
+        "id": 2,
+        "name": "Purple Haze Bar",
+        "address": "Street of Bars #15"
+    }
+  ]
+}
