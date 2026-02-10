@@ -18,4 +18,3 @@ class CustomerView(BaseView):
 
     def build_side_bar(self):
         pass
-

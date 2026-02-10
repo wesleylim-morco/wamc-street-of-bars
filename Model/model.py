@@ -4,21 +4,32 @@ import json
 from typing import Any, Dict, Optional
 
 @dataclass
+class Bar:
+    id: Any
+    name: str
+    address: str
+
+@dataclass
 class RegistrationResult:
     ok: bool
     field_errors: Dict[str, str]
     form_error: Optional[str] = None
 
 class User:
-    def __init__(self, email: str, password: str, role: str):
+    def __init__(self, name: str, email: str, role: str):
+        self.name = name
         self.email = email
-        self.password = password
         self.role = role
 
 class Model:
     def __init__(self):
 
         self.user_file = os.path.join('Json Data', 'users.json')
+
+        self.bars: list[Bar] = []
+        self.bars_file = os.path.join('Json Data', 'bars.json')
+
+        self.current_user: User | None = None
 
     def authenticate(self, email:str, password:str):
         email = (email or "").strip().lower()
@@ -36,11 +47,14 @@ class Model:
             if (u.get("email") or "").strip().lower() == email:
                 if (u.get("password") or "").strip() == password:
                     print(f"Welcome {u.get('name', '')}")
-                    return User(
+                    user = User(
+                        name=(u.get("name") or "").strip(),
                         email=email,
-                        password=password,
                         role=(u.get("role") or "").strip()
                     )
+                    self.current_user = user
+                    return user
+                
                 print("Email or password is incorrect")
                 return None
         print("Email does not exist")
@@ -103,3 +117,30 @@ class Model:
             return RegistrationResult(ok=False, field_errors={}, form_error="Could not save user")
 
         return RegistrationResult(ok=True, field_errors={})
+    
+    def load_bars(self) -> list["Bar"]:
+        try:
+            with open(self.bars_file, "r") as json_file:
+                data = json.load(json_file)
+        except FileNotFoundError:
+            print("Bars file not found")
+            self.bars = []
+            return self.bars
+        except json.JSONDecodeError:
+            print("Bars file is invalid JSON")
+            self.bars = []
+            return self.bars
+        
+        raw_bars = data.get("bars", [])
+        bars: list[Bar] = []
+        
+        for b in raw_bars:
+            bar_id = b.get("id")
+            name = (b.get("name" )or "").strip()
+            address = (b.get("address") or "").strip()
+
+            if bar_id is None or not name:
+                continue
+            bars.append(Bar(bar_id, name, address))
+        self.bars = bars
+        return bars

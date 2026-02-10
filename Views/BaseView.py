@@ -25,7 +25,7 @@ class BaseView(tk.Frame):
         # Labels in header left area
         self.welcome_text = tk.Label(
             self.header,
-            text="Hello Dear Guest",
+            text="Hello Guest",
             fg="white",
             bg="#4da6ff"
         )
@@ -109,3 +109,6 @@ class BaseView(tk.Frame):
         for w in self.main_container.winfo_children():
             w.destroy()
     
+    def on_show(self):
+        if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
+            self.welcome_text.config(text=self.controller.get_current_user())

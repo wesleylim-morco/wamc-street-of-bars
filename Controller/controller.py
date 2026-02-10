@@ -74,7 +74,7 @@ class AuthController:
         
         messagebox.showinfo(title="Account Created", message=message)
 
-        self.app.nav.route("Login")        
+        self.app.nav.route("Login")
         return True
 
 class NavigationController:
@@ -91,11 +91,10 @@ class NavigationController:
                 f"View '{name}' not registered. Registered: {list(self.app.frames.keys())}"
             )
         frame.tkraise()
+        if hasattr(frame, "on_show"):
+            frame.on_show()
 
         self.current_view = name
-
-        print(f"CURRENT: {self.current_view}")
-        print(f"HISTORY: {self.history}")
 
     def route(self, name: str) -> None:
         name = (name or "").strip()
@@ -133,6 +132,8 @@ class Controller:
         # Starter Page
         self.nav.show("Login")
 
+        self.current_user: str | None = None
+
     def _register_views(self) -> None:
         pages = {
             "Login": LoginView,
@@ -149,5 +150,12 @@ class Controller:
             frame.place(relx=0, rely=0, relwidth=1, relheight=1)
             self.frames[name] = frame
 
+    def get_current_user(self):
+        user = self.model.current_user
+        if user:
+            return f"Hello Dear {user.role.title()} {user.name}"
+        return "Hello Dear Guest"
+
     def load_bars_from_json(self) -> None:
-        pass
+        bars = self.model.load_bars()
+        return [b.name for b in bars]
