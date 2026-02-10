@@ -11,8 +11,8 @@ class AccountView(tk.Frame):
         self.build_background()
         self.build_main_area()
 
-        self.hide_password_image = ImageTk.PhotoImage(Image.open("hide_password.png").resize((30, 30)))
-        self.show_password_image = ImageTk.PhotoImage(Image.open("show_password.png").resize((30, 30)))
+        self.hide_password_image = ImageTk.PhotoImage(Image.open("Images/hide_password.png").resize((30, 30)))
+        self.show_password_image = ImageTk.PhotoImage(Image.open("Images/show_password.png").resize((30, 30)))
 
     def build_background(self):
         self.main_frame = tk.Frame(self, bg="#ffffff")

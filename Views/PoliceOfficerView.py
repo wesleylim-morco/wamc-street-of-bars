@@ -1,5 +1,5 @@
 import tkinter as tk
-from BaseView import BaseView
+from Views.BaseView import BaseView
 
 class PoliceOfficerView(BaseView):
     def __init__(self, parent, controller):

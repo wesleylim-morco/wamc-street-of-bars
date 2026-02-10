@@ -1,5 +1,5 @@
 import tkinter as tk
-from controller import Controller
+from Controller.controller import Controller
 
 root = tk.Tk()
 root.title("WAMC")

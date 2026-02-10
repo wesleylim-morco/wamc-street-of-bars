@@ -1,5 +1,5 @@
 import tkinter as tk
-from AccountView import AccountView
+from Views.AccountView import AccountView
 
 class LoginView(AccountView):
     def __init__(self, parent, controller):

@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import Scrollbar, Listbox, END
-from BaseView import BaseView
+from Views.BaseView import BaseView
 
 class CrowdednessMapView(BaseView):
     def __init__(self, parent, controller):

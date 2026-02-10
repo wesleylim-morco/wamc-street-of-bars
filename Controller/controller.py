@@ -1,15 +1,15 @@
 import tkinter as tk
 from tkinter import messagebox
 
-from model import Model
+from Model.model import Model
 
-from LoginView import LoginView
-from RegisterView import RegisterView
-from CustomerView import CustomerView
-from BarOwnerView import BarOwnerView
-from CityCouncilView import CityCouncilView
-from PoliceOfficerView import PoliceOfficerView
-from CrowdednessMapView import CrowdednessMapView
+from Views.LoginView import LoginView
+from Views.RegisterView import RegisterView
+from Views.CustomerView import CustomerView
+from Views.BarOwnerView import BarOwnerView
+from Views.CityCouncilView import CityCouncilView
+from Views.PoliceOfficerView import PoliceOfficerView
+from Views.CrowdednessMapView import CrowdednessMapView
 
 class AuthController:
     def __init__(self, app):
@@ -131,7 +131,7 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Map")
+        self.nav.show("Login")
 
     def _register_views(self) -> None:
         pages = {

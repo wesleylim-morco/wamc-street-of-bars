@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import OptionMenu
-from AccountView import AccountView
+from Views.AccountView import AccountView
 
 class RegisterView(AccountView):
     def __init__(self, parent, controller):

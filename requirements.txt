@@ -12,3 +12,4 @@
 # but once it is created and activated, no additional packages need to be installed.
 
 python>=3.10
+# Pillow
