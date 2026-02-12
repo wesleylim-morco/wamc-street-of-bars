@@ -1,5 +1,6 @@
 # Base template for registration and login pages
 import tkinter as tk
+from tkinter import *
 from PIL import Image, ImageTk
 
 class AccountView(tk.Frame):
@@ -9,6 +10,8 @@ class AccountView(tk.Frame):
         self.controller = controller
 
         self.build_background()
+        # self.split_background()
+        self.build_ovals()
         self.build_main_area()
 
         self.hide_password_image = ImageTk.PhotoImage(Image.open("Images/hide_password.png").resize((30, 30)))
@@ -97,3 +100,9 @@ class AccountView(tk.Frame):
             except AttributeError:
                 pass
             self.toggle_button.config(text="Show Password", image=self.show_password_image)
+            
+    def split_background(self):
+        pass
+
+    def build_ovals(self):
+        pass
