@@ -20,7 +20,7 @@ class RegisterView(AccountView):
         self.clear_inner()
 
         tk.Label(self.inner_container, text="Username", bg="white", fg="black").pack(anchor="w")
-        self.username_entry = tk.Entry(self.inner_container, textvariable=self.username_var)
+        self.username_entry = tk.Entry(self.inner_container, textvariable=self.username_var, bg="white")
         self.username_entry.pack(fill="x", pady=(0, 10))
 
         tk.Label(self.inner_container, text="Email", bg="white", fg="black").pack(anchor="w")
