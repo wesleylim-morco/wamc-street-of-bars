@@ -10,6 +10,7 @@ from Views.BarOwnerView import BarOwnerView
 from Views.CityCouncilView import CityCouncilView
 from Views.PoliceOfficerView import PoliceOfficerView
 from Views.CrowdednessMapView import CrowdednessMapView
+from Views.BarOwnerRequestView import BarOwnerRequestView
 
 class AuthController:
     def __init__(self, app):
@@ -130,7 +131,7 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Login")
+        self.nav.show("OwnerRequest")
 
         self.current_user: str | None = None
 
@@ -138,6 +139,7 @@ class Controller:
         pages = {
             "Login": LoginView,
             "Register": RegisterView,
+            "OwnerRequest": BarOwnerRequestView,
             "Customer": CustomerView,
             "Owner": BarOwnerView,
             "City": CityCouncilView,
