@@ -1,8 +1,8 @@
 # # Virtual environments
-# venv/
-# env/
-# .venv/
-# .env/
+venv/
+env/
+.venv/
+.env/
 
 # Python cache files
 __pycache__/
