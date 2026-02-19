@@ -13,6 +13,8 @@ class AccountView(tk.Frame):
 
         self.hide_password_image = ImageTk.PhotoImage(Image.open("Images/hide_password.png").resize((30, 30)))
         self.show_password_image = ImageTk.PhotoImage(Image.open("Images/show_password.png").resize((30, 30)))
+        self.english_flag_image = ImageTk.PhotoImage(Image.open("Images/english_flag.png").resize((30, 30)))
+        self.spanish_flag_image = ImageTk.PhotoImage(Image.open("Images/spanish_flag.png").resize((30, 30)))
 
     def build_background(self):
         self.main_frame = tk.Frame(self, bg="#ffffff")
@@ -28,6 +30,24 @@ class AccountView(tk.Frame):
             borderwidth=1
             )
         self.center_container.pack(padx=40, anchor="n")
+
+        self.language_container = tk.Frame(
+            self.center_container,
+            bg = "#FFFFFF",
+        )
+        self.language_container.pack(pady=(0, 30))
+
+        self.english_button = tk.Button(
+            self.language_container,
+            state="disabled"
+        )
+        self.english_button.pack()
+
+        self.spanish_button = tk.Button(
+            self.language_container,
+            state="active"
+        )
+        self.spanish_button.pack()
 
         self.title_label = tk.Label(
             self.center_container,
@@ -97,3 +117,15 @@ class AccountView(tk.Frame):
             except AttributeError:
                 pass
             self.toggle_button.config(text="Show Password", image=self.show_password_image)
+
+    def change_to_english(self):
+        self.english_button.config(state="active")
+        self.spanish_button.config(state="disabled")
+        # Change text to english from json
+        self.update()
+
+    def change_to_spanish(self):
+        self.spanish_button.config(state="active")
+        self.english_button.config(state="disabled")
+        # Change text to spanish from json
+        self.update()

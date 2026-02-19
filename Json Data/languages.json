@@ -1,0 +1,28 @@
+{
+    "en":
+    {
+        "login":
+        {
+            "title": "Login",
+            "subtitle": "Log in to continue"
+        },
+        "signup":
+        {
+            "title": "Register",
+            "subtitle": "Join us to discover the Best Bars"
+        }
+    },
+    "es":
+    {
+        "login":
+        {
+            "title": "Inciar Sesion",
+            "subtitle": "Inicie sesion para continuar"
+        },
+        "signup":
+        {
+            "title": "Registro",
+            "subtitle": "Únete a nosotros para descubrir los mejores bares"
+        }
+    }
+}

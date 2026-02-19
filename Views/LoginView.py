@@ -10,6 +10,8 @@ class LoginView(AccountView):
         self.email_var = tk.StringVar()
         self.password_var = tk.StringVar()
 
+        self.english_button.config(image=self.english_flag_image, command=self.change_to_spanish)
+        self.spanish_button.config(image=self.spanish_flag_image, command=self.change_to_english)
         self.title_label.config(text="Login")
         self.subtitle_label.config(text="Log in to continue")
 

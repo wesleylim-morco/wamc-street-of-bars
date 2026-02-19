@@ -14,8 +14,11 @@ class RegisterView(AccountView):
         self.confirmPwd_var = tk.StringVar()
         self.role_var = tk.StringVar(value="Select Role")
 
+        self.english_button.config(image=self.english_flag_image, command=self.change_to_spanish)
+        self.spanish_button.config(image=self.spanish_flag_image, command=self.change_to_english)
         self.title_label.config(text="Register")
         self.subtitle_label.config(text="Join us to discover the Best Bars")
+
 
         self.clear_inner()
 
