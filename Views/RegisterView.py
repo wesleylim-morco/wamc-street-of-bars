@@ -1,4 +1,5 @@
 import tkinter as tk
+import customtkinter as ctk
 from tkinter import OptionMenu
 from Views.AccountView import AccountView
 
@@ -19,31 +20,79 @@ class RegisterView(AccountView):
 
         self.clear_inner()
 
-        tk.Label(self.inner_container, text="Username", bg="white", fg="black").pack(anchor="w")
-        self.username_entry = tk.Entry(self.inner_container, textvariable=self.username_var)
-        self.username_entry.pack(fill="x", pady=(0, 10))
+        # Username
+        self._build_label("Username")
+        self.username_entry = self._build_entry(self.username_var)
 
-        tk.Label(self.inner_container, text="Email", bg="white", fg="black").pack(anchor="w")
-        self.email_entry = tk.Entry(self.inner_container, textvariable=self.email_var)
-        self.email_entry.pack(fill="x", pady=(0, 10))
+        # Email
+        self._build_label("Email")
+        self.email_entry = self._build_entry(self.email_var)
 
-        tk.Label(self.inner_container, text="Password", bg="white", fg="black").pack(anchor="w")
-        self.password_entry = tk.Entry(self.inner_container, textvariable=self.password_var, show="*")
-        self.password_entry.pack(fill="x", pady=(0, 10))
+        # Password row with toggle
+        self._build_label("Password")
+        pwd_row = tk.Frame(self.inner_container, bg="white")
+        pwd_row.pack(fill="x", pady=(0, 4))
 
-        tk.Label(self.inner_container, text="Confirm Password", bg="white", fg="black").pack(anchor="w")
-        self.confirm_password_entry = tk.Entry(self.inner_container, textvariable=self.confirmPwd_var, show="*")
-        self.confirm_password_entry.pack(fill="x", pady=(0, 10))
+        self.password_entry = ctk.CTkEntry(
+            pwd_row,
+            textvariable=self.password_var,
+            show="*",
+            fg_color="white",
+            border_color="#e2e8f0",
+            border_width=1,
+            corner_radius=10,
+            height=40,
+            font=("Helvetica", 13),
+            text_color="#2d3748",
+        )
+        self.password_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
 
-        tk.Label(self.inner_container, text="Role", bg="white", fg="black").pack(anchor="w")
-        self.role_choice = OptionMenu(self.inner_container, self.role_var, "Customer", "Bar Owner", "City Council", "Police Officer")
-        self.role_choice.pack(fill="x", pady=(0, 10))
+        self.toggle_button = ctk.CTkButton(
+            pwd_row,
+            image=self.show_password_image,
+            text="",
+            fg_color="white",
+            hover_color="#f0f4f8",
+            border_width=1,
+            border_color="#e2e8f0",
+            corner_radius=10,
+            width=40,
+            height=40,
+            command=self.toggle_password
+        )
+        self.toggle_button.pack(side="right")
 
-        self.toggle_button = tk.Button(self.inner_container, image=self.show_password_image, command=self.toggle_password)
-        self.toggle_button.pack()
+        # Confirm Password
+        self._build_label("Confirm Password")
+        self.confirm_password_entry = self._build_entry(self.confirmPwd_var, show="*")
 
-        self.primaryButton.config(text="Create Account", command=self.on_register)
-        self.secondaryButton.config(text="Login", command=lambda: self.controller.nav.show("Login"))
+        # Role dropdown
+        self._build_label("Role")
+        self.role_choice = ctk.CTkOptionMenu(
+            self.inner_container,
+            variable=self.role_var,
+            values=["Customer", "Bar Owner", "City Council", "Police Officer"],
+            fg_color="white",
+            button_color="#4da6ff",
+            button_hover_color="#3d96ef",
+            dropdown_fg_color="white",
+            dropdown_hover_color="#f0f4f8",
+            dropdown_text_color="#2d3748",
+            text_color="#2d3748",
+            corner_radius=10,
+            height=40,
+            font=("Helvetica", 13),
+        )
+        self.role_choice.pack(fill="x", pady=(0, 4))
+
+        self.primaryButton.configure(
+            text="Create Account",
+            command=self.on_register
+        )
+        self.secondaryButton.configure(
+            text="Login",
+            command=lambda: self.controller.nav.show("Login")
+        )
 
     def on_register(self):
         self.controller.auth.register(
