@@ -130,7 +130,7 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Owner")
+        self.nav.show("Login")
 
         self.current_user: str | None = None
 
@@ -158,41 +158,14 @@ class Controller:
 
     def load_bars_from_json(self) -> list[dict]:
         bars = self.model.load_bars()
+
         items: list[dict] = []
+
         for b in bars:
             items.append({
                 "id": b.id,
                 "name": b.name,
-                "address": b.address,
-                "district": b.district,  
+                "address": b.address
             })
+
         return items
-
-    def get_all_districts(self) -> list[str]:
-        """Returns district names in order from bars.json."""
-        try:
-            import json, os
-            bars_file = os.path.join('Json Data', 'bars.json')
-            with open(bars_file, "r") as f:
-                data = json.load(f)
-            districts = [d.get("name") for d in data.get("districts", []) if d.get("name")]
-            return districts
-        except Exception:
-            return []
-
-    def load_bars_by_district(self, district: str) -> list[dict]:
-        """Returns bars filtered by district."""
-        all_bars = self.load_bars_from_json()
-        return [b for b in all_bars if b.get("district") == district]
-
-    def get_sensor_data_by_district(self, district: str) -> dict:
-        """
-        Returns sensor readings for a district.
-        Swap placeholders with real sensor reads in Sprint 5.
-        """
-        placeholder = {
-            "District A": {"crowd_density": 72, "air_quality": 45},
-            "District B": {"crowd_density": 30, "air_quality": 110},
-            "District C": {"crowd_density": 55, "air_quality": 78},
-        }
-        return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})

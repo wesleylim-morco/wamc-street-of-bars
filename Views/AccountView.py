@@ -1,14 +1,12 @@
+# Base template for registration and login pages
 import tkinter as tk
 from tkinter import *
-import customtkinter as ctk
 from PIL import Image, ImageTk
-
-ctk.set_appearance_mode("light")
-ctk.set_default_color_theme("blue")
 
 class AccountView(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#f0f4f8")
+
+        super().__init__(parent, bg="white")
         self.controller = controller
 
         self.build_background()
@@ -16,165 +14,152 @@ class AccountView(tk.Frame):
         self.build_ovals()
         self.build_main_area()
 
-        self.hide_password_image = ImageTk.PhotoImage(Image.open("Images/hide_password.png").resize((24, 24)))
-        self.show_password_image = ImageTk.PhotoImage(Image.open("Images/show_password.png").resize((24, 24)))
+        self.hide_password_image = ImageTk.PhotoImage(Image.open("Images/hide_password.png").resize((30, 30)))
+        self.show_password_image = ImageTk.PhotoImage(Image.open("Images/show_password.png").resize((30, 30)))
 
     def build_background(self):
-        self.main_frame = tk.Frame(self, bg="#f0f4f8")
+        self.main_frame = tk.Frame(self, bg="#ffffff")
         self.main_frame.pack(fill="both", expand=True)
 
-    def build_main_area(self):
-        # Scrollable outer frame to handle long content like Register
-        outer = tk.Frame(self.main_frame, bg="#f0f4f8")
-        outer.pack(fill="both", expand=True)
-
-        # Center card
-        self.center_container = ctk.CTkFrame(
-            outer,
-            fg_color="white",
-            corner_radius=20,
-            border_width=1,
-            border_color="#e2e8f0",
-            width=420
+        self.canvas = tk.Canvas(
+            self.main_frame,
+            bg="white",
+            highlightthickness=0
         )
-        self.center_container.pack(pady=40, anchor="n")
+        self.canvas.place(x=0, y=0, relwidth=1, relheight=1)
+        self.after(100, self.draw_background)
 
-        # Logo
-        try:
-            logo_img = Image.open("Images/logo.png").convert("RGBA").resize((64, 64))
-            self.logo_photo = ImageTk.PhotoImage(logo_img)
-            logo_label = tk.Label(
-                self.center_container,
-                image=self.logo_photo,
-                bg="white"
-            )
-            logo_label.pack(pady=(30, 10))
-        except Exception:
-            tk.Label(
-                self.center_container,
-                text="WAMC",
-                font=("Helvetica", 20, "bold"),
-                fg="#4da6ff",
-                bg="white"
-            ).pack(pady=(30, 10))
+        self.main_frame.bind("<Configure>", lambda e: self.draw_background())
 
-        # Title
+        
+    def draw_background(self):
+        self.canvas.delete("all")
+
+        w = self.main_frame.winfo_width()
+        h = self.main_frame.winfo_height()
+
+        if w < 10 or h < 10:
+            self.after(50, self.draw_background)
+            return
+        
+        self.canvas.create_oval(
+            -300, -300,
+            400, 400,
+            fill="#1565C0",
+            outline=""
+        )
+        self.canvas.create_oval(
+            w - 400, h - 400,
+            w + 200, h + 200,
+            fill="#64B5f6",
+            outline=""
+        )
+
+        # "WA" text on the left side
+        self.canvas.create_text(
+        w * 0.26,  
+        h * 0.5,   
+        text="WA",
+        fill="#D6ECFF",
+        font=("Helvetica", 180, "bold"),
+        anchor="center"
+    )
+    
+        # "MC" text on the right side
+        self.canvas.create_text(
+            w * 0.73,  
+            h * 0.5,   
+            text="MC",
+            fill="#D6ECFF",
+            font=("Helvetica", 180, "bold"),
+            anchor="center"
+        )
+
+    def build_main_area(self):
+        self.center_container = tk.Frame(
+            self.main_frame,
+            bg="#FFFFFF",
+            width= 600,
+            height=500,
+            relief="solid",
+            borderwidth=1
+        )
+        self.center_container.place(relx=0.5, rely=0.50, anchor="center")
+       
+
         self.title_label = tk.Label(
             self.center_container,
-            text="",
-            font=("Helvetica", 22, "bold"),
-            bg="white",
-            fg="#2d3748"
-        )
-        self.title_label.pack(pady=(0, 4))
+            bg="#ffffff",
+            fg="#2196f3",
+            font=("Helvetica", 18, "bold")
+            )
+        self.title_label.pack(pady=(0, 10))
 
-        # Subtitle
         self.subtitle_label = tk.Label(
             self.center_container,
-            text="",
-            font=("Helvetica", 13),
             bg="white",
-            fg="#718096"
+            fg="#78909C",
+            font=("Helvetica", 20, "bold")
         )
-        self.subtitle_label.pack(pady=(0, 24))
+        self.subtitle_label.pack(pady=(0, 30))
 
-        # Inner container for fields
-        self.inner_container = tk.Frame(
+# Container for Text Fields and Labels
+        self.inner_container = tk.Frame(self.center_container, bg="white")
+        self.inner_container.pack(pady=(0, 10))
+
+# Both Buttons
+        self.primaryButton = tk.Button(
             self.center_container,
-            bg="white",
-            width=356
+            text="test",
+            font=("Times New Roman", 14, "bold"),
+            bg="#2196F3",
+            fg="#ffffff",
+            activebackground="#1976D2",
+            activeforeground="#ffffff",
+            relief="flat",
+            bd=0,
+            cursor="hand2",
         )
-        self.inner_container.pack(fill="x", padx=32, pady=(0, 10))
-        self.inner_container.pack_propagate(False)
+        self.primaryButton.pack(fill="x", ipady=12, pady=(10, 0))
 
-        # Primary button
-        self.primaryButton = ctk.CTkButton(
+        self.secondaryButton = tk.Button(
             self.center_container,
-            text="",
-            fg_color="#4da6ff",
-            hover_color="#3d96ef",
-            text_color="white",
-            corner_radius=10,
-            height=44,
-            font=("Helvetica", 14, "bold"),
+            text="test",
+            font=("Times New Roman", 14, "bold"),
+            bg="#2196F3",
+            fg="#ffffff",
+            activebackground="#1976D2",
+            activeforeground="#ffffff",
+            relief="flat",
+            bd=0,
+            cursor="hand2",
         )
-        self.primaryButton.pack(fill="x", padx=32, pady=(8, 0))
-
-        # Divider
-        divider_frame = tk.Frame(self.center_container, bg="white")
-        divider_frame.pack(fill="x", padx=32, pady=(12, 0))
-        tk.Frame(divider_frame, bg="#e2e8f0", height=1).pack(
-            side="left", fill="x", expand=True, pady=8
-        )
-        tk.Label(
-            divider_frame,
-            text=" or ",
-            fg="#a0aec0",
-            bg="white",
-            font=("Helvetica", 11)
-        ).pack(side="left")
-        tk.Frame(divider_frame, bg="#e2e8f0", height=1).pack(
-            side="left", fill="x", expand=True, pady=8
-        )
-
-        # Secondary button
-        self.secondaryButton = ctk.CTkButton(
-            self.center_container,
-            text="",
-            fg_color="white",
-            hover_color="#f0f4f8",
-            text_color="#4da6ff",
-            corner_radius=10,
-            height=44,
-            border_width=1,
-            border_color="#4da6ff",
-            font=("Helvetica", 14, "bold"),
-        )
-        self.secondaryButton.pack(fill="x", padx=32, pady=(0, 30))
-
+        self.secondaryButton.pack(fill="x", ipady=12, pady=(10, 0))
+        
     def clear_inner(self):
         for w in self.inner_container.winfo_children():
             w.destroy()
-        # Reset height so it grows with content
-        self.inner_container.pack_propagate(True)
-
-    def _build_label(self, text):
-        tk.Label(
-            self.inner_container,
-            text=text,
-            font=("Helvetica", 12, "bold"),
-            fg="#4a5568",
-            bg="white"
-        ).pack(anchor="w", pady=(8, 2))
-
-    def _build_entry(self, textvariable, show=""):
-        entry = ctk.CTkEntry(
-            self.inner_container,
-            textvariable=textvariable,
-            show=show,
-            fg_color="white",
-            border_color="#e2e8f0",
-            border_width=1,
-            corner_radius=10,
-            height=40,
-            font=("Helvetica", 13),
-            text_color="#2d3748",
-        )
-        entry.pack(fill="x", pady=(0, 4))
-        return entry
 
     def toggle_password(self):
         if self.password_entry.cget("show") == "*":
-            self.password_entry.configure(show="")
+            self.password_entry.config(show="")
+
             try:
-                self.confirm_password_entry.configure(show="")
+                self.confirm_password_entry.config(show="")
             except AttributeError:
                 pass
-            self.toggle_button.configure(image=self.hide_password_image)
+            self.toggle_button.config(text="Hide Password", image=self.hide_password_image)
+            
         else:
-            self.password_entry.configure(show="*")
-            try:
-                self.confirm_password_entry.configure(show="*")
+            self.password_entry.config(show="*")
+            try: 
+                self.confirm_password_entry.config(show="*")
             except AttributeError:
                 pass
-            self.toggle_button.configure(image=self.show_password_image)
+            self.toggle_button.config(text="Show Password", image=self.show_password_image)
+            
+    def split_background(self):
+        pass
+
+    def build_ovals(self):
+        pass
