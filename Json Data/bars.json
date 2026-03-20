@@ -1,55 +1,54 @@
 {
-    "districts": [
-        {
-            "name": "District A",
-            "bars": [
-                {
-                    "id": 1,
-                    "name": "The Neon Lounge",
-                    "address": "Street of Bars #12",
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                },
-                {
-                    "id": 2,
-                    "name": "Purple Haze Bar",
-                    "address": "Street of Bars #15",
-                    "owner_email": "asdas",
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                }
-            ]
-        },
-        {
-            "name": "District B",
-            "bars": [
-                {
-                    "id": 3,
-                    "name": "Bar 3",
-                    "address": "Street of Bars #16",
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                },
-                {
-                    "id": 4,
-                    "name": "Bar 4",
-                    "address": "Street of Bars #17",
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                }
-            ]
-        },
-        {
-            "name": "District C",
-            "bars": [
-                {
-                    "id": 5,
-                    "name": "Bar 5",
-                    "address": "Street of Bars #18",
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                }
-            ]
-        }
-    ]
+    "bars": [
+    {
+        "id": 1,
+        "name": "The Neon Lounge",
+        "address": "Street of Bars #12",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 2,
+        "name": "Purple Haze Bar",
+        "address": "Street of Bars #15",
+        "owner_email": "asdas",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    },
+    {
+        "id": 3,
+        "name": "Bar 3",
+        "address": "Street of Bars #16",
+        "status_icon": "Unknown",
+        "status": "Unknown"
+    }
+]
 }

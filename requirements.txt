@@ -13,4 +13,3 @@
 
 python>=3.10
 # Pillow
-#customtkinter

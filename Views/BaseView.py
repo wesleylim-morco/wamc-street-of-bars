@@ -1,11 +1,10 @@
-import tkinter as tk
-import customtkinter as ctk
+# Base template for all main dashboards
 
-ctk.set_appearance_mode("light")
-ctk.set_default_color_theme("blue")
+import tkinter as tk
 
 class BaseView(tk.Frame):
     def __init__(self, parent, controller):
+
         super().__init__(parent)
 
         self.controller = controller
@@ -16,128 +15,100 @@ class BaseView(tk.Frame):
         self.build_main_info_area()
 
     def build_main_frame(self):
-        self.main_frame = tk.Frame(self, bg="#f0f4f8")
+        self.main_frame = tk.Frame(self, bg="#ffffff")
         self.main_frame.pack(fill="both", expand=True)
-
+    
     def build_header(self):
-        self.header_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
-        self.header_wrap.pack(fill="x", padx=40, pady=(30, 0))
+        self.header = tk.Frame(self.main_frame, bg="#4da6ff", height=120)
+        self.header.pack(fill="x", padx=40, pady=40)
 
-        self.header = ctk.CTkFrame(
-            self.header_wrap,
-            fg_color="#4da6ff",
-            corner_radius=16,
-            height=120
-        )
-        self.header.pack(fill="x")
-        self.header.pack_propagate(False)
-
-        self.inner = tk.Frame(self.header, bg="#4da6ff")
-        self.inner.pack(fill="both", expand=True, padx=24, pady=16)
-
-        left = tk.Frame(self.inner, bg="#4da6ff")
-        left.pack(side="left", fill="both", expand=True)
-
+        # Labels in header left area
         self.welcome_text = tk.Label(
-            left,
-            text="Hello Dear Guest",
+            self.header,
+            text="Hello Guest",
             fg="white",
-            bg="#4da6ff",
-            font=("Helvetica", 12)
+            bg="#4da6ff"
         )
-        self.welcome_text.pack(anchor="w")
+        self.welcome_text.pack(anchor="w", padx=30, pady=(10, 0))
 
         self.sub_role_label = tk.Label(
-            left,
-            text="",
-            fg="#cce5ff",
-            bg="#4da6ff",
-            font=("Helvetica", 11)
-        )
-        self.sub_role_label.pack(anchor="w", pady=(8, 0))
+            self.header,
+            text="test",
+            fg="white",
+            bg="#4da6ff"
+            )
+        self.sub_role_label.pack(anchor="w", padx=30, pady=(15, 0))
 
         self.role_label = tk.Label(
-            left,
-            text="",
-            fg="white",
-            bg="#4da6ff",
-            font=("Helvetica", 22, "bold")
+            self.header,
+            text="test",
+            fg="white", 
+            bg="#4da6ff"
         )
-        self.role_label.pack(anchor="w")
+        self.role_label.pack(anchor="w", padx=30)
 
-        right = tk.Frame(self.inner, bg="#4da6ff")
-        right.pack(side="right", anchor="se")
-
-        self.map_button = ctk.CTkButton(
-            right,
+        # Map Button
+        self.map_button = tk.Button(
+            self.header,
             text="Crowdedness Map",
-            fg_color="#1e88e5",
-            hover_color="#1669c1",
-            text_color="white",
-            corner_radius=12,
-            height=36,
-            border_width=1,
-            border_color="#90caf9",
-            font=("Helvetica", 12),
+            fg="white",
+            bg="#1e88e5",
+            cursor="hand2",
+            relief="flat",
+            pady=8,
+            padx=15,
+            borderwidth=0,
+            highlightthickness=0,
+            activebackground="#1669c1",
+            activeforeground="white",
             command=lambda: self.controller.nav.route("Map")
         )
-        self.map_button.pack(anchor="e")
+        self.map_button.pack(anchor="e", padx=30, pady=(0, 10))
 
     def build_subtitle(self):
-        self.subtitle_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
-        self.subtitle_wrap.pack(fill="x", padx=40, pady=(16, 0))
-
-        self.subtitle_card = ctk.CTkFrame(
-            self.subtitle_wrap,
-            fg_color="white",
-            corner_radius=12,
-            border_width=1,
-            border_color="#e2e8f0"
-        )
-        self.subtitle_card.pack(fill="x")
+        self.subtitle_frame = tk.Frame(
+            self.main_frame,
+            bg="#ffffff",
+            relief="solid",
+            borderwidth=1
+            )
+        self.subtitle_frame.pack(fill="x", padx=40, pady=(0, 30))
 
         self.subtitle_label = tk.Label(
-            self.subtitle_card,
-            text="",
+            self.subtitle_frame,
+            text="Label",
+            # font=self.subtitle_font,
             fg="#5a6c7d",
-            bg="white",
-            font=("Helvetica", 12),
-            pady=10
-        )
-        self.subtitle_label.pack()
+            bg="white"
+            )
+        self.subtitle_label.pack(pady=2, padx=30)
 
     def build_main_info_area(self):
         self.main_container = tk.Frame(self.main_frame, bg="#f0f4f8")
-        self.main_container.pack(fill="both", expand=True, padx=40, pady=20)
-
-    def hide_subtitle(self):
-        """Hides the entire subtitle bar."""
-        self.subtitle_wrap.pack_forget()
-
+        self.main_container.pack(fill="both", expand=True, padx=40, pady=(0, 40))
+        
     def build_sidebar(self) -> None:
-        self.sidebar = ctk.CTkFrame(
+        self.sidebar = tk.Frame(
             self.main_frame,
-            fg_color="white",
-            corner_radius=16,
-            border_width=1,
-            border_color="#e2e8f0",
-            width=320
+            bg="white",
+            width=320,
+            relief="solid",
+            borderwidth=1
         )
         self.sidebar.pack(side="right", fill="y")
-
+        
         title = tk.Label(
             self.sidebar,
             text="Understanding the Data",
             fg="#2d3748",
-            bg="white",
-            font=("Helvetica", 13, "bold")
+            bg="white"
         )
         title.pack(anchor="w", padx=20, pady=(25, 20))
 
     def clear_main(self):
         for w in self.main_container.winfo_children():
             w.destroy()
-
+    
     def on_show(self):
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
