@@ -36,7 +36,7 @@ class CrowdednessMapView(BaseView):
             pass
 
         self.back_btn = ctk.CTkButton(
-            self.header,
+            self.inner,
             text="← Back",
             font=("Arial", 11),
             fg_color="#334155",
@@ -51,27 +51,12 @@ class CrowdednessMapView(BaseView):
         
 
         self.update_label = tk.Label(
-            self.header,
+            self.inner,
             text=self.last_text,
             font=("Arial", 11),
             bg="#1e293b",
             fg="#c4b5fd",
         )
-        self.update_label.pack(side=tk.RIGHT, padx=(0, 10), pady=10)
-
-        self.back_btn = tk.Button(
-            self.header,
-            text="← Back",
-            font=("Arial", 11),
-            bg="#334155",
-            fg="white",
-            relief=tk.FLAT,
-            padx=10,
-            pady=6,
-            cursor="hand2",
-            command=self.on_back_clicked
-        )
-        self.back_btn.pack(side=tk.RIGHT, padx=(10, 5), pady=10)
         self.update_label.pack(side=tk.RIGHT, padx=(0, 10), pady=10)
 
         # Main body configurations
