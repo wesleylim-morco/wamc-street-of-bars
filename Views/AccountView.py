@@ -1,5 +1,4 @@
 import tkinter as tk
-from tkinter import *
 import customtkinter as ctk
 from PIL import Image, ImageTk
 
@@ -12,8 +11,6 @@ class AccountView(tk.Frame):
         self.controller = controller
 
         self.build_background()
-        # self.split_background()
-        self.build_ovals()
         self.build_main_area()
 
         self.hide_password_image = ImageTk.PhotoImage(Image.open("Images/hide_password.png").resize((24, 24)))
