@@ -252,34 +252,45 @@ class CustomerView(BaseView):
     def open_request_popup(self):
         popup = tk.Toplevel(self)
         popup.title("Request New Bar")
-        popup.geometry("400x450")
+        popup.geometry("420x430")
         popup.configure(bg="white")
+        popup.resizable(False, False)
 
-        # Title
         tk.Label(
             popup,
-            text = "Request New Bar",
-            bg = "white",
-            fg = "#2d3748",
-            font=("Helvetica", 14, "bold")
-        ).pack(pady=20, padx=20)
+            text="Request New Bar",
+            bg="white",
+            fg="#2d3748",
+            font=("Helvetica", 16, "bold")
+        ).pack(pady=(20, 20))
 
-        # Adding Bar name
         tk.Label(
             popup,
-            text = "Bar name",
-            bg = "white"
-        ).pack(anchor="w", padx=30)
+            text="Bar Name",
+            bg="white",
+            fg="#2d3748",
+            font=("Helvetica", 11, "bold")
+        ).pack(anchor="w", padx=40)
 
-        bar_name_entry = tk.Entry(popup, width=30)
-        bar_name_entry.pack(pady=5)
+        bar_name_entry = tk.Entry(
+            popup,
+            width=32,
+            font=("Helvetica", 11),
+            bg="white",
+            fg="black",
+            insertbackground="black"
+        )
+        bar_name_entry.pack(padx=40, pady=(5, 15), ipady=6)
 
-        # -----------------------
-        # District Dropdown
-        # -----------------------
-        tk.Label(popup, text="District", bg="white").pack(anchor="w", padx=30)
-        district_var = tk.StringVar()
-        district_var.set("District A")
+        tk.Label(
+            popup,
+            text="District",
+            bg="white",
+            fg="#2d3748",
+            font=("Helvetica", 11, "bold")
+        ).pack(anchor="w", padx=40)
+
+        district_var = tk.StringVar(value="District A")
 
         district_menu = tk.OptionMenu(
             popup,
@@ -288,31 +299,49 @@ class CustomerView(BaseView):
             "District B",
             "District C"
         )
-        district_menu.pack(pady=5)
+        district_menu.pack(padx=40, pady=(5, 15))
 
-        # -----------------------
-        # Description
-        # -----------------------
-        tk.Label(popup, text="Description", bg="white").pack(anchor="w", padx=30)
-        description_text = tk.Text(popup, height=5, width=30)
-        description_text.pack(pady=5)
+        tk.Label(
+            popup,
+            text="Description",
+            bg="white",
+            fg="#2d3748",
+            font=("Helvetica", 11, "bold")
+        ).pack(anchor="w", padx=40)
 
-        # -----------------------
-        # Submit Button
-        # -----------------------
-        tk.Button(
+        description_text = tk.Text(
+            popup,
+            height=6,
+            width=32,
+            font=("Helvetica", 11),
+            bg="white",
+            fg="black",
+            insertbackground="black"
+        )
+        description_text.pack(padx=40, pady=(5, 20))
+
+        submit_btn = tk.Button(
             popup,
             text="Submit Request",
             bg="#4A90E2",
-            fg="white",
+            fg="black",
+            activebackground="#357ABD",
+            activeforeground="black",
             font=("Helvetica", 11, "bold"),
+            relief="solid",
+            bd=1,
+            padx=12,
+            pady=8,
             command=lambda: self.submit_request(
                 bar_name_entry.get(),
                 district_var.get(),
-                description_text.get("1.0", tk.END),
+                description_text.get("1.0", tk.END).strip(),
                 popup
             )
-        ).pack(pady=20)
+        )
+        submit_btn.pack(pady=15)
+
+
 
     def submit_request(self, bar_name, district, description, popup):
         print("REQUEST:")
