@@ -234,6 +234,96 @@ class CustomerView(BaseView):
         )
         self.air_value_label.pack(anchor="w")
 
+        # --------------------------
+        #Request For creation of Bar
+        request_btn =tk.Button(
+            self.info_box,
+            text = "Request New Bar",
+            bg = "#4A90E2",
+            fg = "white",
+            font = ("Helvetica", 11, "bold"),
+            relief = "flat",
+            padx = 10,
+            pady = 8,
+            command = self.open_request_popup
+        )
+        request_btn.pack(pady=20, padx=20, fill="x")
+
+    def open_request_popup(self):
+        popup = tk.Toplevel(self)
+        popup.title("Request New Bar")
+        popup.geometry("400x450")
+        popup.configure(bg="white")
+
+        # Title
+        tk.Label(
+            popup,
+            text = "Request New Bar",
+            bg = "white",
+            fg = "#2d3748",
+            font=("Helvetica", 14, "bold")
+        ).pack(pady=20, padx=20)
+
+        # Adding Bar name
+        tk.Label(
+            popup,
+            text = "Bar name",
+            bg = "white"
+        ).pack(anchor="w", padx=30)
+
+        bar_name_entry = tk.Entry(popup, width=30)
+        bar_name_entry.pack(pady=5)
+
+        # -----------------------
+        # District Dropdown
+        # -----------------------
+        tk.Label(popup, text="District", bg="white").pack(anchor="w", padx=30)
+        district_var = tk.StringVar()
+        district_var.set("District A")
+
+        district_menu = tk.OptionMenu(
+            popup,
+            district_var,
+            "District A",
+            "District B",
+            "District C"
+        )
+        district_menu.pack(pady=5)
+
+        # -----------------------
+        # Description
+        # -----------------------
+        tk.Label(popup, text="Description", bg="white").pack(anchor="w", padx=30)
+        description_text = tk.Text(popup, height=5, width=30)
+        description_text.pack(pady=5)
+
+        # -----------------------
+        # Submit Button
+        # -----------------------
+        tk.Button(
+            popup,
+            text="Submit Request",
+            bg="#4A90E2",
+            fg="white",
+            font=("Helvetica", 11, "bold"),
+            command=lambda: self.submit_request(
+                bar_name_entry.get(),
+                district_var.get(),
+                description_text.get("1.0", tk.END),
+                popup
+            )
+        ).pack(pady=20)
+
+    def submit_request(self, bar_name, district, description, popup):
+        print("REQUEST:")
+        print("Bar Name:", bar_name)
+        print("District:", district)
+        print("Description:", description)
+
+        popup.destroy()
+
+        #---------------
+
     # -----------------------
     # Sensor panel update
     # -----------------------
