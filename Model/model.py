@@ -3,6 +3,39 @@ import os
 import json
 from typing import Any, Dict, Optional
 
+class LanguageModel:
+    """Loads and caches translation strings from Json Data/languages.json."""
+
+    def __init__(self, base_dir: str | None = None):
+        if base_dir is None:
+            base_dir = os.path.dirname(os.path.dirname(__file__))
+        self.base_dir = base_dir
+        self.lang_file = os.path.join(base_dir, "Json Data", "languages.json")
+        self._cache: dict | None = None
+
+    def load(self) -> dict:
+        if self._cache is not None:
+            return self._cache
+
+        try:
+            with open(self.lang_file, "r", encoding="utf-8") as f:
+                self._cache = json.load(f)
+        except Exception as e:
+            print(f"Failed to load translations from {self.lang_file}: {e}")
+            self._cache = {}
+        return self._cache
+
+    def get(self, lang: str, section: str, key: str, default: str = "", area: str | None = None) -> str:
+        section_data = self.get_section(lang, section, area)
+        return section_data.get(key, default)
+
+    def get_section(self, lang: str, section: str, area: str | None = None) -> dict:
+        data = self.load()
+        section_data = data.get(lang, {}).get(section, {})
+        if area:
+            section_data = section_data.get(area, {})
+        return section_data or {}
+
 @dataclass
 class Bar:
     id: Any
@@ -30,6 +63,13 @@ class Model:
         self.bars_file = os.path.join('Json Data', 'bars.json')
 
         self.current_user: User | None = None
+        self.languages = LanguageModel()
+
+    def get_translation(self, lang: str, section: str, key: str, default: str = "", area: str | None = None) -> str:
+        return self.languages.get(lang, section, key, default, area)
+
+    def get_translations_section(self, lang: str, section: str, area: str | None = None) -> dict:
+        return self.languages.get_section(lang, section, area)
 
     def authenticate(self, email:str, password:str):
         email = (email or "").strip().lower()

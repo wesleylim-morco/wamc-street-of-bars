@@ -8,9 +8,21 @@ class CustomerView(BaseView):
 
         print("Customer Loaded")
 
-        self.sub_role_label.config(text="Discover")
-        self.role_label.config(text="Bars")
-        self.subtitle_label.config(text="Live traffic and air quality data to plan your perfect evening")
+        self.lang_section = "customer"
+
+        self.sub_role_label.config(
+            text=self.controller.t("customer", "sub_role", "Discover")
+        )
+        self.role_label.config(
+            text=self.controller.t("customer", "role", "Bars")
+        )
+        self.subtitle_label.config(
+            text=self.controller.t(
+                "customer",
+                "subtitle",
+                "Live traffic and air quality data to plan your perfect evening",
+            )
+        )
 
         self.clear_main()
 
@@ -69,13 +81,17 @@ class CustomerView(BaseView):
         )
         info_box.pack(side="right", fill="y")
 
-        title = tk.Label(
+        self.sidebar_title_label = tk.Label(
             info_box,
-            text="Understanding the Data",
+            text=self.controller.t(
+                "customer",
+                "info_title",
+                "Understanding the Data",
+            ),
             fg="#2d3748",
             bg="white"
         )
-        title.pack(anchor="w", padx=20, pady=(25, 20))
+        self.sidebar_title_label.pack(anchor="w", padx=20, pady=(25, 20))
 
         item_1 = tk.Frame(info_box, bg="white")
         item_1.pack(fill="x", padx=20, pady=(0, 20))
@@ -86,17 +102,26 @@ class CustomerView(BaseView):
         text_frame_1 = tk.Frame(item_1, bg="white")
         text_frame_1.pack(side="left", fill="x", expand=True)
 
-        title_label_1 = tk.Label(text_frame_1, text="Traffic Flow", fg="#2d3748", bg="white")
-        title_label_1.pack(anchor="w")
-
-        desc_label_1 = tk.Label(
+        self.sidebar_traffic_title = tk.Label(
             text_frame_1,
-            text="Distance proxy from sensors indicates \ncrowd density",
+            text=self.controller.t("customer", "traffic_flow_title", "Traffic Flow"),
+            fg="#2d3748",
+            bg="white",
+        )
+        self.sidebar_traffic_title.pack(anchor="w")
+
+        self.sidebar_traffic_desc = tk.Label(
+            text_frame_1,
+            text=self.controller.t(
+                "customer",
+                "traffic_flow_desc",
+                "Distance proxy from sensors indicates \ncrowd density",
+            ),
             fg="#a0aec0",
             bg="white",
             justify="left",
         )
-        desc_label_1.pack(anchor="w")
+        self.sidebar_traffic_desc.pack(anchor="w")
 
         item_2 = tk.Frame(info_box, bg="white")
         item_2.pack(fill="x", padx=20, pady=(0, 20))
@@ -107,17 +132,26 @@ class CustomerView(BaseView):
         text_frame_2 = tk.Frame(item_2, bg="white")
         text_frame_2.pack(side="left", fill="x", expand=True)
 
-        title_label_2 = tk.Label(text_frame_2, text="Air Quality Index", fg="#2d3748", bg="white")
-        title_label_2.pack(anchor="w")
-
-        desc_label_2 = tk.Label(
+        self.sidebar_air_title = tk.Label(
             text_frame_2,
-            text="0-50 Good, 51-100, Moderate, 100+ Poor",
+            text=self.controller.t("customer", "air_quality_title", "Air Quality Index"),
+            fg="#2d3748",
+            bg="white",
+        )
+        self.sidebar_air_title.pack(anchor="w")
+
+        self.sidebar_air_desc = tk.Label(
+            text_frame_2,
+            text=self.controller.t(
+                "customer",
+                "air_quality_desc",
+                "0-50 Good, 51-100, Moderate, 100+ Poor",
+            ),
             fg="#a0aec0",
             bg="white",
             justify="left",
         )
-        desc_label_2.pack(anchor="w")
+        self.sidebar_air_desc.pack(anchor="w")
 
     # -----------------------
     # Cards
@@ -160,7 +194,7 @@ class CustomerView(BaseView):
 
         btn = tk.Button(
             card,
-            text="View Details",
+            text=self.controller.t("customer", "view_details", "View Details"),
             fg="white",
             bg="#4da6ff",
             relief="flat",
@@ -187,7 +221,11 @@ class CustomerView(BaseView):
         if not bars:
             empty = tk.Label(
                 self.cards_container,
-                text="No bars available. Check your bars.json file.",
+                text=self.controller.t(
+                    "customer",
+                    "no_bars",
+                    "No bars available. Check your bars.json file.",
+                ),
                 fg="#2d3748",
                 bg="#f7fafc",
                 justify="left"
@@ -203,4 +241,60 @@ class CustomerView(BaseView):
 
     def open_detailed_window(self, bar):
         print(f"Open details for: {bar.get('name')} ({bar.get('id')})")
+
+    def reload_view(self):
+        # Re-apply translations when language changes
+        self.sub_role_label.config(
+            text=self.controller.t("customer", "sub_role", "Discover")
+        )
+        self.role_label.config(
+            text=self.controller.t("customer", "role", "Bars")
+        )
+        self.subtitle_label.config(
+            text=self.controller.t(
+                "customer",
+                "subtitle",
+                "Live traffic and air quality data to plan your perfect evening",
+            )
+        )
+
+        # Update sidebar labels as well
+        if hasattr(self, "sidebar_title_label"):
+            self.sidebar_title_label.config(
+                text=self.controller.t(
+                    "customer",
+                    "info_title",
+                    "Understanding the Data",
+                )
+            )
+        if hasattr(self, "sidebar_traffic_title"):
+            self.sidebar_traffic_title.config(
+                text=self.controller.t("customer", "traffic_flow_title", "Traffic Flow")
+            )
+        if hasattr(self, "sidebar_traffic_desc"):
+            self.sidebar_traffic_desc.config(
+                text=self.controller.t(
+                    "customer",
+                    "traffic_flow_desc",
+                    "Distance proxy from sensors indicates \ncrowd density",
+                )
+            )
+        if hasattr(self, "sidebar_air_title"):
+            self.sidebar_air_title.config(
+                text=self.controller.t("customer", "air_quality_title", "Air Quality Index")
+            )
+        if hasattr(self, "sidebar_air_desc"):
+            self.sidebar_air_desc.config(
+                text=self.controller.t(
+                    "customer",
+                    "air_quality_desc",
+                    "0-50 Good, 51-100, Moderate, 100+ Poor",
+                )
+            )
+
+        # Reload bars so the 'View Details' buttons refresh language when returning to this view
+        self.reload_bars()
+
+    def on_show(self):
+        super().on_show()
 

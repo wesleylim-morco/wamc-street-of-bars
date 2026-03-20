@@ -1,0 +1,59 @@
+Multi-language support changes (English + Spanish) for Login/Register views:
+
+1) Updated Json Data:
+   - Added all UI strings for login/signup (titles, subtitles, labels, buttons, toggle text) for both en and es.
+   - Added role option translations for signup.
+
+2) Added shared translation loading and language state in AccountView:
+   - Loads "Json Data/languages.json" once into a class cache.
+   - Stores current lang (controller.lang) and updates UI text when language changes.
+   - Persists selected language across views by syncing controller.lang.
+   - Uses on_show hook to refresh text when switching between views.
+
+3) Updated LoginView/RegisterView to use translation strings:
+   - Sets lang_section ("login" or "signup") so AccountView can fetch correct strings.
+   - Moves label creation to instance vars and updates Texts via update_texts().
+   - Update language-specific labels and role menu options when language changes.
+
+4) Controller changes:
+   - Added app-wide `self.lang` state to persist selected language between views.
+
+5) Refactor: translation loading moved into the Model layer:
+   - Added `LanguageModel` in `Model/model.py` to load/cache `Json Data/languages.json`.
+   - Controller now delegates translation lookups to `Model.get_translation()`/`get_translations_section()`.
+   - AccountView now uses controller helpers to fetch section strings (instead of reloading JSON itself).
+
+6) Updated dashboard JSON layout to separate header / sidebar / main areas:
+   - `bar_owner`, `city_council`, and `police` sections now have `header`, `sidebar`, and `main` sub-objects.
+   - View classes were updated to request `area="header"` or `area="main"` when fetching strings.
+
+Fixes:
+- Fixed syntax errors in `BarOwnerView.py`, `CityCouncilView.py`, and `PoliceOfficerView.py` caused by malformed string literals while refactoring.
+- Fixed customer dashboard sidebar labels so they refresh correctly after switching languages (updates sidebar labels on show, and reloads bar cards to reflect the current language).
+
+Files changed:
+- `Json Data/languages.json`
+  - Added `header`/`sidebar`/`main` structure for `bar_owner`, `city_council`, and `police`.
+- `Model/model.py`
+  - Added `LanguageModel` and helper methods for translation lookups; centralizes JSON loading.
+- `Controller/controller.py`
+  - Updated `t()` and section lookups to delegate to model; removed direct JSON handling.
+- `Views/AccountView.py`
+  - Removed local JSON loading; now uses controller helper for translation lookups.
+- `Views/CustomerView.py`
+  - Made sidebar labels instance attributes and refreshed them in `on_show()` so language switching works.
+- `Views/BarOwnerView.py`
+  - Updated translation calls to use `area="header"`/`area="main"` after JSON layout change.
+- `Views/CityCouncilView.py`
+  - Updated translation calls to use `area="header"`/`area="main"` after JSON layout change.
+- `Views/PoliceOfficerView.py`
+  - Updated translation calls to use `area="header"`/`area="main"` after JSON layout change.
+- `LANGUAGE_CHANGELOG.txt`
+  - Added file list and details of changes made.
+
+Notes:
+- Language toggles now keep the selected language active when navigating between Login and Register.
+- Login/register success and error messages now use the translations file (JSON) for all displayed text.
+- Dashboard UI text (welcome note, map button, and section headers) now uses translations via controller-level helper.
+- Customer/owner/city/police views now load their own translated labels when the language changes.
+- If the app is extended with more views, they can inherit from BaseView/AccountView and use `lang_section` + `update_language_specific` to participate in translations.

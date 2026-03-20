@@ -20,8 +20,8 @@ class AuthController:
 
         if not user:
             messagebox.showerror(
-                "Login Error", 
-                "Invalid email or password"
+                self.app.t("common", "login_error_title", "Login Error"),
+                self.app.t("common", "login_error_message", "Invalid email or password"),
             )
             print("Invalid email or password, or fail")
             return
@@ -35,14 +35,18 @@ class AuthController:
             "police officer": "Police"
         }
 
-        message = "\n".join([
-            "Login successful.",
-            "",
-            f"Email: {email.strip()}",
-            f"Role: {role.strip()}",
-        ])
-        
-        messagebox.showinfo(title="Login Successful", message=message)
+        template = self.app.t(
+            "common",
+            "login_success_message",
+            "Login successful.\n\nEmail: {email}\nRole: {role}"
+        )
+
+        message = template.format(email=email.strip(), role=role.strip())
+
+        messagebox.showinfo(
+            title=self.app.t("common", "login_success_title", "Login Successful"),
+            message=message,
+        )
 
         page = routes.get(role)
         if not page:
@@ -56,23 +60,37 @@ class AuthController:
         if not result.ok:
             if result.field_errors:
                 lines = [f"{k}: {v}" for k, v in result.field_errors.items()]
-                messagebox.showerror("Registration Error", "\n".join(lines))
+                messagebox.showerror(
+                    self.app.t("common", "registration_error_title", "Registration Error"),
+                    "\n".join(lines),
+                )
 
             messagebox.showerror(
-                "Registration Error", 
-                result.form_error or "Registration failed"
+                self.app.t("common", "registration_error_title", "Registration Error"),
+                result.form_error or self.app.t(
+                    "common",
+                    "registration_error_message",
+                    "Registration failed",
+                ),
             )
             return False
         
-        message = "\n".join([
-            "Account created successfully.",
-            "",
-            f"Name: {username.strip()}",
-            f"Email: {email.strip()}",
-            f"Role: {role.strip()}",
-        ])
+        template = self.app.t(
+            "common",
+            "account_created_message",
+            "Account created successfully.\n\nName: {name}\nEmail: {email}\nRole: {role}",
+        )
+
+        message = template.format(
+            name=username.strip(),
+            email=email.strip(),
+            role=role.strip(),
+        )
         
-        messagebox.showinfo(title="Account Created", message=message)
+        messagebox.showinfo(
+            title=self.app.t("common", "account_created_title", "Account Created"),
+            message=message,
+        )
 
         self.app.nav.route("Login")
         return True
@@ -123,6 +141,9 @@ class Controller:
         self.container = container
         self.model = Model()
 
+        # Application-wide language state
+        self.lang = "en"
+
         self.nav = NavigationController(self)
         self.auth = AuthController(self)
 
@@ -130,9 +151,15 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Login")
+        self.nav.show("Customer")
 
         self.current_user: str | None = None
+
+    def t(self, section: str, key: str, default: str = "", area: str | None = None) -> str:
+        return self.model.get_translation(self.lang, section, key, default, area)
+
+    def get_section_strings(self, section: str, area: str | None = None) -> dict:
+        return self.model.get_translations_section(self.lang, section, area)
 
     def _register_views(self) -> None:
         pages = {
@@ -153,8 +180,14 @@ class Controller:
     def get_current_user(self):
         user = self.model.current_user
         if user:
-            return f"Hello Dear {user.role.title()} {user.name}"
-        return "Hello Dear Guest"
+            template = self.t(
+                "common",
+                "hello_user",
+                "Hello Dear {role} {name}"
+            )
+            return template.format(role=user.role.title(), name=user.name)
+
+        return self.t("common", "hello_guest", "Hello Dear Guest")
 
     def load_bars_from_json(self) -> list[dict]:
         bars = self.model.load_bars()

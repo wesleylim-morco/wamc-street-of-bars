@@ -16,16 +16,25 @@ class CrowdednessMapView(BaseView):
         # Header Configurations
         self.header.config(bg="#1e293b", height=80)
         self.header.pack_propagate(False)
-        self.role_label.config(text="🗺️  Live Bar Crowdedness Map",
-                                font=("Arial", 24, "bold"),
-                                bg="#1e293b",
-                                fg="#e0e7ff"
-                                )
+        self.role_label.config(
+            text=self.controller.t(
+                "map",
+                "header_title",
+                "🗺️  Live Bar Crowdedness Map",
+            ),
+            font=("Arial", 24, "bold"),
+            bg="#1e293b",
+            fg="#e0e7ff",
+        )
         self.role_label.pack(side=tk.LEFT, padx=20, pady=10)
 
-        self.last_text = "Last updated: --:--:--"
+        self.last_text = self.controller.t("map", "last_updated", "Last updated: {time}").format(
+            time="--:--:--"
+        )
         try:
-            self.last_text = f"Last updated: {self.model.last_update.strftime('%H:%M:%S')}"
+            self.last_text = self.controller.t("map", "last_updated", "Last updated: {time}").format(
+                time=self.model.last_update.strftime("%H:%M:%S")
+            )
         except Exception:
             pass
 
@@ -39,7 +48,7 @@ class CrowdednessMapView(BaseView):
 
         self.back_btn = tk.Button(
             self.header,
-            text="← Back",
+            text=self.controller.t("map", "back", "← Back"),
             font=("Arial", 11),
             bg="#334155",
             fg="white",
@@ -75,15 +84,43 @@ class CrowdednessMapView(BaseView):
         self.sidebar_frame.pack_propagate(False)
 
         # Sidebar legend Label
-        tk.Label(self.sidebar_frame, text="📊 Crowdedness Levels").pack()
+        tk.Label(
+            self.sidebar_frame,
+            text=self.controller.t("map", "crowdedness_levels_title", "📊 Crowdedness Levels"),
+        ).pack()
 
         # Sidebar legend columns
         crowd_levels = {
-        "empty": {"color": "#10b981", "label": "Empty", "range": "0-20%", "icon": "😴"},
-        "quiet": {"color": "#34d399", "label": "Quiet", "range": "20-40%", "icon": "🍃"},
-        "moderate": {"color": "#fbbf24", "label": "Moderate", "range": "40-60%", "icon": "👥"},
-        "busy": {"color": "#fb923c", "label": "Busy", "range": "60-80%", "icon": "🔥"},
-        "packed": {"color": "#ef4444", "label": "Packed", "range": "80-100%", "icon": "🚫"},
+            "empty": {
+                "color": "#10b981",
+                "label": self.controller.t("map", "level_empty", "Empty"),
+                "range": self.controller.t("map", "range_empty", "0-20%"),
+                "icon": "😴",
+            },
+            "quiet": {
+                "color": "#34d399",
+                "label": self.controller.t("map", "level_quiet", "Quiet"),
+                "range": self.controller.t("map", "range_quiet", "20-40%"),
+                "icon": "🍃",
+            },
+            "moderate": {
+                "color": "#fbbf24",
+                "label": self.controller.t("map", "level_moderate", "Moderate"),
+                "range": self.controller.t("map", "range_moderate", "40-60%"),
+                "icon": "👥",
+            },
+            "busy": {
+                "color": "#fb923c",
+                "label": self.controller.t("map", "level_busy", "Busy"),
+                "range": self.controller.t("map", "range_busy", "60-80%"),
+                "icon": "🔥",
+            },
+            "packed": {
+                "color": "#ef4444",
+                "label": self.controller.t("map", "level_packed", "Packed"),
+                "range": self.controller.t("map", "range_packed", "80-100%"),
+                "icon": "🚫",
+            },
         }
 
         for level in crowd_levels.values():
@@ -129,7 +166,7 @@ class CrowdednessMapView(BaseView):
         # Bar List Scroll Area
         tk.Label(
             self.sidebar_frame,
-            text="📍 All Bars",
+            text=self.controller.t("map", "all_bars", "📍 All Bars"),
             font=("Arial", 14, "bold"),
             bg="#1e293b",
             fg="#e0e7ff",
@@ -159,7 +196,26 @@ class CrowdednessMapView(BaseView):
         scrollbar.config(command=mylist.yview)
         
         # Map Area
-        tk.Label(self.map_frame, text="Map").pack()
+        tk.Label(
+            self.map_frame,
+            text=self.controller.t("map", "map_label", "Map"),
+        ).pack()
     
     def on_back_clicked(self):
         self.controller.nav.go_back(fallback="Customer")
+
+    def reload_view(self):
+        # Update any language-dependent labels
+        self.role_label.config(
+            text=self.controller.t(
+                "map",
+                "header_title",
+                "🗺️  Live Bar Crowdedness Map",
+            )
+        )
+        self.back_btn.config(text=self.controller.t("map", "back", "← Back"))
+        self.update_label.config(
+            text=self.controller.t("map", "last_updated", "Last updated: {time}").format(
+                time=getattr(self.model, "last_update", "--:--:--")
+            )
+        )

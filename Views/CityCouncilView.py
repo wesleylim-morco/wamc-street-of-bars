@@ -7,8 +7,57 @@ class CityCouncilView(BaseView):
 
         print("City Council Loaded")
 
-        self.sub_role_label.config(text="Smart City")
-        self.role_label.config(text="City Council")
-        self.subtitle_label.config(text="Monitor occupancy and lighting levels across all registered venues")
+        self.lang_section = "city_council"
+
+        self.sub_role_label.config(
+            text=self.controller.t(
+                "city_council",
+                "sub_role",
+                "Smart City",
+                area="header",
+            )
+        )
+        self.role_label.config(
+            text=self.controller.t(
+                "city_council",
+                "role",
+                "City Council",
+                area="header",
+            )
+        )
+        self.subtitle_label.config(
+            text=self.controller.t(
+                "city_council",
+                "subtitle",
+                "Monitor occupancy and lighting levels across all registered venues",
+                area="main",
+            )
+        )
 
         self.clear_main()
+
+    def reload_view(self):
+        self.sub_role_label.config(
+            text=self.controller.t(
+                "city_council",
+                "sub_role",
+                "Smart City",
+                area="header",
+            )
+        )
+        self.role_label.config(
+            text=self.controller.t(
+                "city_council",
+                "role",
+                "City Council",
+                area="header",
+            )
+        )
+        self.subtitle_label.config(
+            text=self.controller.t(
+                "city_council",
+                "subtitle",
+                "Monitor occupancy and lighting levels across all registered venues",
+                area="main",
+            )
+        )

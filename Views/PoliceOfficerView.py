@@ -7,8 +7,57 @@ class PoliceOfficerView(BaseView):
 
         print("Police Officer Loaded")
 
-        self.sub_role_label.config(text="Smart City")
-        self.role_label.config(text="Police Surveillance")
-        self.subtitle_label.config(text="Live camera inventory, alert triage, and quick actions for Street of Bars")
+        self.lang_section = "police"
+
+        self.sub_role_label.config(
+            text=self.controller.t(
+                "police",
+                "sub_role",
+                "Smart City",
+                area="header",
+            )
+        )
+        self.role_label.config(
+            text=self.controller.t(
+                "police",
+                "role",
+                "Police Surveillance",
+                area="header",
+            )
+        )
+        self.subtitle_label.config(
+            text=self.controller.t(
+                "police",
+                "subtitle",
+                "Live camera inventory, alert triage, and quick actions for Street of Bars",
+                area="main",
+            )
+        )
 
         self.clear_main()
+
+    def reload_view(self):
+        self.sub_role_label.config(
+            text=self.controller.t(
+                "police",
+                "sub_role",
+                "Smart City",
+                area="header",
+            )
+        )
+        self.role_label.config(
+            text=self.controller.t(
+                "police",
+                "role",
+                "Police Surveillance",
+                area="header",
+            )
+        )
+        self.subtitle_label.config(
+            text=self.controller.t(
+                "police",
+                "subtitle",
+                "Live camera inventory, alert triage, and quick actions for Street of Bars",
+                area="main",
+            )
+        )

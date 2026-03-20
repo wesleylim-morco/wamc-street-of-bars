@@ -109,6 +109,25 @@ class BaseView(tk.Frame):
         for w in self.main_container.winfo_children():
             w.destroy()
     
+    def reload_view(self):
+        """Subclass hook for reloading view-specific text and data."""
+        pass
+
     def on_show(self):
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
+
+        # Update shared UI strings when language changes.
+        if hasattr(self, "map_button") and self.map_button.winfo_exists():
+            self.map_button.config(
+                text=self.controller.t("common", "crowdedness_map", "Crowdedness Map")
+            )
+
+        if hasattr(self, "subtitle_label") and self.subtitle_label.winfo_exists():
+            # Some subclasses may update subtitle themselves; this is a safe no-op.
+            self.subtitle_label.config(
+                text=self.controller.t("common", "subtitle", self.subtitle_label.cget("text"))
+            )
+
+        # View-specific translations/data reload hook
+        self.reload_view()
