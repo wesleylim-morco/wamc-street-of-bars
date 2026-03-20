@@ -31,7 +31,7 @@ class CrowdednessMapView(BaseView):
             pass
 
         self.back_btn = ctk.CTkButton(
-            self.inner,
+            self.header,
             text="← Back",
             font=("Arial", 11),
             fg_color="#334155",
