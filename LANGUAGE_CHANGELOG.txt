@@ -37,6 +37,15 @@ Files changed:
 - `Model/model.py`
   - Added `LanguageModel` and helper methods for translation lookups; centralizes JSON loading.
 - `Controller/controller.py`
+  - Added `set_language(lang)` and `t()` for centralized language switching.
+  - `NavigationController.show` now calls `frame.on_show()` and `frame.set_language()` when appropriate.
+- `Views/BaseView.py`
+  - Added top-right EN/ES buttons in header, initialized to match controller language.
+  - Added `set_language`, `_update_language_buttons`, and `reload_view` hook to reduce duplicate on_show logic.
+  - `on_show` now refreshes shared UI text and calls `reload_view`.
+- `Views/CustomerView.py`, `Views/BarOwnerView.py`, `Views/CityCouncilView.py`, `Views/PoliceOfficerView.py`, `Views/CrowdednessMapView.py`
+  - Moved language refresh logic into `reload_view` and removed duplicated `on_show` bodies.
+- `Controller/controller.py`
   - Updated `t()` and section lookups to delegate to model; removed direct JSON handling.
 - `Views/AccountView.py`
   - Removed local JSON loading; now uses controller helper for translation lookups.

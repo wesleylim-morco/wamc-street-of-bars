@@ -48,6 +48,33 @@ class BaseView(tk.Frame):
         self.role_label.pack(anchor="w", padx=30)
 
         # Map Button
+        self.lang_frame = tk.Frame(self.header, bg="#1e293b")
+        self.lang_frame.pack(side=tk.RIGHT, padx=(0, 10), pady=10)
+
+        self.en_button = tk.Button(
+            self.lang_frame,
+            text="EN",
+            width=4,
+            bg="#10b981",
+            fg="white",
+            relief="flat",
+            cursor="hand2",
+            command=lambda: self.set_language("en"),
+        )
+        self.en_button.pack(side=tk.LEFT, padx=(0, 5))
+
+        self.es_button = tk.Button(
+            self.lang_frame,
+            text="ES",
+            width=4,
+            bg="#3b82f6",
+            fg="white",
+            relief="flat",
+            cursor="hand2",
+            command=lambda: self.set_language("es"),
+        )
+        self.es_button.pack(side=tk.LEFT)
+
         self.map_button = tk.Button(
             self.header,
             text="Crowdedness Map",
@@ -109,6 +136,22 @@ class BaseView(tk.Frame):
         for w in self.main_container.winfo_children():
             w.destroy()
     
+    def set_language(self, lang: str):
+        self.controller.set_language(lang)
+        self._update_language_buttons()
+
+    def _update_language_buttons(self):
+        if not hasattr(self, "en_button") or not hasattr(self, "es_button"):
+            return
+
+        current = getattr(self.controller, "lang", "en")
+        if current == "en":
+            self.en_button.config(state="disabled", relief="sunken")
+            self.es_button.config(state="normal", relief="raised")
+        else:
+            self.en_button.config(state="normal", relief="raised")
+            self.es_button.config(state="disabled", relief="sunken")
+
     def reload_view(self):
         """Subclass hook for reloading view-specific text and data."""
         pass
@@ -128,6 +171,8 @@ class BaseView(tk.Frame):
             self.subtitle_label.config(
                 text=self.controller.t("common", "subtitle", self.subtitle_label.cget("text"))
             )
+
+        self._update_language_buttons()
 
         # View-specific translations/data reload hook
         self.reload_view()

@@ -151,7 +151,7 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Customer")
+        self.nav.show("Login")
 
         self.current_user: str | None = None
 
@@ -176,6 +176,24 @@ class Controller:
             frame = view_cls(self.container, controller=self)
             frame.place(relx=0, rely=0, relwidth=1, relheight=1)
             self.frames[name] = frame
+
+    def set_language(self, lang: str):
+        lang = (lang or "").strip().lower()
+        if lang not in ("en", "es"):
+            return
+
+        self.lang = lang
+
+        if self.nav.current_view and self.nav.current_view in self.frames:
+            frame = self.frames[self.nav.current_view]
+            if hasattr(frame, "set_language"):
+                try:
+                    frame.set_language(lang)
+                except Exception:
+                    pass
+
+            if hasattr(frame, "on_show"):
+                frame.on_show()
 
     def get_current_user(self):
         user = self.model.current_user
