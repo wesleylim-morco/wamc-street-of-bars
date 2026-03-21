@@ -8,7 +8,7 @@ class Bar:
     id: Any
     name: str
     address: str
-    district: str = ""  
+    district: str = ""
 
 @dataclass
 class RegistrationResult:
@@ -24,25 +24,24 @@ class User:
 
 class Model:
     def __init__(self):
-
         self.user_file = os.path.join('Json Data', 'users.json')
-
         self.bars: list[Bar] = []
         self.bars_file = os.path.join('Json Data', 'bars.json')
-
         self.current_user: User | None = None
 
-    def authenticate(self, email:str, password:str):
+    def authenticate(self, email: str, password: str):
         email = (email or "").strip().lower()
         password = (password or "").strip()
 
-        try: 
-            with open (self.user_file, "r") as json_file:
+        try:
+            with open(self.user_file, "r") as json_file:
                 users = json.load(json_file)
         except FileNotFoundError:
             print("User file not found")
+            return None
         except json.JSONDecodeError:
             print("User file is invalid JSON")
+            return None
 
         for u in users:
             if (u.get("email") or "").strip().lower() == email:
@@ -55,18 +54,19 @@ class Model:
                     )
                     self.current_user = user
                     return user
-                
+
                 print("Email or password is incorrect")
                 return None
+
         print("Email does not exist")
         return None
-            
-    def create_account(self, username:str, email:str, password:str, confirm:str, role:str) -> RegistrationResult:
+
+    def create_account(self, username: str, email: str, password: str, confirm: str, role: str) -> RegistrationResult:
         username = (username or "").strip()
-        email = (email or "").strip()
+        email    = (email    or "").strip()
         password = (password or "").strip()
-        confirm = (confirm or "").strip()
-        role = (role or "").strip()
+        confirm  = (confirm  or "").strip()
+        role     = (role     or "").strip()
 
         field_errors: dict[str, str] = {}
 
@@ -79,15 +79,14 @@ class Model:
         if not confirm:
             field_errors["confirm"] = "Please confirm your password"
         if not role or role.lower() == "select role":
-            field_errors["role"] = "Please select role"
+            field_errors["role"] = "Please select a role"
 
         if field_errors:
             return RegistrationResult(ok=False, field_errors=field_errors)
 
         if password != confirm:
             return RegistrationResult(ok=False, field_errors={"confirm": "Passwords do not match"})
-        
-        # Load existing users safely
+
         try:
             with open(self.user_file, "r", encoding="utf-8") as f:
                 existing = json.load(f)
@@ -97,18 +96,16 @@ class Model:
         except json.JSONDecodeError:
             return RegistrationResult(ok=False, field_errors={}, form_error="User store is corrupted")
 
-        # Reject duplicate email
         for u in users:
-            if (u.get("email") or "").strip().lower() == email:
+            if (u.get("email") or "").strip().lower() == email.lower():
                 return RegistrationResult(ok=False, field_errors={"email": "Email already registered"})
 
         record = {
-            "name": username,
-            "email": email,
+            "name":     username,
+            "email":    email,
             "password": password,
-            "role": role,
+            "role":     role,
         }
-
         users.append(record)
 
         try:
@@ -118,7 +115,7 @@ class Model:
             return RegistrationResult(ok=False, field_errors={}, form_error="Could not save user")
 
         return RegistrationResult(ok=True, field_errors={})
-    
+
     def load_bars(self) -> list["Bar"]:
         try:
             with open(self.bars_file, "r") as json_file:
@@ -135,11 +132,14 @@ class Model:
         bars: list[Bar] = []
 
         for district in data.get("districts", []):
-            district_name = district.get("name", "Unknown")
+            # FIX: key is "district_name", not "name"
+            district_name = district.get("district_name", "Unknown")
             for b in district.get("bars", []):
-                bar_id = b.get("id")
-                name = (b.get("name") or "").strip()
+                # FIX: key is "bar_id", not "id"
+                bar_id = b.get("bar_id")
+                name   = (b.get("name") or "").strip()
                 address = (b.get("address") or "").strip()
+                # Skip empty/incomplete entries
                 if bar_id is None or not name:
                     continue
                 bars.append(Bar(bar_id, name, address, district_name))
