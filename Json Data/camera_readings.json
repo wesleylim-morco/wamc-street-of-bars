@@ -1,0 +1,11 @@
+  {
+    "camera_sensors": [
+      {
+        "reading_id": "READ004",
+        "sensor_id": "CAM001",
+        "image_blob": " ",
+        "image_ref" : "path/to/snapshot.jpg",
+        "timestamp": "2026-03-20 10:05:00"
+      }
+    ]
+  }

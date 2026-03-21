@@ -1,0 +1,24 @@
+{
+    "sensors": [
+        {
+        "sensor_id": "LDR001",
+        "bar_id": "BAR001",
+        "sensor_type": "ldr",
+        "location": "exterior",
+        "registered_at": "2026-03-20 10:00:00",
+        "is_active" : false,
+        "history": []
+        },
+
+        {
+        "sensor_id": "LDR002",
+        "bar_id": "BAR002",
+        "sensor_type": "camera",
+        "location": "interior",
+        "registered_at": "2026-03-20 10:00:00",
+        "is_active" : false,
+        "history": []
+        }
+
+    ]
+}

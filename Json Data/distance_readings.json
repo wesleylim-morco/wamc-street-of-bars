@@ -1,0 +1,13 @@
+{
+  "distance_sensors": [
+    {
+        "reading_id": "READ001", 
+        "value": 45,
+        "sensor_id": "DIST001",
+        "distance_cm": "20.4",
+        "occupancy": "quiet",
+        "timestamp":"2026-03-20 10:05:00"
+    }  
+
+  ]
+}

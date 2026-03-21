@@ -1,0 +1,23 @@
+{
+"_comment": "Data from light sensors and air quality sensors.",
+
+"adc_readings": 
+    [
+        {
+        "reading_id": "READ001", 
+        "sensor_id": "DIST001",
+        "sensor_type": "light",
+        "adc_value": 512,
+        "timestamp":"2026-03-20 10:05:00"
+        },
+
+        {
+        "reading_id": "READ002", 
+        "sensor_id": "DIST001",
+        "sensor_type": "air_quality",
+        "adc_value": 10,
+        "timestamp":"2026-03-20 11:05:00"
+        }
+
+    ]
+}
