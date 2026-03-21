@@ -1,143 +1,182 @@
 {
-    "districts": [
+  "districts": [
+    {
+      "district_name": "District Villaviciosa",
+      "district_id": "DIST001",
+      "bars": [
         {
-            "district_name": "District Villaviciosa",
-            "district_id": "DIST001",
-            "bars": [
-                {
-                    "bar_id": "BAR001",
-                    "name": "The Neon Lounge",
-                    "address": "Street of Bars #12",
-                    "capacity" : 150,
-                    "owner_email" : "owner@gmail.com",
-                    "approval_status" : "Approved",
-                    "approved_at" : "2024-06-01 12:00:00",
-                    "map_position": {
-                        "x": 0.1,
-                        "y": 0.4
-                    },
-                    "sensors" : {
-                        "air_quality" : ["AQ001", "AQ002", "AQ003"],
-                        "distance" : ["DS001", "DS002", "DS003"],
-                        "camera" : ["CAM001", "CAM002", "CAM003"],
-                        "ldr" : ["LDR001", "LDR002", "LDR003"]
-                    },
-
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                },
-                {
-                    "bar_id": "BAR003",
-                    "name": "Monte Carlo Bar",
-                    "address": "Street of Bars #17",
-                    "capacity" : 100,
-                    "owner_email" : "owner3@gmail.com",
-                    "approval_status" : "Approved",
-                    "approved_at" : "2026-01-04 12:00:00",
-                    "map_position": {
-                        "x": 0.7,
-                        "y": 0.5
-                    },
-                    "sensors" : {
-                        "air_quality" : ["AQ006"],
-                        "distance" : ["DS007"],
-                        "camera" : ["CAM007"],
-                        "ldr" : ["LDR006"]
-                    },
-
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                },
-                {
-
-
-                }
+          "bar_id": "BAR001",
+          "name": "The Neon Lounge",
+          "address": "Street of Bars #12",
+          "capacity": 150,
+          "owner_email": "owner@gmail.com",
+          "approval_status": "Approved",
+          "approved_at": "2024-06-01 12:00:00",
+          "map_position": {
+            "x": 0.1,
+            "y": 0.4
+          },
+          "sensors": {
+            "air_quality": [
+              "AQ001",
+              "AQ002",
+              "AQ003"
+            ],
+            "distance": [
+              "DS001",
+              "DS002",
+              "DS003"
+            ],
+            "camera": [
+              "CAM001",
+              "CAM002",
+              "CAM003"
+            ],
+            "ldr": [
+              "LDR001",
+              "LDR002",
+              "LDR003"
             ]
+          },
+          "status_icon": "Unknown",
+          "status": "Unknown"
         },
 
         {
-            "district_name": "District B de DE",
-            "district_id": "DIST002",
-            "bars": [
-                {
-                    "bar_id": "BAR003",
-                    "name": "Unnamed Bar 3",
-                    "address": "Street of Bars #23",
-                    "capacity" : 100,
-                    "owner_email" : "owner3@gmail.com",
-                    "approval_status" : "Approved",
-                    "approved_at" : "2026-01-04 12:00:00",
-                    "map_position": {
-                        "x": 0.7,
-                        "y": 0.5
-                    },
-                    "sensors" : {
-                        "air_quality" : ["AQ006"],
-                        "distance" : ["DS007"],
-                        "camera" : ["CAM007"],
-                        "ldr" : ["LDR006"]
-                    },
-                    "status_icon": "Unknown",
-                    "status": "Unknown" 
-                },
-                {
-                    "bar_id": "BAR004",
-                    "name": "Named Bar 4",
-                    "address": "Street of Bars #17",
-                    "capacity" : 100,
-                    "owner_email" : "owner3@gmail.com",
-                    "approval_status" : "Approved",
-                    "approved_at" : "2026-01-04 12:00:00",
-                    "map_position": {
-                        "x": 0.7,
-                        "y": 0.5
-                    },
-                    "sensors" : {
-                        "air_quality" : ["AQ006"],
-                        "distance" : ["DS007"],
-                        "camera" : ["CAM007"],
-                        "ldr" : ["LDR006"]
-                    },
-
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                }
+          "bar_id": "BAR002",
+          "name": "Monte Carlo Bar",
+          "address": "Street of Bars #17",
+          "capacity": 100,
+          "owner_email": "owner3@gmail.com",
+          "approval_status": "Approved",
+          "approved_at": "2026-01-04 12:00:00",
+          "map_position": {
+            "x": 0.7,
+            "y": 0.5
+          },
+          "sensors": {
+            "air_quality": [
+              "AQ006"
+            ],
+            "distance": [
+              "DS007"
+            ],
+            "camera": [
+              "CAM007"
+            ],
+            "ldr": [
+              "LDR006"
             ]
-        },
-
-        {
-            "district_name": "District Odón",
-            "district_id": "DIST003",
-            "bars": [
-                {
-                    "bar_id": "BAR005",
-                    "name": "Unnamed Bar 5",
-                    "address": "Street of Bars #18",
-                    "capacity" : 100,
-                    "owner_email" : "owner3@gmail.com",
-                    "approval_status" : "Approved",
-                    "approved_at" : "2026-01-04 12:00:00",
-                    "map_position": {
-                        "x": 0.7,
-                        "y": 0.5
-                    },
-                    "sensors" : {
-                        "air_quality" : ["AQ006"],
-                        "distance" : ["DS007"],
-                        "camera" : ["CAM007"],
-                        "ldr" : ["LDR006"]
-                    },
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                },
-                {
-
-                }
-
-
-
-
-            ]
+          },
+          "status_icon": "Unknown",
+          "status": "Unknown"
         }
-    ]
+      ]
+    },
+
+
+    {
+      "district_name": "District B de DE",
+      "district_id": "DIST002",
+      "bars": [
+        {
+          "bar_id": "BAR003",
+          "name": "Unnamed Bar 3",
+          "address": "Street of Bars #23",
+          "capacity": 100,
+          "owner_email": "owner3@gmail.com",
+          "approval_status": "Approved",
+          "approved_at": "2026-01-04 12:00:00",
+          "map_position": {
+            "x": 0.7,
+            "y": 0.5
+          },
+          "sensors": {
+            "air_quality": [
+              "AQ006"
+            ],
+            "distance": [
+              "DS007"
+            ],
+            "camera": [
+              "CAM007"
+            ],
+            "ldr": [
+              "LDR006"
+            ]
+          },
+          "status_icon": "Unknown",
+          "status": "Unknown"
+        },
+
+        {
+          "bar_id": "BAR004",
+          "name": "Named Bar 4",
+          "address": "Street of Bars #17",
+          "capacity": 100,
+          "owner_email": "owner3@gmail.com",
+          "approval_status": "Approved",
+          "approved_at": "2026-01-04 12:00:00",
+          "map_position": {
+            "x": 0.7,
+            "y": 0.5
+          },
+          "sensors": {
+            "air_quality": [
+              "AQ006"
+            ],
+            "distance": [
+              "DS007"
+            ],
+            "camera": [
+              "CAM007"
+            ],
+            "ldr": [
+              "LDR006"
+            ]
+          },
+          "status_icon": "Unknown",
+          "status": "Unknown"
+        }
+      ]
+    },
+
+
+    {
+      "district_name": "District Odón",
+      "district_id": "DIST003",
+      "bars": [
+        {
+          "bar_id": "BAR005",
+          "name": "Unnamed Bar 5",
+          "address": "Street of Bars #18",
+          "capacity": 100,
+          "owner_email": "owner3@gmail.com",
+          "approval_status": "Approved",
+          "approved_at": "2026-01-04 12:00:00",
+          "map_position": {
+            "x": 0.7,
+            "y": 0.5
+          },
+          "sensors": {
+            "air_quality": [
+              "AQ006"
+            ],
+            "distance": [
+              "DS007"
+            ],
+            "camera": [
+              "CAM007"
+            ],
+            "ldr": [
+              "LDR006"
+            ]
+          },
+          "status_icon": "Unknown",
+          "status": "Unknown"
+        }
+      ]
+    }
+    
+  ]
 }

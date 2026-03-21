@@ -7,7 +7,7 @@ ctk.set_default_color_theme("blue")
 
 class AccountView(tk.Frame):
     def __init__(self, parent, controller):
-        super().__init__(parent, bg="#f0f4f8")
+        super().__init__(parent, bg="white")
         self.controller = controller
 
         self.build_background()
@@ -17,24 +17,82 @@ class AccountView(tk.Frame):
         self.show_password_image = ImageTk.PhotoImage(Image.open("Images/show_password.png").resize((24, 24)))
 
     def build_background(self):
-        self.main_frame = tk.Frame(self, bg="#f0f4f8")
+        # Canvas fills the whole frame for drawing blobs + letters
+        self.main_frame = tk.Canvas(self, bg="white", highlightthickness=0)
         self.main_frame.pack(fill="both", expand=True)
 
-    def build_main_area(self):
-        # Scrollable outer frame to handle long content like Register
-        outer = tk.Frame(self.main_frame, bg="#f0f4f8")
-        outer.pack(fill="both", expand=True)
+        # Redraw background whenever window resizes
+        self.main_frame.bind("<Configure>", self._draw_background)
 
-        # Center card
+    def _draw_background(self, event=None):
+        w = self.main_frame.winfo_width()
+        h = self.main_frame.winfo_height()
+
+        self.main_frame.delete("background")
+
+        # Top left dark blue blob
+        self.main_frame.create_oval(
+            -200, -200, w * 0.55, h * 0.75,
+            fill="#1565C0", outline="", tags="background"
+        )
+
+        # Bottom right light blue blob
+        self.main_frame.create_oval(
+            w * 0.45, h * 0.35, w + 200, h + 200,
+            fill="#90CAF9", outline="", tags="background"
+        )
+
+        # W - far left, partially cut off
+        self.main_frame.create_text(
+            w * 0.05, h * 0.55,
+            text="W",
+            font=("Helvetica", 250, "bold"),
+            fill="white",
+            anchor="w",
+            tags="background"
+        )
+
+        # A - center left
+        self.main_frame.create_text(
+            w * 0.22, h * 0.55,
+            text="A",
+            font=("Helvetica", 250, "bold"),
+            fill="white",
+            anchor="w",
+            tags="background"
+        )
+
+        # M - center right
+        self.main_frame.create_text(
+            w * 0.60, h * 0.55,
+            text="M",
+            font=("Helvetica", 250, "bold"),
+            fill="white",
+            anchor="w",
+            tags="background"
+        )
+
+        # C - far right, partially cut off
+        self.main_frame.create_text(
+            w * 0.76, h * 0.55,
+            text="C",
+            font=("Helvetica", 250, "bold"),
+            fill="white",
+            anchor="w",
+            tags="background"
+        )
+
+    def build_main_area(self):
+        # Card sits ON TOP of the canvas using place
         self.center_container = ctk.CTkFrame(
-            outer,
+            self,
             fg_color="white",
             corner_radius=20,
             border_width=1,
             border_color="#e2e8f0",
             width=420
         )
-        self.center_container.pack(pady=40, anchor="n")
+        self.center_container.place(relx=0.5, rely=0.5, anchor="center")
 
         # Logo
         try:
@@ -132,7 +190,6 @@ class AccountView(tk.Frame):
     def clear_inner(self):
         for w in self.inner_container.winfo_children():
             w.destroy()
-        # Reset height so it grows with content
         self.inner_container.pack_propagate(True)
 
     def _build_label(self, text):
