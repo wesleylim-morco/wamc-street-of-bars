@@ -1,0 +1,12 @@
+{
+  "requests": [
+    {
+      "id": 1,
+      "requested_by": "Guest",
+      "bar_name": "Pinto's Bar",
+      "district": "District A",
+      "description": "Bar by the beach serving the best drinks at the best prices with the best music out there.",
+      "status": "Pending"
+    }
+  ]
+}

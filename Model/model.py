@@ -30,6 +30,8 @@ class Model:
         self.bars: list[Bar] = []
         self.bars_file = os.path.join('Json Data', 'bars.json')
 
+        self.bar_requests_file = os.path.join('Json Data', 'bar_requests.json') # For bar Requests
+
         self.current_user: User | None = None
 
     def authenticate(self, email:str, password:str):
@@ -146,3 +148,61 @@ class Model:
 
         self.bars = bars
         return bars
+
+    #Load Bar Requesst
+
+    def load_bar_requests(self) -> list[dict[str, Any]]:
+        try:
+            with open(self.bar_requests_file, "r", encoding="utf-8") as json_file:
+                data = json.load(json_file)
+        except FileNotFoundError:
+            return []
+        except json.JSONDecodeError:
+            return []
+
+        requests = data.get("requests", [])
+        return requests if isinstance(requests, list) else []
+
+    def save_bar_requests(self, requests: list[dict[str, Any]]) -> bool:
+        data = {
+            "requests": requests
+        }
+
+        try:
+            with open(self.bar_requests_file, "w", encoding="utf-8") as json_file:
+                json.dump(data, json_file, indent=2)
+            return True
+        except OSError:
+            return False
+
+    def create_bar_request(self, bar_name: str, district: str, description: str) -> bool:
+        bar_name = (bar_name or "").strip()
+        district = (district or "").strip()
+        description = (description or "").strip()
+
+        if not bar_name or not district:
+            return False
+
+        requests = self.load_bar_requests()
+
+        new_id = 1
+        if requests:
+            existing_ids = [r.get("id", 0) for r in requests if isinstance(r.get("id", 0), int)]
+            if existing_ids:
+                new_id = max(existing_ids) + 1
+
+        requested_by = "Guest"
+        if self.current_user is not None:
+            requested_by = self.current_user.name or self.current_user.email
+
+        new_request = {
+            "id": new_id,
+            "requested_by": requested_by,
+            "bar_name": bar_name,
+            "district": district,
+            "description": description,
+            "status": "Pending"
+        }
+
+        requests.append(new_request)
+        return self.save_bar_requests(requests)

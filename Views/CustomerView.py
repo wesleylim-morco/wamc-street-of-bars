@@ -1,4 +1,5 @@
 import tkinter as tk
+from tkinter import messagebox
 import customtkinter as ctk
 from Views.BaseView import BaseView
 
@@ -341,16 +342,26 @@ class CustomerView(BaseView):
         )
         submit_btn.pack(pady=15)
 
-
-
     def submit_request(self, bar_name, district, description, popup):
-        print("REQUEST:")
-        print("Bar Name:", bar_name)
-        print("District:", district)
-        print("Description:", description)
+        bar_name = (bar_name or "").strip()
+        district = (district or "").strip()
+        description = (description or "").strip()
 
-        popup.destroy()
+        if not bar_name:
+            messagebox.showerror("Error", "Bar name is required.")
+            return
 
+        success = self.controller.model.create_bar_request(
+            bar_name,
+            district,
+            description
+        )
+
+        if success:
+            messagebox.showinfo("Success", "Bar request submitted successfully.")
+            popup.destroy()
+        else:
+            messagebox.showerror("Error", "Could not submit bar request.")
         #---------------
 
     # -----------------------
