@@ -11,6 +11,77 @@ from Views.CityCouncilView import CityCouncilView
 from Views.PoliceOfficerView import PoliceOfficerView
 from Views.CrowdednessMapView import CrowdednessMapView
 
+import mysql.connector
+from mysql.connector import Error
+# import hashlib
+
+class DatabaseConnection:
+    def __init__(self, app):
+        self.app = app
+        DB_CONFIG = {
+            "host": "localhost",
+            "user": "root",
+            "password": "root",
+            "database": "WAMC"
+        }
+    def get_connection(with_database=True):
+        try:
+            config = DB_CONFIG.copy()
+
+            if not with_database:
+                config.pop("database", None)
+
+            connection = mysql.connector.connect(**config)
+            return connection
+        
+        except Error as e:
+            messagebox.showerror("Database Error", f"Connection failed:\n{e}")
+            return None
+
+    def create_database():
+        connection = get_connection(with_database=False)
+        if not connection:
+            return
+
+        try:
+            cursor = connection.cursor()
+            cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_CONFIG['database']}")
+            connection.commit()
+        except Error as e:
+            messagebox.showerror("Database Error", f"Could not create database:\n{e}")
+        finally:
+            cursor.close()
+            connection.close()
+
+    def create_table():
+        connection = get_connection()
+        if not connection:
+            return
+
+        create_users_table_query = """
+        CREATE TABLE IF NOT EXISTS users (
+        email VARCHAR(100) PRIMARY KEY,
+        username VARCHAR(100),
+        password VARCHAR(20),
+        role ENUM('Customer','Police','City', 'Owner'),
+        station_id VARCHAR(10),
+        approval_status ENUM('pending','approved','rejected'),
+        created_at DATETIME,
+        approved_at DATETIME,
+        FOREIGN KEY (station_id) REFERENCES stations(id)
+        )
+        """
+
+        try:
+            cursor = connection.cursor()
+            cursor.execute(create_users_table_query)
+            connection.commit()
+        except Error as e:
+            messagebox.showerror("Database Error", f"Could not create table:\n{e}")
+        finally:
+            cursor.close()
+            connection.close()
+
 class AuthController:
     def __init__(self, app):
         self.app = app
