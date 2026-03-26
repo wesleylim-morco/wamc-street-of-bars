@@ -23,4 +23,7 @@ dist/
 *.egg-info/
 
 # Database Credential
-.db.py
+Model/*
+!bar_model.py
+!model.py
+!user_model.py
