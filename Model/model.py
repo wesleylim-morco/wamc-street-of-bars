@@ -1,6 +1,7 @@
 from Model.user_model import UserModel
 from Model.bar_model import BarModel
 
+
 class Model:
     def __init__(self):
         self.user_model = UserModel()
@@ -22,3 +23,6 @@ class Model:
 
     def load_bars(self):
         return self.bar_model.load_bars()
+
+    def get_all_districts(self):
+        return self.bar_model.get_all_districts()

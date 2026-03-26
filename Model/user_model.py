@@ -29,7 +29,6 @@ class UserModel:
         password = (password or "").strip()
 
         if not email or not password:
-            print("Email or password is incorrect")
             return None
 
         conn = None
@@ -49,11 +48,9 @@ class UserModel:
             row = cursor.fetchone()
 
             if not row:
-                print("Email does not exist")
                 return None
 
             if (row.get("password") or "").strip() != password:
-                print("Email or password is incorrect")
                 return None
 
             user = User(
@@ -63,7 +60,6 @@ class UserModel:
             )
 
             self.current_user = user
-            print(f"Welcome {user.name}")
             return user
 
         except Error as e:
@@ -76,21 +72,19 @@ class UserModel:
             if conn:
                 conn.close()
 
-    def create_account(self, username: str, email: str, password: str, confirm: str, role: str) -> RegistrationResult:
+    def create_account(
+        self,
+        username: str,
+        email: str,
+        password: str,
+        confirm: str,
+        role: str
+    ) -> RegistrationResult:
         username = (username or "").strip()
         email = (email or "").strip().lower()
         password = (password or "").strip()
         confirm = (confirm or "").strip()
         role = (role or "").strip()
-
-        role_map = {
-        "Customer": "customer",
-        "Officer": "officer",
-        "City": "city_council",
-        "Bar Owner": "bar_owner",
-        }
-
-        role = role_map.get(role, role)
 
         field_errors: dict[str, str] = {}
 
@@ -102,11 +96,11 @@ class UserModel:
             field_errors["password"] = "Password is required"
         if not confirm:
             field_errors["confirm"] = "Please confirm your password"
-        if not role or role.lower() == "select role":
+        if not role:
             field_errors["role"] = "Please select role"
 
-        allowed_roles = {"admin", "officer", "council_member", "bar_owner"}
-        if role not in allowed_roles:
+        allowed_roles = {"customer", "officer", "city_council", "bar_owner"}
+        if role and role not in allowed_roles:
             field_errors["role"] = "Invalid role selected"
 
         if field_errors:
