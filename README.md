@@ -1,3 +1,8 @@
+# To add new libraries:
+   activate venv
+    install library
+    pip freeze > requirements.txt
+
 Project setup
 
 1. Open terminal in the project folder
