@@ -206,3 +206,55 @@ class Model:
 
         requests.append(new_request)
         return self.save_bar_requests(requests)
+
+    def update_request_status(self, request_id: int, new_status: str) -> bool:
+        requests = self.load_bar_requests()
+
+        updated = False
+
+        for r in requests:
+            if r.get("id") == request_id:
+                r["status"] = new_status
+                updated = True
+                break
+
+        if not updated:
+            return False
+
+        return self.save_bar_requests(requests)
+
+    def add_bar_from_request(self, request: dict) -> bool:
+        try:
+            with open(self.bars_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except:
+            return False
+
+        districts = data.get("districts", [])
+
+        target_district = request.get("district")
+
+        for d in districts:
+            if d.get("name") == target_district:
+                bars = d.get("bars", [])
+
+                new_id = 1
+                if bars:
+                    existing_ids = [b.get("id", 0) for b in bars]
+                    new_id = max(existing_ids) + 1
+
+                new_bar = {
+                    "id": new_id,
+                    "name": request.get("bar_name"),
+                    "address": "Newly Approved Location"
+                }
+
+                bars.append(new_bar)
+                break
+
+        try:
+            with open(self.bars_file, "w", encoding="utf-8") as f:
+                json.dump(data, f, indent=2)
+            return True
+        except:
+            return False

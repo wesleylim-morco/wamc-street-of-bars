@@ -130,7 +130,7 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Customer")
+        self.nav.show("City")
 
         self.current_user: str | None = None
 

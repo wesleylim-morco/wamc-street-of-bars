@@ -6,7 +6,15 @@
       "bar_name": "Pinto's Bar",
       "district": "District A",
       "description": "Bar by the beach serving the best drinks at the best prices with the best music out there.",
-      "status": "Pending"
+      "status": "Rejected"
+    },
+    {
+      "id": 2,
+      "requested_by": "Guest",
+      "bar_name": "Jacob's BRAAI",
+      "district": "District C",
+      "description": "Summer vacation to Jacobs place and have a lekker braai",
+      "status": "Approved"
     }
   ]
 }
