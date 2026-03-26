@@ -30,6 +30,7 @@ Multi-language support changes (English + Spanish) for Login/Register views:
 Fixes:
 - Fixed syntax errors in `BarOwnerView.py`, `CityCouncilView.py`, and `PoliceOfficerView.py` caused by malformed string literals while refactoring.
 - Fixed customer dashboard sidebar labels so they refresh correctly after switching languages (updates sidebar labels on show, and reloads bar cards to reflect the current language).
+- Optimized language switching performance in CustomerView: instead of destroying and rebuilding all bar cards on language change, now only updates button text. Stores button references in `self.bar_buttons` dict and uses new `update_bar_card_texts()` method for instant language switching.
 
 Files changed:
 - `Json Data/languages.json`

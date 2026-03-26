@@ -9,6 +9,7 @@ class CustomerView(BaseView):
         print("Customer Loaded")
 
         self.lang_section = "customer"
+        self.bar_buttons = {}
 
         self.sub_role_label.config(
             text=self.controller.t("customer", "sub_role", "Discover")
@@ -207,6 +208,10 @@ class CustomerView(BaseView):
             command=command,
         )
         btn.pack(fill="x", padx=20, pady=(10, 20))
+        
+        bar_id = bar_data.get("id")
+        if bar_id:
+            self.bar_buttons[bar_id] = btn
 
     # -----------------------
     # Data loading
@@ -238,6 +243,13 @@ class CustomerView(BaseView):
                 b,
                 command=lambda bar=b: self.open_detailed_window(bar)
             )
+
+    def update_bar_card_texts(self):
+        for btn in self.bar_buttons.values():
+            if btn.winfo_exists():
+                btn.config(
+                    text=self.controller.t("customer", "view_details", "View Details")
+                )
 
     def open_detailed_window(self, bar):
         print(f"Open details for: {bar.get('name')} ({bar.get('id')})")
@@ -292,8 +304,7 @@ class CustomerView(BaseView):
                 )
             )
 
-        # Reload bars so the 'View Details' buttons refresh language when returning to this view
-        self.reload_bars()
+        self.update_bar_card_texts()
 
     def on_show(self):
         super().on_show()
