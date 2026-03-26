@@ -1,151 +1,24 @@
-from dataclasses import dataclass
-import os
-import json
-from typing import Any, Dict, Optional
-import mysql.connector
-from Config.db_config import DB_CONFIG
-
-
-@dataclass
-class Bar:
-    id: Any
-    name: str
-    address: str
-    district: str = ""  
-
-@dataclass
-class RegistrationResult:
-    ok: bool
-    field_errors: Dict[str, str]
-    form_error: Optional[str] = None
-
-class User:
-    def __init__(self, name: str, email: str, role: str):
-        self.name = name
-        self.email = email
-        self.role = role
+from Model.user_model import UserModel
+from Model.bar_model import BarModel
 
 class Model:
     def __init__(self):
+        self.user_model = UserModel()
+        self.bar_model = BarModel()
 
-        self.user_file = os.path.join('Json Data', 'users.json')
+    @property
+    def current_user(self):
+        return self.user_model.current_user
 
-        self.bars: list[Bar] = []
-        self.bars_file = os.path.join('Json Data', 'bars.json')
+    @property
+    def bars(self):
+        return self.bar_model.bars
 
-        self.current_user: User | None = None
+    def authenticate(self, email: str, password: str):
+        return self.user_model.authenticate(email, password)
 
-    def authenticate(self, email:str, password:str):
-        email = (email or "").strip().lower()
-        password = (password or "").strip()
+    def create_account(self, username: str, email: str, password: str, confirm: str, role: str):
+        return self.user_model.create_account(username, email, password, confirm, role)
 
-        try: 
-            with open (self.user_file, "r") as json_file:
-                users = json.load(json_file)
-        except FileNotFoundError:
-            print("User file not found")
-        except json.JSONDecodeError:
-            print("User file is invalid JSON")
-
-        for u in users:
-            if (u.get("email") or "").strip().lower() == email:
-                if (u.get("password") or "").strip() == password:
-                    print(f"Welcome {u.get('name', '')}")
-                    user = User(
-                        name=(u.get("name") or "").strip(),
-                        email=email,
-                        role=(u.get("role") or "").strip()
-                    )
-                    self.current_user = user
-                    return user
-                
-                print("Email or password is incorrect")
-                return None
-        print("Email does not exist")
-        return None
-            
-    def create_account(self, username:str, email:str, password:str, confirm:str, role:str) -> RegistrationResult:
-        username = (username or "").strip()
-        email = (email or "").strip()
-        password = (password or "").strip()
-        confirm = (confirm or "").strip()
-        role = (role or "").strip()
-
-        field_errors: dict[str, str] = {}
-
-        if not username:
-            field_errors["name"] = "Name is required"
-        if not email:
-            field_errors["email"] = "Email is required"
-        if not password:
-            field_errors["password"] = "Password is required"
-        if not confirm:
-            field_errors["confirm"] = "Please confirm your password"
-        if not role or role.lower() == "select role":
-            field_errors["role"] = "Please select role"
-
-        if field_errors:
-            return RegistrationResult(ok=False, field_errors=field_errors)
-
-        if password != confirm:
-            return RegistrationResult(ok=False, field_errors={"confirm": "Passwords do not match"})
-        
-        # Load existing users safely
-        try:
-            with open(self.user_file, "r", encoding="utf-8") as f:
-                existing = json.load(f)
-                users: list[dict[str, Any]] = existing if isinstance(existing, list) else []
-        except FileNotFoundError:
-            users = []
-        except json.JSONDecodeError:
-            return RegistrationResult(ok=False, field_errors={}, form_error="User store is corrupted")
-
-        # Reject duplicate email
-        for u in users:
-            if (u.get("email") or "").strip().lower() == email:
-                return RegistrationResult(ok=False, field_errors={"email": "Email already registered"})
-
-        record = {
-            "name": username,
-            "email": email,
-            "password": password,
-            "role": role,
-        }
-
-        users.append(record)
-
-        try:
-            with open(self.user_file, "w", encoding="utf-8") as f:
-                json.dump(users, f, indent=2)
-        except OSError:
-            return RegistrationResult(ok=False, field_errors={}, form_error="Could not save user")
-
-        return RegistrationResult(ok=True, field_errors={})
-    
-    def load_bars(self) -> list["Bar"]:
-        try:
-            with open(self.bars_file, "r") as json_file:
-                data = json.load(json_file)
-        except FileNotFoundError:
-            print("Bars file not found")
-            self.bars = []
-            return self.bars
-        except json.JSONDecodeError:
-            print("Bars file is invalid JSON")
-            self.bars = []
-            return self.bars
-
-        bars: list[Bar] = []
-
-        for district in data.get("districts", []):
-            district_name = district.get("name", "Unknown")
-            for b in district.get("bars", []):
-                bar_id = b.get("id")
-                name = (b.get("name") or "").strip()
-                address = (b.get("address") or "").strip()
-                if bar_id is None or not name:
-                    continue
-                bars.append(Bar(bar_id, name, address, district_name))
-
-        self.bars = bars
-        return bars
+    def load_bars(self):
+        return self.bar_model.load_bars()
