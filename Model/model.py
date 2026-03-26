@@ -11,6 +11,7 @@ class Bar:
     id: Any
     name: str
     address: str
+    district: str = ""  
 
 @dataclass
 class RegistrationResult:
@@ -133,17 +134,18 @@ class Model:
             print("Bars file is invalid JSON")
             self.bars = []
             return self.bars
-        
-        raw_bars = data.get("bars", [])
-        bars: list[Bar] = []
-        
-        for b in raw_bars:
-            bar_id = b.get("id")
-            name = (b.get("name" )or "").strip()
-            address = (b.get("address") or "").strip()
 
-            if bar_id is None or not name:
-                continue
-            bars.append(Bar(bar_id, name, address))
+        bars: list[Bar] = []
+
+        for district in data.get("districts", []):
+            district_name = district.get("name", "Unknown")
+            for b in district.get("bars", []):
+                bar_id = b.get("id")
+                name = (b.get("name") or "").strip()
+                address = (b.get("address") or "").strip()
+                if bar_id is None or not name:
+                    continue
+                bars.append(Bar(bar_id, name, address, district_name))
+
         self.bars = bars
         return bars
