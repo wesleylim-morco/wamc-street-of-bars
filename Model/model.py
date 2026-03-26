@@ -2,6 +2,9 @@ from dataclasses import dataclass
 import os
 import json
 from typing import Any, Dict, Optional
+import mysql.connector
+from Config.db_config import DB_CONFIG
+
 
 @dataclass
 class Bar:
