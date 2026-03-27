@@ -30,6 +30,21 @@ class CrowdednessMapView(BaseView):
         except Exception:
             pass
 
+        self.back_btn = ctk.CTkButton(
+            self.inner,
+            text="← Back",
+            font=("Arial", 11),
+            fg_color="#334155",
+            hover_color="#475569",
+            text_color="white",
+            corner_radius=10,
+            height=36,
+            width=100,
+            command=self.on_back_clicked
+        )
+        self.back_btn.pack(side=tk.RIGHT, padx=(10, 5), pady=10)
+        
+
         self.update_label = tk.Label(
             self.header,
             text=self.last_text,
