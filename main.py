@@ -4,7 +4,8 @@ from Controller.controller import Controller
 root = tk.Tk()
 root.title("WAMC")
 root.geometry("1300x800")
-root.resizable(False, False)
+root.resizable(True, True)
+root.minsize(900, 600)  # Minimum window size
 
 container = tk.Frame(root, bg="white")
 container.pack(fill="both", expand=True)
