@@ -21,3 +21,9 @@ Thumbs.db
 build/
 dist/
 *.egg-info/
+
+# Database Credential
+Model/*
+!bar_model.py
+!model.py
+!user_model.py
