@@ -143,7 +143,8 @@ class Controller:
         self.frames: dict[str, tk.Frame] = {}
 
         self._register_views()
-        self.nav.show("Login")
+        # Starter Page
+        self.nav.show("Owner")
 
     def _register_views(self) -> None:
         pages = {
