@@ -257,25 +257,45 @@ class Controller:
             return True, "Request rejected successfully."
         return False, "Could not reject request."
 
-    def get_pending_bar_requests(self):
-        return self.model.get_pending_bar_requests()
+    def submit_bar_transfer_request(self, new_owner_email):
+        new_owner_email = (new_owner_email or "").strip()
 
-    def approve_bar_request(self, request_id):
+        if not new_owner_email:
+            return False, "Please enter an email."
+
         user = self.model.current_user
         if not user:
             return False, "No logged-in user found."
 
-        success = self.model.approve_bar_request(request_id, user.email)
-        if success:
-            return True, "Request approved successfully."
-        return False, "Could not approve request."
+        success, message = self.model.create_transfer_request(
+            current_owner_email=user.email,
+            new_owner_email=new_owner_email
+        )
+        return success, message
 
-    def reject_bar_request(self, request_id):
+    def get_pending_transfer_requests(self):
+        return self.model.get_pending_transfer_requests()
+
+    def approve_transfer_request(self, transfer_id):
         user = self.model.current_user
         if not user:
             return False, "No logged-in user found."
 
-        success = self.model.reject_bar_request(request_id, user.email)
+        success = self.model.approve_transfer_request(transfer_id, user.email)
         if success:
-            return True, "Request rejected successfully."
-        return False, "Could not reject request."
+            return True, "Transfer request approved successfully."
+        return False, "Could not approve transfer request."
+
+    def reject_transfer_request(self, transfer_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_transfer_request(transfer_id, user.email)
+        if success:
+            return True, "Transfer request rejected successfully."
+        return False, "Could not reject transfer request."
+
+
+
+

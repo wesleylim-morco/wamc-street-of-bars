@@ -48,11 +48,15 @@ class Model:
     def reject_bar_request(self, request_id, reviewed_by):
         return self.bar_model.reject_bar_request(request_id, reviewed_by)
 
-    def get_pending_bar_requests(self):
-        return self.bar_model.get_pending_bar_requests()
+    def create_transfer_request(self, current_owner_email, new_owner_email):
+        return self.bar_model.create_transfer_request(current_owner_email, new_owner_email)
 
-    def approve_bar_request(self, request_id, reviewed_by):
-        return self.bar_model.approve_bar_request(request_id, reviewed_by)
+    def get_pending_transfer_requests(self):
+        return self.bar_model.get_pending_transfer_requests()
 
-    def reject_bar_request(self, request_id, reviewed_by):
-        return self.bar_model.reject_bar_request(request_id, reviewed_by)
+    def approve_transfer_request(self, transfer_id, reviewed_by):
+        return self.bar_model.approve_transfer_request(transfer_id, reviewed_by)
+
+    def reject_transfer_request(self, transfer_id, reviewed_by):
+        return self.bar_model.reject_transfer_request(transfer_id, reviewed_by)
+

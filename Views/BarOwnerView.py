@@ -1,6 +1,7 @@
 import tkinter as tk
 import customtkinter as ctk
 from Views.BaseView import BaseView
+from tkinter import messagebox
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -19,6 +20,19 @@ class BarOwnerView(BaseView):
         self.build_dashboard()
 
     def build_dashboard(self):
+        # Top action row
+        actions_frame = tk.Frame(self.main_container, bg="#f0f4f8")
+        actions_frame.pack(fill="x", pady=(0, 12))
+
+        self.requests_button = ctk.CTkButton(
+            actions_frame,
+            text="Requests",
+            command=self.open_requests_popup,
+            width=120,
+            height=36
+        )
+        self.requests_button.pack(side="right", padx=(8, 0))
+
         # Top 3 cards grid
         grid = tk.Frame(self.main_container, bg="#f0f4f8")
         grid.pack(fill="x", pady=(0, 16))
@@ -311,3 +325,54 @@ class BarOwnerView(BaseView):
             tk.Label(row, text=text, fg="#718096", bg="white",
                      font=("Helvetica", 10),
                      wraplength=200, justify="left").pack(side="left")
+
+    def open_requests_popup(self):
+        popup = tk.Toplevel(self)
+        popup.title("Requests")
+        popup.geometry("420x220")
+        popup.configure(bg="#f0f4f8")
+        popup.resizable(False, False)
+
+        tk.Label(
+            popup,
+            text="Request Bar Transfer",
+            font=("Helvetica", 14, "bold"),
+            bg="#f0f4f8",
+            fg="#2d3748"
+        ).pack(anchor="w", padx=20, pady=(20, 8))
+
+        tk.Label(
+            popup,
+            text="Enter the email of the customer you want to transfer the bar to.",
+            font=("Helvetica", 10),
+            bg="#f0f4f8",
+            fg="#4a5568",
+            wraplength=360,
+            justify="left"
+        ).pack(anchor="w", padx=20, pady=(0, 12))
+
+        email_entry = ctk.CTkEntry(
+            popup,
+            width=360,
+            placeholder_text="customer@email.com"
+        )
+        email_entry.pack(padx=20, pady=(0, 16))
+
+        def submit_request():
+            new_owner_email = email_entry.get().strip()
+            success, message = self.controller.submit_bar_transfer_request(new_owner_email)
+
+            if success:
+                messagebox.showinfo("Success", message)
+                popup.destroy()
+            else:
+                messagebox.showerror("Request Error", message)
+
+        submit_button = ctk.CTkButton(
+            popup,
+            text="Send Request",
+            command=submit_request,
+            width=140,
+            height=36
+        )
+        submit_button.pack(pady=(0, 10))

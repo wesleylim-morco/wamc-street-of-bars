@@ -52,7 +52,7 @@ class CityCouncilView(BaseView):
 
     def open_requests_popup(self):
         self.requests_popup = ctk.CTkToplevel(self.winfo_toplevel())
-        self.requests_popup.title("Incoming Bar Requests")
+        self.requests_popup.title("Incoming Requests")
         self.requests_popup.geometry("900x600")
         self.requests_popup.transient(self.winfo_toplevel())
         self.requests_popup.grab_set()
@@ -65,7 +65,7 @@ class CityCouncilView(BaseView):
 
         tk.Label(
             header_row,
-            text="Incoming Bar Requests",
+            text="Incoming Requests",
             fg="#2d3748",
             bg="#f7fafc",
             font=("Helvetica", 18, "bold")
@@ -118,23 +118,47 @@ class CityCouncilView(BaseView):
         for widget in self.cards_container.winfo_children():
             widget.destroy()
 
-        requests = self.controller.get_pending_bar_requests()
+        bar_requests = self.controller.get_pending_bar_requests()
+        transfer_requests = self.controller.get_pending_transfer_requests()
 
-        count = len(requests)
-        self.count_label.config(text=f"{count} pending request{'s' if count != 1 else ''}")
+        total_count = len(bar_requests) + len(transfer_requests)
+        self.count_label.config(
+            text=f"{total_count} pending request{'s' if total_count != 1 else ''}"
+        )
 
-        if not requests:
+        if not bar_requests and not transfer_requests:
             tk.Label(
                 self.cards_container,
-                text="No pending bar requests.",
+                text="No pending requests.",
                 fg="#718096",
                 bg="#f7fafc",
                 font=("Helvetica", 11)
             ).pack(anchor="w", pady=(20, 0))
             return
 
-        for request in requests:
-            self.build_request_card(request)
+        if bar_requests:
+            tk.Label(
+                self.cards_container,
+                text="Bar Creation Requests",
+                fg="#2d3748",
+                bg="#f7fafc",
+                font=("Helvetica", 14, "bold")
+            ).pack(anchor="w", pady=(0, 10))
+
+            for request in bar_requests:
+                self.build_request_card(request)
+
+        if transfer_requests:
+            tk.Label(
+                self.cards_container,
+                text="Bar Transfer Requests",
+                fg="#2d3748",
+                bg="#f7fafc",
+                font=("Helvetica", 14, "bold")
+            ).pack(anchor="w", pady=(16, 10))
+
+            for request in transfer_requests:
+                self.build_transfer_request_card(request)
 
     def build_request_card(self, request):
         card = ctk.CTkFrame(
@@ -220,6 +244,82 @@ class CityCouncilView(BaseView):
             command=lambda r=request["request_id"]: self.reject_request(r)
         ).pack(side="left")
 
+    def build_transfer_request_card(self, request):
+        card = ctk.CTkFrame(
+            self.cards_container,
+            fg_color="white",
+            corner_radius=14,
+            border_width=1,
+            border_color="#e2e8f0"
+        )
+        card.pack(fill="x", pady=(0, 12))
+
+        top_row = tk.Frame(card, bg="white")
+        top_row.pack(fill="x", padx=20, pady=(16, 8))
+
+        tk.Label(
+            top_row,
+            text=f"{request['bar_name']} ({request['bar_id']})",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 14, "bold")
+        ).pack(side="left")
+
+        tk.Label(
+            top_row,
+            text="Transfer Pending",
+            fg="#975a16",
+            bg="#fefcbf",
+            font=("Helvetica", 10),
+            padx=8,
+            pady=3
+        ).pack(side="right")
+
+        tk.Label(
+            card,
+            text=f"Current Owner: {request['current_owner_name']} ({request['current_owner_email']})",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"New Owner: {request['new_owner_name']} ({request['new_owner_email']})",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"Requested At: {request['requested_at']}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=20, pady=(0, 10))
+
+        button_row = tk.Frame(card, bg="white")
+        button_row.pack(fill="x", padx=20, pady=(0, 16))
+
+        ctk.CTkButton(
+            button_row,
+            text="Approve",
+            fg_color="#38a169",
+            hover_color="#2f855a",
+            width=120,
+            command=lambda r=request["transfer_id"]: self.approve_transfer_request(r)
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            button_row,
+            text="Reject",
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            width=120,
+            command=lambda r=request["transfer_id"]: self.reject_transfer_request(r)
+        ).pack(side="left")
+
     def approve_request(self, request_id):
         success, message = self.controller.approve_bar_request(request_id)
 
@@ -231,6 +331,24 @@ class CityCouncilView(BaseView):
 
     def reject_request(self, request_id):
         success, message = self.controller.reject_bar_request(request_id)
+
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def approve_transfer_request(self, transfer_id):
+        success, message = self.controller.approve_transfer_request(transfer_id)
+
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def reject_transfer_request(self, transfer_id):
+        success, message = self.controller.reject_transfer_request(transfer_id)
 
         if success:
             messagebox.showinfo("Success", message)

@@ -296,7 +296,89 @@ class BarModel:
                 conn.close()
 
 
-    def get_pending_bar_requests(self):
+    def create_transfer_request(self, current_owner_email, new_owner_email):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT b.bar_id
+                FROM bars b
+                JOIN licenses l ON b.bar_id = l.bar_id
+                WHERE l.email = %s
+                  AND l.status = 'approved'
+                ORDER BY l.approved_at DESC
+                LIMIT 1
+            """, (current_owner_email,))
+            bar_row = cursor.fetchone()
+
+            if not bar_row:
+                return False, "No owned bar found"
+
+            bar_id = bar_row["bar_id"]
+
+            cursor.execute("""
+                SELECT email, role, approval_status
+                FROM users
+                WHERE email = %s
+            """, (new_owner_email,))
+            new_user = cursor.fetchone()
+
+            if not new_user:
+                return False, "User not found"
+
+            if new_owner_email == current_owner_email:
+                return False, "You cannot transfer the bar to yourself"
+
+            if new_user["approval_status"] != "approved":
+                return False, "Target user is not approved"
+
+            if new_user["role"] != "customer":
+                return False, "Target user must be a customer"
+
+            cursor.execute("""
+                SELECT 1
+                FROM licenses
+                WHERE email = %s
+                  AND status = 'approved'
+                LIMIT 1
+            """, (new_owner_email,))
+            if cursor.fetchone():
+                return False, "Target user already owns a bar"
+
+            cursor.execute("""
+                SELECT 1
+                FROM bar_transfer_requests
+                WHERE bar_id = %s
+                  AND status = 'pending'
+                LIMIT 1
+            """, (bar_id,))
+            if cursor.fetchone():
+                return False, "This bar already has a pending transfer request"
+
+            cursor.execute("""
+                INSERT INTO bar_transfer_requests
+                (bar_id, current_owner_email, new_owner_email, status, requested_at)
+                VALUES (%s, %s, %s, 'pending', NOW())
+            """, (bar_id, current_owner_email, new_owner_email))
+
+            conn.commit()
+            return True, "Transfer request sent to City Council"
+
+        except Error as e:
+            print(f"Database error while creating transfer request: {e}")
+            return False, "Failed to create transfer request"
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_pending_transfer_requests(self):
         conn = None
         cursor = None
 
@@ -306,25 +388,27 @@ class BarModel:
 
             query = """
                 SELECT
-                    br.request_id,
-                    br.customer_email,
-                    br.bar_name,
-                    br.bar_address,
-                    br.license_type,
-                    br.district_id,
-                    d.name AS district_name,
-                    br.status,
-                    br.submitted_at
-                FROM bar_requests br
-                JOIN districts d ON br.district_id = d.district_id
-                WHERE br.status = 'pending'
-                ORDER BY br.submitted_at DESC
+                    tr.transfer_id,
+                    tr.bar_id,
+                    b.name AS bar_name,
+                    tr.current_owner_email,
+                    u1.username AS current_owner_name,
+                    tr.new_owner_email,
+                    u2.username AS new_owner_name,
+                    tr.status,
+                    tr.requested_at
+                FROM bar_transfer_requests tr
+                JOIN bars b ON tr.bar_id = b.bar_id
+                JOIN users u1 ON tr.current_owner_email = u1.email
+                JOIN users u2 ON tr.new_owner_email = u2.email
+                WHERE tr.status = 'pending'
+                ORDER BY tr.requested_at DESC
             """
             cursor.execute(query)
             return cursor.fetchall()
 
         except Error as e:
-            print(f"Database error while loading bar requests: {e}")
+            print(f"Database error while loading transfer requests: {e}")
             return []
 
         finally:
@@ -333,7 +417,7 @@ class BarModel:
             if conn:
                 conn.close()
 
-    def reject_bar_request(self, request_id, reviewed_by):
+    def reject_transfer_request(self, transfer_id, reviewed_by):
         conn = None
         cursor = None
 
@@ -342,18 +426,19 @@ class BarModel:
             cursor = conn.cursor()
 
             query = """
-                UPDATE bar_requests
+                UPDATE bar_transfer_requests
                 SET status = 'rejected',
                     reviewed_at = NOW(),
                     reviewed_by = %s
-                WHERE request_id = %s
+                WHERE transfer_id = %s
+                  AND status = 'pending'
             """
-            cursor.execute(query, (reviewed_by, request_id))
+            cursor.execute(query, (reviewed_by, transfer_id))
             conn.commit()
             return True
 
         except Error as e:
-            print(f"Database error while rejecting request: {e}")
+            print(f"Database error while rejecting transfer request: {e}")
             return False
 
         finally:
@@ -362,7 +447,7 @@ class BarModel:
             if conn:
                 conn.close()
 
-    def approve_bar_request(self, request_id, reviewed_by):
+    def approve_transfer_request(self, transfer_id, reviewed_by):
         conn = None
         cursor = None
 
@@ -371,61 +456,93 @@ class BarModel:
             cursor = conn.cursor(dictionary=True)
 
             cursor.execute("""
-                SELECT request_id, customer_email, bar_name, bar_address, license_type, district_id
-                FROM bar_requests
-                WHERE request_id = %s AND status = 'pending'
-            """, (request_id,))
+                SELECT transfer_id, bar_id, current_owner_email, new_owner_email
+                FROM bar_transfer_requests
+                WHERE transfer_id = %s
+                  AND status = 'pending'
+            """, (transfer_id,))
             request_row = cursor.fetchone()
 
             if not request_row:
                 return False
 
-            cursor.execute("SELECT COUNT(*) AS total FROM bars")
-            total_bars = cursor.fetchone()["total"] + 1
-            new_bar_id = f"B{total_bars:03d}"
+            bar_id = request_row["bar_id"]
+            current_owner_email = request_row["current_owner_email"]
+            new_owner_email = request_row["new_owner_email"]
 
             cursor.execute("""
-                INSERT INTO bars (bar_id, district_id, name, address, approval_status, approved_at)
-                VALUES (%s, %s, %s, %s, 'approved', NOW())
-            """, (
-                new_bar_id,
-                request_row["district_id"],
-                request_row["bar_name"],
-                request_row["bar_address"]
-            ))
+                SELECT license_id
+                FROM licenses
+                WHERE bar_id = %s
+                  AND email = %s
+                  AND status = 'approved'
+                ORDER BY approved_at DESC
+                LIMIT 1
+            """, (bar_id, current_owner_email))
+            old_license = cursor.fetchone()
+
+            if not old_license:
+                return False
+
+            old_license_id = old_license["license_id"]
 
             cursor.execute("""
                 INSERT INTO licenses (email, bar_id, status, submitted_at, approved_at)
                 VALUES (%s, %s, 'approved', NOW(), NOW())
-            """, (
-                request_row["customer_email"],
-                new_bar_id
-            ))
+            """, (new_owner_email, bar_id))
 
-            license_id = cursor.lastrowid
+            new_license_id = cursor.lastrowid
 
             cursor.execute("""
                 INSERT INTO licenses_per_bar (bar_id, email, license_id, date)
                 VALUES (%s, %s, %s, NOW())
+            """, (bar_id, new_owner_email, new_license_id))
+
+            cursor.execute("""
+                UPDATE bar_ownership_history
+                SET end_date = NOW(),
+                    is_owned = 0,
+                    notes = 'Ownership transferred'
+                WHERE bar_id = %s
+                  AND license_id = %s
+                  AND is_owned = 1
+            """, (bar_id, old_license_id))
+
+            cursor.execute("""
+                INSERT INTO bar_ownership_history
+                (history_id, bar_id, council_id, license_id, start_date, end_date, is_owned, notes)
+                VALUES (%s, %s, NULL, %s, NOW(), NULL, 1, 'Approved ownership transfer')
             """, (
-                new_bar_id,
-                request_row["customer_email"],
-                license_id
+                f"T{transfer_id}L{new_license_id}",
+                bar_id,
+                new_license_id
             ))
 
             cursor.execute("""
-                UPDATE bar_requests
+                UPDATE users
+                SET role = 'customer'
+                WHERE email = %s
+            """, (current_owner_email,))
+
+            cursor.execute("""
+                UPDATE users
+                SET role = 'bar_owner'
+                WHERE email = %s
+            """, (new_owner_email,))
+
+            cursor.execute("""
+                UPDATE bar_transfer_requests
                 SET status = 'approved',
                     reviewed_at = NOW(),
                     reviewed_by = %s
-                WHERE request_id = %s
-            """, (reviewed_by, request_id))
+                WHERE transfer_id = %s
+            """, (reviewed_by, transfer_id))
 
             conn.commit()
             return True
 
         except Error as e:
-            print(f"Database error while approving request: {e}")
+            print(f"Database error while approving transfer request: {e}")
             if conn:
                 conn.rollback()
             return False

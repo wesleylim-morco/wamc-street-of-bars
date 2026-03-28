@@ -177,7 +177,7 @@ def create_database_and_tables():
         CREATE TABLE IF NOT EXISTS bar_ownership_history (
             history_id VARCHAR(20) PRIMARY KEY,
             bar_id VARCHAR(10) NOT NULL,
-            council_id VARCHAR(10) NOT NULL,
+            council_id VARCHAR(10) ,
             license_id INT,
             start_date DATETIME,
             end_date DATETIME,
@@ -274,6 +274,28 @@ def create_database_and_tables():
                 FOREIGN KEY (reviewed_by) REFERENCES users(email)
         )
             """)
+
+        tables.append("""
+                      CREATE TABLE IF NOT EXISTS bar_transfer_requests (
+                          transfer_id INT AUTO_INCREMENT PRIMARY KEY,
+                          bar_id VARCHAR(10) NOT NULL,
+                          current_owner_email VARCHAR(100) NOT NULL,
+                          new_owner_email VARCHAR(100) NOT NULL,
+                          status ENUM('pending','approved','rejected') DEFAULT 'pending',
+                          requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                          reviewed_at DATETIME,
+                          reviewed_by VARCHAR(100),
+                          notes TEXT,
+                          CONSTRAINT fk_transfer_bar
+                          FOREIGN KEY(bar_id) REFERENCES bars(bar_id),
+                          CONSTRAINT fk_transfer_current_owner
+                          FOREIGN KEY (current_owner_email) REFERENCES users(email),
+                          CONSTRAINT fk_transfer_new_owner
+                          FOREIGN KEY(new_owner_email) REFERENCES users (email),
+                          CONSTRAINT fk_transfer_reviewed_by
+                          FOREIGN KEY ( reviewed_by) REFERENCES users (email)
+                          )
+                      """)
 
         for i, table_sql in enumerate(tables, start=1):
             try:
