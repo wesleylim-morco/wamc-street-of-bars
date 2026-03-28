@@ -201,7 +201,7 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Login")
+        self.nav.show("Owner")
 
         self.current_user: str | None = None
 
