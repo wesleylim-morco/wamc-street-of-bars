@@ -212,3 +212,15 @@ class Controller:
 
     def load_bar_sensor_data(self, bar_id):
         return self.model.get_bar_sensor_data(bar_id)
+    
+    def get_bar_by_owner(self) -> dict | None:
+        user = self.model.current_user
+        if not user:
+            return None
+        return self.model.get_bar_by_owner(user.email)
+
+    def get_bar_sensor_data_for_owner(self) -> dict:
+        bar = self.get_bar_by_owner()
+        if not bar:
+            return {}
+        return self.model.get_bar_sensor_data(bar["bar_id"])
