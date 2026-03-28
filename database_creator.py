@@ -4,7 +4,7 @@ from mysql.connector import Error
 
 DB_HOST = "localhost"
 DB_USER = "root"
-DB_PASSWORD = "root"
+DB_PASSWORD = "Impxct2k"
 DB_NAME = "WAMC"
 
 
@@ -254,9 +254,40 @@ def create_database_and_tables():
         )
         """)
 
+        tables.append("""
+                CREATE TABLE IF NOT EXISTS bar_requests (
+            request_id INT AUTO_INCREMENT PRIMARY KEY,
+            customer_email VARCHAR(100) NOT NULL,
+            bar_name VARCHAR(100) NOT NULL,
+            bar_address VARCHAR(100) NOT NULL,
+            license_type VARCHAR(100) NOT NULL,
+            district_id VARCHAR(10) NOT NULL,
+            status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+            submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            reviewed_at DATETIME,
+            reviewed_by VARCHAR(100),
+            CONSTRAINT fk_bar_requests_user
+                FOREIGN KEY (customer_email) REFERENCES users(email),
+            CONSTRAINT fk_bar_requests_district
+                FOREIGN KEY (district_id) REFERENCES districts(district_id),
+            CONSTRAINT fk_bar_reviewed_by
+                FOREIGN KEY (reviewed_by) REFERENCES users(email)
+        )
+            """)
+
         for i, table_sql in enumerate(tables, start=1):
-            cursor.execute(table_sql)
-            print(f"Created table {i}/{len(tables)}")
+            try:
+                cursor.execute(table_sql)
+                print(f"Created table {i}/{len(tables)}")
+            except Error as e:
+                print(f"\nError creating table {i}: {e}")
+                print("SQL was:")
+                print(table_sql)
+                raise
+
+        cursor.execute("SHOW TABLES LIKE 'bar_requests'")
+        result = cursor.fetchone()
+        print("bar_requests check:", result)
 
         connection.commit()
         print("All tables created successfully")
@@ -273,3 +304,4 @@ def create_database_and_tables():
 
 
 create_database_and_tables()
+

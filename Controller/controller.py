@@ -85,7 +85,7 @@ class AuthController:
         ])
         messagebox.showinfo("Account Created", message)
 
-        self.app.nav.route("Login")
+        self.app.nav.route("Customer")
         return True
 
 
@@ -144,7 +144,7 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Owner")
+        self.nav.show("Login")
 
     def _register_views(self) -> None:
         pages = {
@@ -201,3 +201,35 @@ class Controller:
             "District C": {"crowd_density": 55, "air_quality": 78},
         }
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
+
+
+    def submit_bar_request(self, data):
+        bar_name = data.get("bar_name", "").strip()
+        bar_address = data.get("bar_address", "").strip()
+        license_type = data.get("license_type", "").strip()
+        district_name = data.get("district", "").strip()
+
+        if not bar_name or not bar_address or not license_type or not district_name:
+            return False, "Please fill in all fields."
+
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        customer_email = user.email
+
+        district_id = self.model.get_district_id_by_name(district_name)
+        if not district_id:
+            return False, "Selected district was not found."
+
+        success = self.model.create_bar_request(
+            customer_email=customer_email,
+            bar_name=bar_name,
+            bar_address=bar_address,
+            license_type=license_type,
+            district_id=district_id
+        )
+
+        if success:
+            return True, "Request submitted successfully."
+        return False, "Could not submit request."

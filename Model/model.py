@@ -26,3 +26,15 @@ class Model:
 
     def get_all_districts(self):
         return self.bar_model.get_all_districts()
+
+    def get_district_id_by_name(self, district_name: str):
+        return self.bar_model.get_district_id_by_name(district_name)
+
+    def create_bar_request(self, customer_email: str, bar_name: str, bar_address: str, license_type: str, district_id: str):
+        return self.bar_model.create_bar_request(
+            customer_email,
+            bar_name,
+            bar_address,
+            license_type,
+            district_id
+        )
