@@ -38,3 +38,21 @@ class Model:
             license_type,
             district_id
         )
+
+    def get_pending_bar_requests(self):
+        return self.bar_model.get_pending_bar_requests()
+
+    def approve_bar_request(self, request_id, reviewed_by):
+        return self.bar_model.approve_bar_request(request_id, reviewed_by)
+
+    def reject_bar_request(self, request_id, reviewed_by):
+        return self.bar_model.reject_bar_request(request_id, reviewed_by)
+
+    def get_pending_bar_requests(self):
+        return self.bar_model.get_pending_bar_requests()
+
+    def approve_bar_request(self, request_id, reviewed_by):
+        return self.bar_model.approve_bar_request(request_id, reviewed_by)
+
+    def reject_bar_request(self, request_id, reviewed_by):
+        return self.bar_model.reject_bar_request(request_id, reviewed_by)

@@ -85,7 +85,7 @@ class AuthController:
         ])
         messagebox.showinfo("Account Created", message)
 
-        self.app.nav.route("Customer")
+        self.app.nav.route("City")
         return True
 
 
@@ -233,3 +233,49 @@ class Controller:
         if success:
             return True, "Request submitted successfully."
         return False, "Could not submit request."
+
+    def get_pending_bar_requests(self):
+        return self.model.get_pending_bar_requests()
+
+    def approve_bar_request(self, request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_bar_request(request_id, user.email)
+        if success:
+            return True, "Request approved successfully."
+        return False, "Could not approve request."
+
+    def reject_bar_request(self, request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_bar_request(request_id, user.email)
+        if success:
+            return True, "Request rejected successfully."
+        return False, "Could not reject request."
+
+    def get_pending_bar_requests(self):
+        return self.model.get_pending_bar_requests()
+
+    def approve_bar_request(self, request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_bar_request(request_id, user.email)
+        if success:
+            return True, "Request approved successfully."
+        return False, "Could not approve request."
+
+    def reject_bar_request(self, request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_bar_request(request_id, user.email)
+        if success:
+            return True, "Request rejected successfully."
+        return False, "Could not reject request."
