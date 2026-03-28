@@ -32,38 +32,43 @@ class CityCouncilView(BaseView):
 
         print("City Council Loaded")
 
-        # Configure the labels BaseView already created — same pattern as CustomerView
         self.sub_role_label.config(text="Smart City")
         self.role_label.config(text="City Council")
         self.subtitle_label.config(
             text="Monitor occupancy and lighting levels across all registered venues"
         )
 
-        # Add report buttons into the right-side frame BaseView already built.
-        # We do NOT touch map_button at all — it stays exactly as BaseView made it.
+        # Place report buttons side-by-side with the existing map button
         self._add_report_buttons()
 
-        # State
         self.active_tab  = "All Bars"
         self._bars_cache: list[dict] = []
 
-        # Build content — same call order as CustomerView
         self.clear_main()
         self._build_stats_row()
-        self._build_sidebar()       # sidebar packed right first, so content fills left
-        self._build_content_area()  # tabs + scrollable cards
+        self._build_sidebar()
+        self._build_content_area()
         self.reload_bars()
 
-    # ── report buttons ────────────────────────────────────────────────────────
-    # The map_button lives inside a `right` tk.Frame inside self.inner.
-    # We add our buttons into that same parent frame, then re-pack map_button
-    # so it stays at the bottom. No visual change to map_button whatsoever.
+    # ── header buttons ────────────────────────────────────────────────────────
+    # BaseView packs map_button with pack(anchor="e") inside the `right` frame.
+    # That frame uses pack, so children stack vertically by default.
+    # Solution: wrap everything in a single horizontal sub-frame so all three
+    # buttons sit in ONE row and never exceed the header height.
 
     def _add_report_buttons(self):
-        parent = self.map_button.master  # the `right` frame from BaseView
+        # `right` is the parent frame BaseView created for the map button
+        right_frame = self.map_button.master
+
+        # Remove the map button from its current position
+        self.map_button.pack_forget()
+
+        # Create one horizontal row that will hold all three buttons
+        btn_row = tk.Frame(right_frame, bg="#4da6ff")
+        btn_row.pack(anchor="e")
 
         ctk.CTkButton(
-            parent,
+            btn_row,
             text="📋  3-Day Report",
             fg_color="#22c55e",
             hover_color="#16a34a",
@@ -72,10 +77,10 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self._on_3day_report,
-        ).pack(anchor="e", pady=(0, 6))
+        ).pack(side="left", padx=(0, 8))
 
         ctk.CTkButton(
-            parent,
+            btn_row,
             text="📊  Weekly Report",
             fg_color="#22c55e",
             hover_color="#16a34a",
@@ -84,11 +89,24 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self._on_weekly_report,
-        ).pack(anchor="e", pady=(0, 6))
+        ).pack(side="left", padx=(0, 8))
 
-        # Re-pack map_button so it appears after the two new buttons
+        # Re-add the original map button into the same row — style untouched
         self.map_button.pack_forget()
-        self.map_button.pack(anchor="e")
+        self.map_button = ctk.CTkButton(
+            btn_row,
+            text="Crowdedness Map",
+            fg_color="#1e88e5",
+            hover_color="#1669c1",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            border_width=1,
+            border_color="#90caf9",
+            font=("Helvetica", 12),
+            command=lambda: self.controller.nav.route("Map"),
+        )
+        self.map_button.pack(side="left")
 
     # ── stats row ─────────────────────────────────────────────────────────────
 
@@ -125,7 +143,6 @@ class CityCouncilView(BaseView):
         stats_row.columnconfigure(2, weight=1)
 
     # ── sidebar ───────────────────────────────────────────────────────────────
-    # Same structure as CustomerView.build_side_bar() — tk.Frame, side="right"
 
     def _build_sidebar(self):
         self.info_box = tk.Frame(
@@ -149,7 +166,7 @@ class CityCouncilView(BaseView):
         item_occ = tk.Frame(self.info_box, bg="white")
         item_occ.pack(fill="x", padx=20, pady=(0, 4))
         tk.Label(item_occ, text="👥", bg="white",
-                 font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
+                 font=("Helvetica", 16)).pack(side="left", padx=(0, 10), anchor="n")
         occ_text = tk.Frame(item_occ, bg="white")
         occ_text.pack(side="left")
         tk.Label(occ_text, text="Occupancy", fg="#2d3748", bg="white",
@@ -171,7 +188,7 @@ class CityCouncilView(BaseView):
         item_ll = tk.Frame(self.info_box, bg="white")
         item_ll.pack(fill="x", padx=20, pady=(16, 4))
         tk.Label(item_ll, text="💡", bg="white",
-                 font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
+                 font=("Helvetica", 16)).pack(side="left", padx=(0, 10), anchor="n")
         ll_text = tk.Frame(item_ll, bg="white")
         ll_text.pack(side="left")
         tk.Label(ll_text, text="Light Level", fg="#2d3748", bg="white",
@@ -187,7 +204,6 @@ class CityCouncilView(BaseView):
             tk.Label(row, text=label, fg="#a0aec0", bg="white",
                      font=("Helvetica", 10)).pack(side="left", anchor="w")
 
-        # Spacer + Refresh button at bottom
         tk.Frame(self.info_box, bg="white").pack(fill="both", expand=True)
 
         ctk.CTkButton(
@@ -203,7 +219,6 @@ class CityCouncilView(BaseView):
         ).pack(fill="x", padx=16, pady=16)
 
     # ── content area ──────────────────────────────────────────────────────────
-    # Mirrors CustomerView.build_scroll_area() exactly
 
     def _build_content_area(self):
         self.content_wrap = tk.Frame(self.main_container, bg="#f0f4f8")
@@ -277,7 +292,6 @@ class CityCouncilView(BaseView):
         self._render_cards()
 
     # ── data loading ──────────────────────────────────────────────────────────
-    # Uses only controller methods that already exist — nothing new needed
 
     def reload_bars(self):
         raw = self.controller.load_bars_from_json()
@@ -342,7 +356,6 @@ class CityCouncilView(BaseView):
             ).pack(anchor="w", pady=(20, 0))
             return
 
-        # Two-column grid
         for i, bar in enumerate(bars):
             row, col = divmod(i, 2)
             self._build_bar_card(bar, row, col)
@@ -392,10 +405,8 @@ class CityCouncilView(BaseView):
                  font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 12))
 
         # Occupancy
-        occ_frame = tk.Frame(card, bg="white")
-        occ_frame.pack(fill="x", padx=20, pady=(0, 4))
-        occ_hdr = tk.Frame(occ_frame, bg="white")
-        occ_hdr.pack(fill="x")
+        occ_hdr = tk.Frame(card, bg="white")
+        occ_hdr.pack(fill="x", padx=20)
         tk.Label(occ_hdr, text="👥  Occupancy",
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
@@ -410,10 +421,8 @@ class CityCouncilView(BaseView):
                  height=6).place(relwidth=occ_pct, relheight=1)
 
         # Light Level
-        ll_frame = tk.Frame(card, bg="white")
-        ll_frame.pack(fill="x", padx=20, pady=(8, 4))
-        ll_hdr = tk.Frame(ll_frame, bg="white")
-        ll_hdr.pack(fill="x")
+        ll_hdr = tk.Frame(card, bg="white")
+        ll_hdr.pack(fill="x", padx=20, pady=(8, 0))
         tk.Label(ll_hdr, text="💡  Light Level",
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
@@ -429,7 +438,7 @@ class CityCouncilView(BaseView):
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
     def on_show(self):
-        super().on_show()   # BaseView updates welcome_text
+        super().on_show()
         self.reload_bars()
 
     # ── report stubs ──────────────────────────────────────────────────────────
