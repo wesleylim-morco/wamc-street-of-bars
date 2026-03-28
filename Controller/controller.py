@@ -144,7 +144,7 @@ class Controller:
 
         self._register_views()
         # Starter Page
-        self.nav.show("Owner")
+        self.nav.show("Login")
 
     def _register_views(self) -> None:
         pages = {
