@@ -9,6 +9,19 @@ class BarOwnerView(BaseView):
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
+        self.sensor_data = self.controller.load_bar_sensor_data('1')
+
+        for sensor in self.sensor_data:
+            sensor_id = sensor["sensor_id"]
+            aqi_value = sensor["adc_value"]
+            distance_cm = sensor["distance_cm"]
+            capacity = sensor["capacity"]
+
+            print(sensor_id)
+            print(aqi_value)
+            print(distance_cm)
+            print(capacity)
+
         print("Bar Owner Loaded")
 
         self.sub_role_label.config(text="Smart Venue Dashboard")
@@ -68,6 +81,9 @@ class BarOwnerView(BaseView):
                  font=("Helvetica", 11)).pack(side="left")
 
         # Placeholder value
+
+    
+
         lux_value = 1000
         tk.Label(metric, text=f"{lux_value} lx",
                  fg="#0C447C", bg="#E6F1FB",
@@ -143,9 +159,9 @@ class BarOwnerView(BaseView):
         tk.Label(metric, text="AQI:",
                  fg="#4a5568", bg="white",
                  font=("Helvetica", 11)).pack(side="left")
-
-        # Placeholder value
-        aqi_value = 200
+        
+        for sensor in self.sensor_data:
+            aqi_value = sensor["adc_value"]
 
         if aqi_value <= 50:
             badge_fg, badge_bg = "#27500A", "#EAF3DE"

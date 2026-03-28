@@ -26,3 +26,9 @@ class Model:
 
     def get_all_districts(self):
         return self.bar_model.get_all_districts()
+    
+    def get_all_sensors(self):
+        return self.bar_model.get_all_sensors()
+    
+    def get_bar_sensor_data(self, bar_id):
+        return self.bar_model.get_bar_sensor_data(bar_id)

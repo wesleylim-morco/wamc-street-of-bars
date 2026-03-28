@@ -201,3 +201,14 @@ class Controller:
             "District C": {"crowd_density": 55, "air_quality": 78},
         }
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
+
+
+    # Bar Owner Sensors loading
+    # Sensor has an ID that allocates to the specific sensor of that bar
+    # Bar owner should see his own bar no one else
+    # Sensors are connected to that bar
+    def load_sensors_per_bar(self):
+        return self.model.get_all_sensors()
+
+    def load_bar_sensor_data(self, bar_id):
+        return self.model.get_bar_sensor_data(bar_id)
