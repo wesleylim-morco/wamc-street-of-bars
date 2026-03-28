@@ -11,130 +11,71 @@ from Views.CityCouncilView import CityCouncilView
 from Views.PoliceOfficerView import PoliceOfficerView
 from Views.CrowdednessMapView import CrowdednessMapView
 
-import mysql.connector
-from mysql.connector import Error
-# import hashlib
-
-class DatabaseConnection:
-    def __init__(self, app):
-        self.app = app
-        DB_CONFIG = {
-            "host": "localhost",
-            "user": "root",
-            "password": "root",
-            "database": "WAMC"
-        }
-    def get_connection(with_database=True):
-        try:
-            config = DB_CONFIG.copy()
-
-            if not with_database:
-                config.pop("database", None)
-
-            connection = mysql.connector.connect(**config)
-            return connection
-        
-        except Error as e:
-            messagebox.showerror("Database Error", f"Connection failed:\n{e}")
-            return None
-
-    def create_database():
-        connection = get_connection(with_database=False)
-        if not connection:
-            return
-
-        try:
-            cursor = connection.cursor()
-            cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_CONFIG['database']}")
-            connection.commit()
-        except Error as e:
-            messagebox.showerror("Database Error", f"Could not create database:\n{e}")
-        finally:
-            cursor.close()
-            connection.close()
-
-    def create_table():
-        connection = get_connection()
-        if not connection:
-            return
-
-        create_users_table_query = """
-        CREATE TABLE IF NOT EXISTS users (
-        email VARCHAR(100) PRIMARY KEY,
-        username VARCHAR(100),
-        password VARCHAR(20),
-        role ENUM('Customer','Police','City', 'Owner'),
-        station_id VARCHAR(10),
-        approval_status ENUM('pending','approved','rejected'),
-        created_at DATETIME,
-        approved_at DATETIME,
-        FOREIGN KEY (station_id) REFERENCES stations(id)
-        )
-        """
-
-        try:
-            cursor = connection.cursor()
-            cursor.execute(create_users_table_query)
-            connection.commit()
-        except Error as e:
-            messagebox.showerror("Database Error", f"Could not create table:\n{e}")
-        finally:
-            cursor.close()
-            connection.close()
 
 class AuthController:
     def __init__(self, app):
         self.app = app
 
-    def login(self, email:str, password:str):
+    def login(self, email: str, password: str):
         user = self.app.model.authenticate(email, password)
 
         if not user:
-            messagebox.showerror(
-                "Login Error", 
-                "Invalid email or password"
-            )
-            print("Invalid email or password, or fail")
-            return
+            messagebox.showerror("Login Error", "Invalid email or password")
+            return False
 
         role = (user.role or "").strip().lower()
 
         routes = {
             "customer": "Customer",
-            "city council": "City",
-            "bar owner": "Owner",
-            "police officer": "Police"
+            "bar_owner": "Owner",
+            "city_council": "City",
+            "officer": "Police",
         }
+
+        page = routes.get(role)
+        if not page:
+            messagebox.showerror("Routing Error", f"Unknown role: {user.role}")
+            return False
 
         message = "\n".join([
             "Login successful.",
             "",
-            f"Email: {email.strip()}",
-            f"Role: {role.strip()}",
+            f"Email: {user.email}",
+            f"Role: {user.role.replace('_', ' ').title()}",
         ])
-        
-        messagebox.showinfo(title="Login Successful", message=message)
+        messagebox.showinfo("Login Successful", message)
 
-        page = routes.get(role)
-        if not page:
-            print(f"Unknown role: {role}")
-            return
         self.app.nav.route(page)
+        return True
 
-    def register(self, username:str, email: str, password: str, confirm: str, role: str):
-        result = self.app.model.create_account(username, email, password, confirm, role)
+    def register(self, username: str, email: str, password: str, confirm: str, role: str):
+        role_map = {
+            "Customer": "customer",
+            "Officer": "officer",
+            "City": "city_council",
+            "Bar Owner": "bar_owner",
+            "customer": "customer",
+            "officer": "officer",
+            "city": "city_council",
+            "bar owner": "bar_owner",
+        }
+
+        db_role = role_map.get((role or "").strip(), "")
+
+        result = self.app.model.create_account(username, email, password, confirm, db_role)
 
         if not result.ok:
             if result.field_errors:
                 lines = [f"{k}: {v}" for k, v in result.field_errors.items()]
                 messagebox.showerror("Registration Error", "\n".join(lines))
+                return False
 
             messagebox.showerror(
-                "Registration Error", 
+                "Registration Error",
                 result.form_error or "Registration failed"
             )
             return False
-        
+
         message = "\n".join([
             "Account created successfully.",
             "",
@@ -142,16 +83,15 @@ class AuthController:
             f"Email: {email.strip()}",
             f"Role: {role.strip()}",
         ])
-        
-        messagebox.showinfo(title="Account Created", message=message)
+        messagebox.showinfo("Account Created", message)
 
         self.app.nav.route("Login")
         return True
 
+
 class NavigationController:
     def __init__(self, app):
         self.app = app
-
         self.current_view: str | None = None
         self.history: list[str] = []
 
@@ -161,7 +101,9 @@ class NavigationController:
             raise KeyError(
                 f"View '{name}' not registered. Registered: {list(self.app.frames.keys())}"
             )
+
         frame.tkraise()
+
         if hasattr(frame, "on_show"):
             frame.on_show()
 
@@ -188,6 +130,7 @@ class NavigationController:
         if fallback in self.app.frames:
             self.show(fallback)
 
+
 class Controller:
     def __init__(self, root: tk.Tk, container: tk.Frame):
         self.root = root
@@ -203,8 +146,6 @@ class Controller:
         # Starter Page
         self.nav.show("Owner")
 
-        self.current_user: str | None = None
-
     def _register_views(self) -> None:
         pages = {
             "Login": LoginView,
@@ -213,7 +154,7 @@ class Controller:
             "Owner": BarOwnerView,
             "City": CityCouncilView,
             "Police": PoliceOfficerView,
-            "Map": CrowdednessMapView
+            "Map": CrowdednessMapView,
         }
 
         for name, view_cls in pages.items():
@@ -224,43 +165,36 @@ class Controller:
     def get_current_user(self):
         user = self.model.current_user
         if user:
-            return f"Hello Dear {user.role.title()} {user.name}"
+            pretty_role = (user.role or "").replace("_", " ").title()
+            return f"Hello Dear {pretty_role} {user.name}"
         return "Hello Dear Guest"
 
-    def load_bars_from_json(self) -> list[dict]:
+    def load_bars(self) -> list[dict]:
         bars = self.model.load_bars()
-        items: list[dict] = []
-        for b in bars:
-            items.append({
+        return [
+            {
                 "id": b.id,
                 "name": b.name,
                 "address": b.address,
-                "district": b.district,  
-            })
-        return items
+                "district": b.district,
+            }
+            for b in bars
+        ]
+
+    def load_bars_from_json(self) -> list[dict]:
+        return self.load_bars()
 
     def get_all_districts(self) -> list[str]:
-        """Returns district names in order from bars.json."""
-        try:
-            import json, os
-            bars_file = os.path.join('Json Data', 'bars.json')
-            with open(bars_file, "r") as f:
-                data = json.load(f)
-            districts = [d.get("name") for d in data.get("districts", []) if d.get("name")]
-            return districts
-        except Exception:
-            return []
+        return self.model.get_all_districts()
 
     def load_bars_by_district(self, district: str) -> list[dict]:
-        """Returns bars filtered by district."""
-        all_bars = self.load_bars_from_json()
+        if not district or district == "All":
+            return self.load_bars()
+
+        all_bars = self.load_bars()
         return [b for b in all_bars if b.get("district") == district]
 
     def get_sensor_data_by_district(self, district: str) -> dict:
-        """
-        Returns sensor readings for a district.
-        Swap placeholders with real sensor reads in Sprint 5.
-        """
         placeholder = {
             "District A": {"crowd_density": 72, "air_quality": 45},
             "District B": {"crowd_density": 30, "air_quality": 110},
