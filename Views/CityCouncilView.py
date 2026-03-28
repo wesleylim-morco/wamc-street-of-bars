@@ -38,7 +38,8 @@ class CityCouncilView(BaseView):
             text="Monitor occupancy and lighting levels across all registered venues"
         )
 
-        # Place report buttons side-by-side with the existing map button
+        # Add the two report buttons into the same right-side frame BaseView built,
+        # placing them in a single horizontal row alongside the existing map button.
         self._add_report_buttons()
 
         self.active_tab  = "All Bars"
@@ -46,24 +47,17 @@ class CityCouncilView(BaseView):
 
         self.clear_main()
         self._build_stats_row()
-        self._build_sidebar()
-        self._build_content_area()
+        self._build_sidebar()       # right side first so content expands left
+        self._build_content_area()  # left side: tabs + scrollable cards
         self.reload_bars()
 
-    # ── header buttons ────────────────────────────────────────────────────────
-    # BaseView packs map_button with pack(anchor="e") inside the `right` frame.
-    # That frame uses pack, so children stack vertically by default.
-    # Solution: wrap everything in a single horizontal sub-frame so all three
-    # buttons sit in ONE row and never exceed the header height.
+    # ── report buttons ────────────────────────────────────────────────────────
 
     def _add_report_buttons(self):
-        # `right` is the parent frame BaseView created for the map button
-        right_frame = self.map_button.master
-
-        # Remove the map button from its current position
+        right_frame = self.map_button.master  # the `right` tk.Frame from BaseView
         self.map_button.pack_forget()
 
-        # Create one horizontal row that will hold all three buttons
+        # Single horizontal row — all three buttons side by side
         btn_row = tk.Frame(right_frame, bg="#4da6ff")
         btn_row.pack(anchor="e")
 
@@ -91,8 +85,7 @@ class CityCouncilView(BaseView):
             command=self._on_weekly_report,
         ).pack(side="left", padx=(0, 8))
 
-        # Re-add the original map button into the same row — style untouched
-        self.map_button.pack_forget()
+        # Re-create map button in the row — identical style to BaseView's original
         self.map_button = ctk.CTkButton(
             btn_row,
             text="Crowdedness Map",
@@ -143,12 +136,13 @@ class CityCouncilView(BaseView):
         stats_row.columnconfigure(2, weight=1)
 
     # ── sidebar ───────────────────────────────────────────────────────────────
+    # Mirrors CustomerView.build_side_bar() structure exactly
 
     def _build_sidebar(self):
         self.info_box = tk.Frame(
             self.main_container,
             bg="white",
-            width=260,
+            width=300,
             relief="solid",
             borderwidth=1,
         )
@@ -162,13 +156,13 @@ class CityCouncilView(BaseView):
             font=("Helvetica", 13, "bold"),
         ).pack(anchor="w", padx=20, pady=(25, 20))
 
-        # Occupancy legend
+        # Occupancy legend — same layout pattern as CustomerView's info items
         item_occ = tk.Frame(self.info_box, bg="white")
-        item_occ.pack(fill="x", padx=20, pady=(0, 4))
+        item_occ.pack(fill="x", padx=20, pady=(0, 20))
         tk.Label(item_occ, text="👥", bg="white",
                  font=("Helvetica", 16)).pack(side="left", padx=(0, 10), anchor="n")
         occ_text = tk.Frame(item_occ, bg="white")
-        occ_text.pack(side="left")
+        occ_text.pack(side="left", fill="x", expand=True)
         tk.Label(occ_text, text="Occupancy", fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
         for color, label in [
@@ -184,13 +178,13 @@ class CityCouncilView(BaseView):
             tk.Label(row, text=label, fg="#a0aec0", bg="white",
                      font=("Helvetica", 10)).pack(side="left", anchor="w")
 
-        # Light level legend
+        # Light Level legend
         item_ll = tk.Frame(self.info_box, bg="white")
-        item_ll.pack(fill="x", padx=20, pady=(16, 4))
+        item_ll.pack(fill="x", padx=20, pady=(0, 20))
         tk.Label(item_ll, text="💡", bg="white",
                  font=("Helvetica", 16)).pack(side="left", padx=(0, 10), anchor="n")
         ll_text = tk.Frame(item_ll, bg="white")
-        ll_text.pack(side="left")
+        ll_text.pack(side="left", fill="x", expand=True)
         tk.Label(ll_text, text="Light Level", fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
         for color, label in [
@@ -204,6 +198,7 @@ class CityCouncilView(BaseView):
             tk.Label(row, text=label, fg="#a0aec0", bg="white",
                      font=("Helvetica", 10)).pack(side="left", anchor="w")
 
+        # Spacer pushes refresh to bottom
         tk.Frame(self.info_box, bg="white").pack(fill="both", expand=True)
 
         ctk.CTkButton(
@@ -219,6 +214,7 @@ class CityCouncilView(BaseView):
         ).pack(fill="x", padx=16, pady=16)
 
     # ── content area ──────────────────────────────────────────────────────────
+    # Mirrors CustomerView.build_scroll_area() exactly
 
     def _build_content_area(self):
         self.content_wrap = tk.Frame(self.main_container, bg="#f0f4f8")
@@ -376,6 +372,7 @@ class CityCouncilView(BaseView):
         badge_text, badge_fg, badge_bg = badge_cfg[status]
         occ_pct = min(occupancy, 100) / 100
 
+        # Outer card — identical style to CustomerView cards
         card = ctk.CTkFrame(
             self.cards_container,
             fg_color="white",
@@ -399,14 +396,15 @@ class CityCouncilView(BaseView):
                  fg=badge_fg, bg=badge_bg,
                  font=("Helvetica", 10), padx=8, pady=3).pack(side="right")
 
-        # Address
-        tk.Label(card, text=bar.get("address", ""),
+        # Address · district
+        tk.Label(card,
+                 text=f"{bar.get('address', '')} · {bar.get('district', '')}",
                  fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 12))
 
         # Occupancy
         occ_hdr = tk.Frame(card, bg="white")
-        occ_hdr.pack(fill="x", padx=20)
+        occ_hdr.pack(fill="x", padx=20, pady=(0, 0))
         tk.Label(occ_hdr, text="👥  Occupancy",
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
@@ -420,9 +418,14 @@ class CityCouncilView(BaseView):
         tk.Frame(occ_bar_bg, bg=_occupancy_color(occupancy),
                  height=6).place(relwidth=occ_pct, relheight=1)
 
+        tk.Label(card,
+                 text="Popular time" if occupancy >= 50 else "Relaxed atmosphere",
+                 fg="#a0aec0", bg="white",
+                 font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 10))
+
         # Light Level
         ll_hdr = tk.Frame(card, bg="white")
-        ll_hdr.pack(fill="x", padx=20, pady=(8, 0))
+        ll_hdr.pack(fill="x", padx=20, pady=(0, 4))
         tk.Label(ll_hdr, text="💡  Light Level",
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
@@ -430,15 +433,19 @@ class CityCouncilView(BaseView):
                  fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(side="right")
 
+        # Divider
+        tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(4, 12))
+
         # Status footer
         tk.Label(card, text=f"Status: {status.title()} • Just now",
                  fg="#a0aec0", bg="white",
-                 font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(4, 14))
+                 font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 14))
 
     # ── lifecycle ─────────────────────────────────────────────────────────────
 
     def on_show(self):
-        super().on_show()
+        super().on_show()                  # updates welcome_text
+        self.update_district_badge()       # shows "📍 District A" from DB
         self.reload_bars()
 
     # ── report stubs ──────────────────────────────────────────────────────────

@@ -168,6 +168,13 @@ class Controller:
             return f"Hello Dear {pretty_role} {user.name}"
         return "Hello Dear Guest"
 
+    def get_current_user_district(self) -> str:
+        """Returns the district name for the logged-in user, or '' if none."""
+        user = self.model.current_user
+        if user and hasattr(user, "district"):
+            return user.district or ""
+        return ""
+
     def load_bars(self) -> list[dict]:
         bars = self.model.load_bars()
         return [

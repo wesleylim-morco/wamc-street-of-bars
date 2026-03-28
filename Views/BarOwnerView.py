@@ -12,3 +12,7 @@ class BarOwnerView(BaseView):
         self.subtitle_label.config(text="📡 Automatic monitoring from the sensor hub.\nDisplay-only dashboard.")
 
         self.clear_main()
+
+    def on_show(self):
+        super().on_show()
+        self.update_district_badge()
