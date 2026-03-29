@@ -118,14 +118,13 @@ class BaseView(tk.Frame):
     def update_district_badge(self):
         """
         Appends the logged-in user's district inline to sub_role_label,
-        matching the style shown in the Bar Owner screenshot:
-            "Smart Venue Dashboard · District A"
+        showing for e.g "Smart Venue Dashboard · District A"
 
         Call this from on_show() in every role-specific view EXCEPT CustomerView.
         If the user has no district the label is left unchanged (no · appended).
 
         The base text (e.g. "Smart Venue Dashboard") must already be set on
-        self.sub_role_label before this is called — which it is because
+        self.sub_role_label before this is called because
         __init__ runs first and on_show() runs after.
         """
         district = self.controller.get_current_user_district()
