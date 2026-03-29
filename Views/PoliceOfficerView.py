@@ -20,6 +20,9 @@ class PoliceOfficerView(BaseView):
         self.clear_main()
         self.build_dashboard()
 
+        if hasattr(self, "update_district_badge"):
+            self.update_district_badge()
+
     def build_dashboard(self):
         self.dashboard_wrap = tk.Frame(self.main_container, bg="#f0f4f8")
         self.dashboard_wrap.pack(fill="both", expand=True)

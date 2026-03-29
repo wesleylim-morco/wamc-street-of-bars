@@ -5,9 +5,10 @@ from Views.BaseView import BaseView
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
+
 class BarOwnerView(BaseView):
-    def _init_(self, parent, controller):
-        super()._init_(parent, controller)
+    def __init__(self, parent, controller):
+        super().__init__(parent, controller)
 
         print("Bar Owner Loaded")
 
@@ -21,6 +22,9 @@ class BarOwnerView(BaseView):
         super().on_show()
         self.clear_main()
         self.build_dashboard()
+
+        if hasattr(self, "update_district_badge"):
+            self.update_district_badge()
 
     def build_dashboard(self):
         bars_with_sensors = self.controller.get_bar_sensor_data_for_owner()
@@ -55,7 +59,6 @@ class BarOwnerView(BaseView):
             occupancy = sensor_data.get("occupancy", "empty")
             people_count = sensor_data.get("people_count", 0)
 
-            # Bar section header
             bar_header = tk.Frame(self.main_container, bg="#f0f4f8")
             bar_header.pack(fill="x", pady=(0, 8))
 
@@ -75,7 +78,6 @@ class BarOwnerView(BaseView):
                 font=("Helvetica", 11)
             ).pack(side="left", padx=(10, 0))
 
-            # 3 sensor cards for this bar
             grid = tk.Frame(self.main_container, bg="#f0f4f8")
             grid.pack(fill="x", pady=(0, 8))
             grid.columnconfigure(0, weight=1)
@@ -86,7 +88,6 @@ class BarOwnerView(BaseView):
             self.build_air_card(grid, aqi_value)
             self.build_crowd_card(grid, people_count, capacity, occupancy)
 
-            # Spacer between bars
             tk.Frame(
                 self.main_container,
                 bg="#e2e8f0",
@@ -95,9 +96,6 @@ class BarOwnerView(BaseView):
 
         self.build_info_card()
 
-    # -----------------------
-    # Ambient Light Card
-    # -----------------------
     def build_light_card(self, parent, lux_value: float = 1000):
         card = ctk.CTkFrame(
             parent,
@@ -163,9 +161,6 @@ class BarOwnerView(BaseView):
 
         tk.Frame(card, bg="white", height=8).pack()
 
-    # -----------------------
-    # Air Quality Card
-    # -----------------------
     def build_air_card(self, parent, aqi_value: float = 50):
         card = ctk.CTkFrame(
             parent,
@@ -244,9 +239,6 @@ class BarOwnerView(BaseView):
 
         tk.Frame(card, bg="white", height=8).pack()
 
-    # -----------------------
-    # Crowd Card
-    # -----------------------
     def build_crowd_card(self, parent, people_count: int = 0,
                          capacity: int = 160, occupancy: str = "empty"):
         card = ctk.CTkFrame(
@@ -269,7 +261,6 @@ class BarOwnerView(BaseView):
             fg="#a0aec0", bg="white", font=("Helvetica", 10)
         ).pack(anchor="w", padx=16, pady=(0, 12))
 
-        # Camera count row
         cam_row = tk.Frame(card, bg="white")
         cam_row.pack(fill="x", padx=16, pady=(0, 6))
         tk.Label(cam_row, text="📷", bg="white",
@@ -282,10 +273,8 @@ class BarOwnerView(BaseView):
                  font=("Helvetica", 11, "bold"),
                  padx=8, pady=3).pack(side="right")
 
-        # Divider
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 8))
 
-        # Ultrasonic occupancy row
         metric = tk.Frame(card, bg="white")
         metric.pack(fill="x", padx=16)
         tk.Label(metric, text="👥", bg="white",
@@ -294,13 +283,12 @@ class BarOwnerView(BaseView):
                  fg="#4a5568", bg="white",
                  font=("Helvetica", 11)).pack(side="left")
 
-        # Badge colour based on occupancy label from DB
         occupancy_colors = {
-            "empty":    ("#27500A", "#EAF3DE"),
-            "quiet":    ("#27500A", "#EAF3DE"),
+            "empty": ("#27500A", "#EAF3DE"),
+            "quiet": ("#27500A", "#EAF3DE"),
             "moderate": ("#633806", "#FAEEDA"),
-            "busy":     ("#791F1F", "#FCEBEB"),
-            "packed":   ("#791F1F", "#FCEBEB"),
+            "busy": ("#791F1F", "#FCEBEB"),
+            "packed": ("#791F1F", "#FCEBEB"),
         }
         badge_fg, badge_bg = occupancy_colors.get(occupancy, ("#718096", "#f0f4f8"))
 
@@ -309,7 +297,6 @@ class BarOwnerView(BaseView):
                  font=("Helvetica", 11, "bold"),
                  padx=8, pady=3).pack(side="right")
 
-        # Progress bar based on occupancy label
         occupancy_map = {
             "empty": 0.10,
             "quiet": 0.30,
@@ -328,7 +315,6 @@ class BarOwnerView(BaseView):
                  fg="#718096", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=16, pady=(0, 8))
 
-        # Camera feed placeholder
         cam_frame = tk.Frame(card, bg="#f0f4f8", height=80)
         cam_frame.pack(fill="x", padx=16, pady=(4, 16))
         cam_frame.pack_propagate(False)
@@ -336,9 +322,6 @@ class BarOwnerView(BaseView):
                  fg="#a0aec0", bg="#f0f4f8",
                  font=("Helvetica", 11)).place(relx=0.5, rely=0.5, anchor="center")
 
-    # -----------------------
-    # How the System Reacts
-    # -----------------------
     def build_info_card(self):
         card = ctk.CTkFrame(
             self.main_container,

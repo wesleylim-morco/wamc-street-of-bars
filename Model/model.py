@@ -27,6 +27,9 @@ class Model:
     def get_all_districts(self):
         return self.bar_model.get_all_districts()
 
+    def get_report_rows(self, district: str, days: int):
+        return self.bar_model.get_report_rows(district, days)
+
     def get_all_sensors(self):
         return self.bar_model.get_all_sensors()
 

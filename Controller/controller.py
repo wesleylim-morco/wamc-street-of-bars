@@ -10,6 +10,7 @@ from Views.BarOwnerView import BarOwnerView
 from Views.CityCouncilView import CityCouncilView
 from Views.PoliceOfficerView import PoliceOfficerView
 from Views.CrowdednessMapView import CrowdednessMapView
+from Views.ReportView import ReportView
 
 
 class AuthController:
@@ -161,12 +162,26 @@ class Controller:
             frame.place(relx=0, rely=0, relwidth=1, relheight=1)
             self.frames[name] = frame
 
+        report_all = ReportView(self.container, controller=self, days=0)
+        report_all.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self.frames["ReportAll"] = report_all
+
+        report7 = ReportView(self.container, controller=self, days=7)
+        report7.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self.frames["Report7"] = report7
+
     def get_current_user(self):
         user = self.model.current_user
         if user:
             pretty_role = (user.role or "").replace("_", " ").title()
             return f"Hello Dear {pretty_role} {user.name}"
         return "Hello Dear Guest"
+
+    def get_current_user_district(self) -> str:
+        user = self.model.current_user
+        if user and hasattr(user, "district"):
+            return user.district or ""
+        return ""
 
     # --------------------------------------------------
     # Bars
@@ -197,11 +212,203 @@ class Controller:
 
     def get_sensor_data_by_district(self, district: str) -> dict:
         placeholder = {
-            "District A": {"crowd_density": 72, "air_quality": 45},
-            "District B": {"crowd_density": 30, "air_quality": 110},
-            "District C": {"crowd_density": 55, "air_quality": 78},
+            "Downtown": {"crowd_density": 72, "air_quality": 45},
+            "Financial District": {"crowd_density": 30, "air_quality": 110},
+            "Riverside": {"crowd_density": 55, "air_quality": 78},
         }
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
+
+    # --------------------------------------------------
+    # City Council Reports
+    # --------------------------------------------------
+    def _occupancy_label_to_pct(self, label: str) -> int:
+        mapping = {
+            "empty": 10,
+            "quiet": 30,
+            "moderate": 50,
+            "busy": 70,
+            "packed": 90,
+        }
+        return mapping.get((label or "").strip().lower(), 0)
+
+    def _get_report_rows(self, days: int, district: str) -> list[dict]:
+        if not district:
+            return []
+        return self.model.get_report_rows(district, days)
+
+    def report_get_summary(self, days: int, district: str):
+        rows = self._get_report_rows(days, district)
+
+        bar_ids = set()
+        total_readings = len(rows)
+        occupancy_sum = 0
+        occupancy_count = 0
+        air_sum = 0
+        air_count = 0
+
+        hour_buckets = {}
+        per_bar_avg = {}
+
+        for row in rows:
+            bar_id = row.get("bar_id")
+            bar_name = row.get("bar_name") or "N/A"
+            ts = row.get("timestamp")
+            occupancy_pct = self._occupancy_label_to_pct(row.get("occupancy_label"))
+            air_quality = row.get("air_quality")
+
+            if bar_id is not None:
+                bar_ids.add(bar_id)
+
+            if occupancy_pct > 0:
+                occupancy_sum += occupancy_pct
+                occupancy_count += 1
+
+                hour = ts.hour if ts else None
+                if hour is not None:
+                    if hour not in hour_buckets:
+                        hour_buckets[hour] = {"sum": 0, "count": 0}
+                    hour_buckets[hour]["sum"] += occupancy_pct
+                    hour_buckets[hour]["count"] += 1
+
+                if bar_name not in per_bar_avg:
+                    per_bar_avg[bar_name] = {"sum": 0, "count": 0}
+                per_bar_avg[bar_name]["sum"] += occupancy_pct
+                per_bar_avg[bar_name]["count"] += 1
+
+            if air_quality is not None:
+                air_sum += int(air_quality)
+                air_count += 1
+
+        avg_occupancy = round(occupancy_sum / occupancy_count) if occupancy_count else 0
+        avg_air_quality = round(air_sum / air_count) if air_count else 0
+
+        peak_hour = "N/A"
+        best_hour_avg = -1
+        for hour, info in hour_buckets.items():
+            if info["count"] == 0:
+                continue
+            avg = info["sum"] / info["count"]
+            if avg > best_hour_avg:
+                best_hour_avg = avg
+                peak_hour = f"{hour:02d}:00"
+
+        busiest_bar = "N/A"
+        best_bar_avg = -1
+        for bar_name, info in per_bar_avg.items():
+            if info["count"] == 0:
+                continue
+            avg = info["sum"] / info["count"]
+            if avg > best_bar_avg:
+                best_bar_avg = avg
+                busiest_bar = bar_name
+
+        return {
+            "total_bars": len(bar_ids),
+            "total_readings": total_readings,
+            "avg_occupancy_pct": avg_occupancy,
+            "avg_air_quality": avg_air_quality,
+            "peak_hour": peak_hour,
+            "busiest_bar": busiest_bar,
+        }
+
+    def report_get_bar_stats(self, days: int, district: str):
+        rows = self._get_report_rows(days, district)
+
+        grouped = {}
+
+        for row in rows:
+            bar_id = row.get("bar_id")
+            bar_name = row.get("bar_name") or "N/A"
+            district_name = row.get("district") or district
+            occupancy_label = (row.get("occupancy_label") or "").strip().lower()
+            occupancy_pct = self._occupancy_label_to_pct(occupancy_label)
+            air_quality = row.get("air_quality")
+
+            if bar_id not in grouped:
+                grouped[bar_id] = {
+                    "bar_name": bar_name,
+                    "district": district_name,
+                    "total_readings": 0,
+                    "occupancy_sum": 0,
+                    "occupancy_count": 0,
+                    "air_sum": 0,
+                    "air_count": 0,
+                    "peak_occupancy_value": 0,
+                    "peak_occupancy_label": "N/A",
+                }
+
+            g = grouped[bar_id]
+            g["total_readings"] += 1
+
+            if occupancy_pct > 0:
+                g["occupancy_sum"] += occupancy_pct
+                g["occupancy_count"] += 1
+                if occupancy_pct > g["peak_occupancy_value"]:
+                    g["peak_occupancy_value"] = occupancy_pct
+                    g["peak_occupancy_label"] = occupancy_label
+
+            if air_quality is not None:
+                aq = int(air_quality)
+                g["air_sum"] += aq
+                g["air_count"] += 1
+
+        result = []
+
+        for _, g in grouped.items():
+            avg_occ = round(g["occupancy_sum"] / g["occupancy_count"]) if g["occupancy_count"] else 0
+            avg_aq = round(g["air_sum"] / g["air_count"]) if g["air_count"] else 0
+
+            result.append({
+                "bar_name": g["bar_name"],
+                "district": g["district"],
+                "total_readings": g["total_readings"],
+                "avg_occupancy_pct": avg_occ,
+                "avg_air_quality": avg_aq,
+                "peak_occupancy": g["peak_occupancy_label"],
+            })
+
+        result.sort(key=lambda x: x["bar_name"].lower())
+        return result
+
+    def report_get_hourly_trend(self, days: int, district: str):
+        rows = self._get_report_rows(days, district)
+
+        buckets = {}
+        for hour in range(24):
+            buckets[hour] = {"sum": 0, "count": 0}
+
+        for row in rows:
+            ts = row.get("timestamp")
+            if ts is None:
+                continue
+
+            occupancy_pct = self._occupancy_label_to_pct(row.get("occupancy_label"))
+            if occupancy_pct == 0:
+                continue
+
+            hour = ts.hour
+            buckets[hour]["sum"] += occupancy_pct
+            buckets[hour]["count"] += 1
+
+        result = []
+        for hour in range(24):
+            info = buckets[hour]
+            avg = round(info["sum"] / info["count"]) if info["count"] else 0
+            result.append({
+                "hour": hour,
+                "avg_pct": avg,
+            })
+
+        return result
+
+    def report_get_district_stats(self, days: int, district: str):
+        summary = self.report_get_summary(days, district)
+        return [{
+            "district": district or "N/A",
+            "bar_count": summary["total_bars"],
+            "total_readings": summary["total_readings"],
+            "avg_occupancy_pct": summary["avg_occupancy_pct"],
+        }]
 
     # --------------------------------------------------
     # Bar Owner
@@ -219,7 +426,6 @@ class Controller:
         return self.model.get_bar_by_owner(user.email)
 
     def get_bar_sensor_data_for_owner(self) -> list[dict]:
-        """Returns list of {bar, sensors} dicts for every bar owned by the current user."""
         bars = self.get_bar_by_owner()
         result = []
         for bar in bars:

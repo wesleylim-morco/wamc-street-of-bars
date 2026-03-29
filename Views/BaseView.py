@@ -4,10 +4,10 @@ import customtkinter as ctk
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
+
 class BaseView(tk.Frame):
     def __init__(self, parent, controller):
         super().__init__(parent)
-
         self.controller = controller
 
         self.build_main_frame()
@@ -47,6 +47,8 @@ class BaseView(tk.Frame):
         )
         self.welcome_text.pack(anchor="w")
 
+        # sub_role_label is where district gets appended inline:
+        # e.g.  "Smart Venue Dashboard · District A"
         self.sub_role_label = tk.Label(
             left,
             text="",
@@ -66,7 +68,7 @@ class BaseView(tk.Frame):
         self.role_label.pack(anchor="w")
 
         right = tk.Frame(self.inner, bg="#4da6ff")
-        right.pack(side="right", anchor="se")
+        right.pack(side="right", anchor="center")
 
         try:
             from PIL import Image, ImageTk
@@ -138,8 +140,32 @@ class BaseView(tk.Frame):
         self.main_container.pack(fill="both", expand=True, padx=40, pady=20)
 
     def hide_subtitle(self):
-        """Hides the entire subtitle bar."""
         self.subtitle_wrap.pack_forget()
+
+    def update_district_badge(self):
+        """
+        Appends the logged-in user's district inline to sub_role_label,
+        showing for e.g "Smart Venue Dashboard · District A"
+
+        Call this from on_show() in every role-specific view EXCEPT CustomerView.
+        If the user has no district the label is left unchanged (no · appended).
+
+        The base text (e.g. "Smart Venue Dashboard") must already be set on
+        self.sub_role_label before this is called because
+        __init__ runs first and on_show() runs after.
+        """
+        district = self.controller.get_current_user_district()
+
+        # Read the base text that was set in __init__
+        # Strip any previously appended district so repeated calls are safe
+        base = self.sub_role_label.cget("text")
+        if " · " in base:
+            base = base.split(" · ")[0]
+
+        if district:
+            self.sub_role_label.config(text=f"{base} · {district}")
+        else:
+            self.sub_role_label.config(text=base)
 
     def build_sidebar(self) -> None:
         self.sidebar = ctk.CTkFrame(

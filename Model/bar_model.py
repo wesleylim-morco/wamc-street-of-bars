@@ -85,6 +85,93 @@ class BarModel:
             if conn:
                 conn.close()
 
+    def get_report_rows(self, district: str, days: int) -> list[dict]:
+        """
+        days = 0  -> all time
+        days > 0  -> last X days
+        """
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            if days == 0:
+                query = """
+                    SELECT
+                        b.bar_id,
+                        b.name AS bar_name,
+                        d.name AS district,
+                        dr.timestamp AS timestamp,
+                        dr.occupancy AS occupancy_label,
+                        aq.adc_value AS air_quality
+                    FROM bars b
+                    JOIN districts d
+                        ON b.district_id = d.district_id
+                    JOIN sensors s_dist
+                        ON s_dist.bar_id = b.bar_id
+                       AND s_dist.sensor_type = 'distance'
+                       AND s_dist.is_active = 1
+                    JOIN distance_readings dr
+                        ON dr.sensor_id = s_dist.sensor_id
+                    LEFT JOIN sensors s_air
+                        ON s_air.bar_id = b.bar_id
+                       AND s_air.sensor_type = 'air quality'
+                       AND s_air.is_active = 1
+                    LEFT JOIN adc_readings aq
+                        ON aq.sensor_id = s_air.sensor_id
+                       AND aq.sensor_type = 'air_quality'
+                       AND aq.timestamp = dr.timestamp
+                    WHERE d.name = %s
+                    ORDER BY b.name, dr.timestamp
+                """
+                cursor.execute(query, (district,))
+            else:
+                query = """
+                    SELECT
+                        b.bar_id,
+                        b.name AS bar_name,
+                        d.name AS district,
+                        dr.timestamp AS timestamp,
+                        dr.occupancy AS occupancy_label,
+                        aq.adc_value AS air_quality
+                    FROM bars b
+                    JOIN districts d
+                        ON b.district_id = d.district_id
+                    JOIN sensors s_dist
+                        ON s_dist.bar_id = b.bar_id
+                       AND s_dist.sensor_type = 'distance'
+                       AND s_dist.is_active = 1
+                    JOIN distance_readings dr
+                        ON dr.sensor_id = s_dist.sensor_id
+                    LEFT JOIN sensors s_air
+                        ON s_air.bar_id = b.bar_id
+                       AND s_air.sensor_type = 'air quality'
+                       AND s_air.is_active = 1
+                    LEFT JOIN adc_readings aq
+                        ON aq.sensor_id = s_air.sensor_id
+                       AND aq.sensor_type = 'air_quality'
+                       AND aq.timestamp = dr.timestamp
+                    WHERE d.name = %s
+                      AND dr.timestamp >= NOW() - INTERVAL %s DAY
+                    ORDER BY b.name, dr.timestamp
+                """
+                cursor.execute(query, (district, days))
+
+            rows = cursor.fetchall()
+            return rows
+
+        except Error as e:
+            print(f"Database error while loading report rows: {e}")
+            return []
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
     def get_all_sensors(self) -> list[str]:
         conn = None
         cursor = None
@@ -110,7 +197,6 @@ class BarModel:
                 conn.close()
 
     def get_bar_by_owner(self, email: str) -> list[dict]:
-        """Returns ALL bars currently owned by this email (is_owned = 1)."""
         conn = None
         cursor = None
 
@@ -141,7 +227,6 @@ class BarModel:
                 conn.close()
 
     def get_bar_sensor_data(self, bar_id: str) -> dict:
-        """Gets latest sensor readings for a bar from all 4 sensor types."""
         conn = None
         cursor = None
 
@@ -149,7 +234,6 @@ class BarModel:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
-            # LDR - latest reading from adc_readings
             cursor.execute("""
                 SELECT ar.adc_value
                 FROM adc_readings ar
@@ -160,7 +244,6 @@ class BarModel:
             """, (bar_id,))
             ldr_row = cursor.fetchone()
 
-            # Air quality - latest reading from adc_readings
             cursor.execute("""
                 SELECT ar.adc_value
                 FROM adc_readings ar
@@ -171,7 +254,6 @@ class BarModel:
             """, (bar_id,))
             air_row = cursor.fetchone()
 
-            # Distance + occupancy - latest reading
             cursor.execute("""
                 SELECT dr.distance_cm, dr.occupancy
                 FROM distance_readings dr
@@ -181,7 +263,6 @@ class BarModel:
             """, (bar_id,))
             dist_row = cursor.fetchone()
 
-            # Camera - latest image reference
             cursor.execute("""
                 SELECT cr.image_ref
                 FROM camera_readings cr
@@ -191,13 +272,12 @@ class BarModel:
             """, (bar_id,))
             cam_row = cursor.fetchone()
 
-            # Convert occupancy label to estimated people count
             occupancy_map = {
-                "empty":    0.10,
-                "quiet":    0.30,
+                "empty": 0.10,
+                "quiet": 0.30,
                 "moderate": 0.55,
-                "busy":     0.75,
-                "packed":   0.95,
+                "busy": 0.75,
+                "packed": 0.95,
             }
             occupancy = (dist_row.get("occupancy") if dist_row else None) or "empty"
             pct = occupancy_map.get(occupancy, 0)
@@ -208,23 +288,23 @@ class BarModel:
             people_count = int(pct * capacity)
 
             return {
-                "lux_value":    ldr_row.get("adc_value") if ldr_row else 1000,
-                "aqi_value":    air_row.get("adc_value") if air_row else 50,
-                "distance_cm":  float(dist_row.get("distance_cm")) if dist_row else 100.0,
-                "occupancy":    occupancy,
+                "lux_value": ldr_row.get("adc_value") if ldr_row else 1000,
+                "aqi_value": air_row.get("adc_value") if air_row else 50,
+                "distance_cm": float(dist_row.get("distance_cm")) if dist_row else 100.0,
+                "occupancy": occupancy,
                 "people_count": people_count,
-                "image_ref":    cam_row.get("image_ref") if cam_row else None,
+                "image_ref": cam_row.get("image_ref") if cam_row else None,
             }
 
         except Error as e:
             print(f"Database error while loading sensor data: {e}")
             return {
-                "lux_value":    1000,
-                "aqi_value":    50,
-                "distance_cm":  100.0,
-                "occupancy":    "empty",
+                "lux_value": 1000,
+                "aqi_value": 50,
+                "distance_cm": 100.0,
+                "occupancy": "empty",
                 "people_count": 0,
-                "image_ref":    None,
+                "image_ref": None,
             }
 
         finally:
@@ -299,7 +379,6 @@ class BarModel:
                 conn.close()
 
     def get_bars_for_map(self) -> list[dict]:
-        """Gets all bars with their latest sensor data for the map view."""
         conn = None
         cursor = None
 
@@ -323,11 +402,11 @@ class BarModel:
             rows = cursor.fetchall()
 
             occupancy_map = {
-                "empty":    0.10,
-                "quiet":    0.30,
+                "empty": 0.10,
+                "quiet": 0.30,
                 "moderate": 0.55,
-                "busy":     0.75,
-                "packed":   0.95,
+                "busy": 0.75,
+                "packed": 0.95,
             }
 
             result = []
@@ -338,15 +417,15 @@ class BarModel:
                 people_count = int(pct * capacity)
 
                 result.append({
-                    "bar_id":        row["bar_id"],
-                    "name":          row["name"],
-                    "capacity":      capacity,
-                    "people_count":  people_count,
+                    "bar_id": row["bar_id"],
+                    "name": row["name"],
+                    "capacity": capacity,
+                    "people_count": people_count,
                     "occupancy_pct": round(pct * 100),
-                    "occupancy":     occupancy,
-                    "map_x":         row.get("map_x") or 0,
-                    "map_y":         row.get("map_y") or 0,
-                    "district":      row.get("district") or "",
+                    "occupancy": occupancy,
+                    "map_x": row.get("map_x") or 0,
+                    "map_y": row.get("map_y") or 0,
+                    "district": row.get("district") or "",
                 })
             return result
 
@@ -417,18 +496,18 @@ class BarModel:
 
             return {
                 "active_cameras": active_cameras,
-                "open_alerts":    crowd_alerts + air_alerts,
-                "units_nearby":   0,
-                "reports_today":  0
+                "open_alerts": crowd_alerts + air_alerts,
+                "units_nearby": 0,
+                "reports_today": 0
             }
 
         except Error as e:
             print(f"Database error while loading police stats: {e}")
             return {
                 "active_cameras": 0,
-                "open_alerts":    0,
-                "units_nearby":   0,
-                "reports_today":  0
+                "open_alerts": 0,
+                "units_nearby": 0,
+                "reports_today": 0
             }
 
         finally:
@@ -472,9 +551,9 @@ class BarModel:
 
                 cameras.append({
                     "sensor_id": sensor_id,
-                    "name":      f"Camera {sensor_id}",
-                    "location":  f"{bar_name} • {district} • {location}",
-                    "status":    "Live" if is_active else "Offline"
+                    "name": f"Camera {sensor_id}",
+                    "location": f"{bar_name} • {district} • {location}",
+                    "status": "Live" if is_active else "Offline"
                 })
 
             return cameras
