@@ -213,17 +213,23 @@ class Controller:
     def load_bar_sensor_data(self, bar_id):
         return self.model.get_bar_sensor_data(bar_id)
     
-    def get_bar_by_owner(self) -> dict | None:
+    def get_bar_by_owner(self) -> list[dict]:
         user = self.model.current_user
         if not user:
-            return None
+            return []
         return self.model.get_bar_by_owner(user.email)
 
-    def get_bar_sensor_data_for_owner(self) -> dict:
-        bar = self.get_bar_by_owner()
-        if not bar:
-            return {}
-        return self.model.get_bar_sensor_data(bar["bar_id"])
+    def get_bar_sensor_data_for_owner(self) -> list[dict]:
+        """Returns list of dicts, one per bar, each with sensor data."""
+        bars = self.get_bar_by_owner()
+        result = []
+        for bar in bars:
+            sensor_data = self.model.get_bar_sensor_data(bar["bar_id"])
+            result.append({
+                "bar": bar,
+                "sensors": sensor_data
+                })
+            return result
     
     def load_bars_for_map(self) -> list[dict]:
         user = self.model.current_user
