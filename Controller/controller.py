@@ -224,3 +224,15 @@ class Controller:
         if not bar:
             return {}
         return self.model.get_bar_sensor_data(bar["bar_id"])
+    def get_active_alerts(self) -> list[dict]:
+        return self.model.get_active_alerts()
+
+    def get_police_stats(self) -> dict:
+        return self.model.get_police_stats()
+
+    def get_all_cameras(self) -> list[dict]:
+        return self.model.get_all_cameras()
+    def get_police_stats(self) -> dict:
+        return self.model.get_police_stats()
+    def get_police_cameras(self) -> list[dict]:
+        return self.model.get_police_cameras()
