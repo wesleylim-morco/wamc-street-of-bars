@@ -236,3 +236,30 @@ class Controller:
         return self.model.get_police_stats()
     def get_police_cameras(self) -> list[dict]:
         return self.model.get_police_cameras()
+    
+    def load_bars_for_map(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+
+        role = (user.role or "").strip().lower()
+
+        if role == "bar_owner":
+            bar = self.model.get_bar_by_owner(user.email)
+            if not bar:
+                return []
+            all_bars = self.model.get_bars_for_map()
+            return [b for b in all_bars if b["bar_id"] == bar["bar_id"]]
+
+        return self.model.get_bars_for_map()
+    
+    def get_bar_with_sensor_data(self, bar_id: int) -> dict:
+        bar_data = self.model.get_bar_sensor_data(bar_id)
+        # Also get capacity from bars_for_map
+        all_bars = self.model.get_bars_for_map()
+        for b in all_bars:
+            if b["bar_id"] == bar_id:
+                bar_data["capacity"] = b["capacity"]
+                bar_data["people_count"] = b["people_count"]
+                break
+        return bar_data

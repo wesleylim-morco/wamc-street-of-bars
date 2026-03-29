@@ -212,6 +212,7 @@ class BarModel:
                 conn.close()
 
     def get_active_alerts(self) -> list[dict]:
+    def get_bars_for_map(self) -> list[dict]:
         conn = None
         cursor = None
 
@@ -399,6 +400,39 @@ class BarModel:
 
         except Error as e:
             print(f"Database error while loading police cameras: {e}")
+                SELECT b.bar_id, b.name, b.capacity, b.map_x, b.map_y,
+                    d.name AS district,
+                    (SELECT cr.people_count 
+                        FROM camera_readings cr
+                        JOIN sensors_per_bar spb ON cr.sensor_id = spb.sensor_id
+                        WHERE spb.bar_id = b.bar_id AND spb.sensor_type = 'camera'
+                        ORDER BY cr.timestamp DESC LIMIT 1) AS people_count
+                FROM bars b
+                JOIN districts d ON b.district_id = d.district_id
+                ORDER BY b.bar_id
+            """
+            cursor.execute(query)
+            rows = cursor.fetchall()
+
+            result = []
+            for row in rows:
+                people = row.get("people_count") or 0
+                capacity = row.get("capacity") or 1
+                pct = round((people / capacity) * 100)
+                result.append({
+                    "bar_id": row["bar_id"],
+                    "name": row["name"],
+                    "capacity": capacity,
+                    "people_count": people,
+                    "occupancy_pct": pct,
+                    "map_x": row.get("map_x") or 0,
+                    "map_y": row.get("map_y") or 0,
+                    "district": row.get("district") or "",
+                })
+            return result
+
+        except Error as e:
+            print(f"Database error while loading map bars: {e}")
             return []
 
         finally:

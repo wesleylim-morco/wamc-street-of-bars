@@ -41,3 +41,6 @@ class Model:
         return self.bar_model.get_police_stats()
     def get_police_cameras(self):
         return self.bar_model.get_police_cameras()
+    
+    def get_bars_for_map(self):
+        return self.bar_model.get_bars_for_map()
