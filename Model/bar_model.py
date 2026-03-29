@@ -154,7 +154,8 @@ class BarModel:
                 SELECT ar.adc_value
                 FROM adc_readings ar
                 JOIN sensors s ON ar.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND ar.sensor_type = 'ldr'
+                WHERE s.bar_id = %s AND s.sensor_type = 'ldr'
+                  AND ar.sensor_type = 'ldr'
                 ORDER BY ar.timestamp DESC LIMIT 1
             """, (bar_id,))
             ldr_row = cursor.fetchone()
@@ -164,7 +165,8 @@ class BarModel:
                 SELECT ar.adc_value
                 FROM adc_readings ar
                 JOIN sensors s ON ar.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND ar.sensor_type = 'air_quality'
+                WHERE s.bar_id = %s AND s.sensor_type = 'air quality'
+                  AND ar.sensor_type = 'air_quality'
                 ORDER BY ar.timestamp DESC LIMIT 1
             """, (bar_id,))
             air_row = cursor.fetchone()
@@ -174,7 +176,7 @@ class BarModel:
                 SELECT dr.distance_cm, dr.occupancy
                 FROM distance_readings dr
                 JOIN sensors s ON dr.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s
+                WHERE s.bar_id = %s AND s.sensor_type = 'distance'
                 ORDER BY dr.timestamp DESC LIMIT 1
             """, (bar_id,))
             dist_row = cursor.fetchone()
@@ -184,50 +186,111 @@ class BarModel:
                 SELECT cr.image_ref
                 FROM camera_readings cr
                 JOIN sensors s ON cr.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s
+                WHERE s.bar_id = %s AND s.sensor_type = 'camera'
                 ORDER BY cr.timestamp DESC LIMIT 1
             """, (bar_id,))
             cam_row = cursor.fetchone()
 
             # Convert occupancy label to estimated people count
             occupancy_map = {
-                "empty": 10,
-                "quiet": 30,
-                "moderate": 55,
-                "busy": 75,
-                "packed": 95
+                "empty":    0.10,
+                "quiet":    0.30,
+                "moderate": 0.55,
+                "busy":     0.75,
+                "packed":   0.95,
             }
             occupancy = (dist_row.get("occupancy") if dist_row else None) or "empty"
             pct = occupancy_map.get(occupancy, 0)
 
-            # Get capacity
-            cursor.execute(
-                "SELECT capacity FROM bars WHERE bar_id = %s", (bar_id,)
-            )
+            cursor.execute("SELECT capacity FROM bars WHERE bar_id = %s", (bar_id,))
             cap_row = cursor.fetchone()
-            capacity = cap_row.get("capacity") if cap_row else 160
-            capacity = capacity or 160
-            people_count = int((pct / 100) * capacity)
+            capacity = (cap_row.get("capacity") if cap_row else None) or 160
+            people_count = int(pct * capacity)
 
             return {
-                "lux_value": ldr_row.get("adc_value") if ldr_row else 1000,
-                "aqi_value": air_row.get("adc_value") if air_row else 50,
-                "distance_cm": float(dist_row.get("distance_cm")) if dist_row else 100,
-                "occupancy": occupancy,
+                "lux_value":    ldr_row.get("adc_value") if ldr_row else 1000,
+                "aqi_value":    air_row.get("adc_value") if air_row else 50,
+                "distance_cm":  float(dist_row.get("distance_cm")) if dist_row else 100.0,
+                "occupancy":    occupancy,
                 "people_count": people_count,
-                "image_ref": cam_row.get("image_ref") if cam_row else None,
+                "image_ref":    cam_row.get("image_ref") if cam_row else None,
             }
 
         except Error as e:
             print(f"Database error while loading sensor data: {e}")
             return {
-                "lux_value": 1000,
-                "aqi_value": 50,
-                "distance_cm": 100,
-                "occupancy": "empty",
+                "lux_value":    1000,
+                "aqi_value":    50,
+                "distance_cm":  100.0,
+                "occupancy":    "empty",
                 "people_count": 0,
-                "image_ref": None,
+                "image_ref":    None,
             }
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_active_alerts(self) -> list[dict]:
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            query = """
+                SELECT b.name AS bar_name,
+                       d.name AS district,
+                       (SELECT dr.occupancy
+                        FROM distance_readings dr
+                        JOIN sensors s1 ON dr.sensor_id = s1.sensor_id
+                        WHERE s1.bar_id = b.bar_id
+                          AND s1.sensor_type = 'distance'
+                        ORDER BY dr.timestamp DESC
+                        LIMIT 1) AS occupancy,
+                       (SELECT ar.adc_value
+                        FROM adc_readings ar
+                        JOIN sensors s2 ON ar.sensor_id = s2.sensor_id
+                        WHERE s2.bar_id = b.bar_id
+                          AND s2.sensor_type = 'air quality'
+                          AND ar.sensor_type = 'air_quality'
+                        ORDER BY ar.timestamp DESC
+                        LIMIT 1) AS air_value
+                FROM bars b
+                JOIN districts d ON b.district_id = d.district_id
+                ORDER BY b.name
+            """
+            cursor.execute(query)
+            rows = cursor.fetchall()
+
+            alerts = []
+
+            for row in rows:
+                bar_name = (row.get("bar_name") or "").strip()
+                district = (row.get("district") or "").strip()
+                occupancy = row.get("occupancy")
+                air_value = row.get("air_value")
+
+                if occupancy in ("busy", "packed"):
+                    alerts.append({
+                        "message": f"High crowd level detected at {bar_name}",
+                        "source": district
+                    })
+
+                if air_value is not None and air_value > 100:
+                    alerts.append({
+                        "message": f"Poor air quality detected at {bar_name}",
+                        "source": district
+                    })
+
+            return alerts
+
+        except Error as e:
+            print(f"Database error while loading active alerts: {e}")
+            return []
 
         finally:
             if cursor:
@@ -250,13 +313,8 @@ class BarModel:
                        (SELECT dr.occupancy
                         FROM distance_readings dr
                         JOIN sensors s ON dr.sensor_id = s.sensor_id
-                        WHERE s.bar_id = b.bar_id
-                        ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy,
-                       (SELECT dr.distance_cm
-                        FROM distance_readings dr
-                        JOIN sensors s ON dr.sensor_id = s.sensor_id
-                        WHERE s.bar_id = b.bar_id
-                        ORDER BY dr.timestamp DESC LIMIT 1) AS distance_cm
+                        WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
+                        ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
                 ORDER BY b.bar_id
@@ -265,11 +323,11 @@ class BarModel:
             rows = cursor.fetchall()
 
             occupancy_map = {
-                "empty": 10,
-                "quiet": 30,
-                "moderate": 55,
-                "busy": 75,
-                "packed": 95
+                "empty":    0.10,
+                "quiet":    0.30,
+                "moderate": 0.55,
+                "busy":     0.75,
+                "packed":   0.95,
             }
 
             result = []
@@ -277,23 +335,152 @@ class BarModel:
                 occupancy = row.get("occupancy") or "empty"
                 pct = occupancy_map.get(occupancy, 0)
                 capacity = row.get("capacity") or 160
-                people_count = int((pct / 100) * capacity)
+                people_count = int(pct * capacity)
 
                 result.append({
-                    "bar_id": row["bar_id"],
-                    "name": row["name"],
-                    "capacity": capacity,
-                    "people_count": people_count,
-                    "occupancy_pct": pct,
-                    "occupancy": occupancy,
-                    "map_x": row.get("map_x") or 0,
-                    "map_y": row.get("map_y") or 0,
-                    "district": row.get("district") or "",
+                    "bar_id":        row["bar_id"],
+                    "name":          row["name"],
+                    "capacity":      capacity,
+                    "people_count":  people_count,
+                    "occupancy_pct": round(pct * 100),
+                    "occupancy":     occupancy,
+                    "map_x":         row.get("map_x") or 0,
+                    "map_y":         row.get("map_y") or 0,
+                    "district":      row.get("district") or "",
                 })
             return result
 
         except Error as e:
             print(f"Database error while loading map bars: {e}")
+            return []
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_police_stats(self) -> dict:
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT COUNT(*) AS total_cameras
+                FROM sensors
+                WHERE sensor_type = 'camera'
+                  AND is_active = 1
+            """)
+            camera_row = cursor.fetchone()
+
+            cursor.execute("""
+                SELECT COUNT(*) AS crowd_alerts
+                FROM (
+                    SELECT b.bar_id,
+                           (SELECT dr.occupancy
+                            FROM distance_readings dr
+                            JOIN sensors s ON dr.sensor_id = s.sensor_id
+                            WHERE s.bar_id = b.bar_id
+                              AND s.sensor_type = 'distance'
+                            ORDER BY dr.timestamp DESC
+                            LIMIT 1) AS occupancy
+                    FROM bars b
+                ) latest_distance
+                WHERE occupancy IN ('busy', 'packed')
+            """)
+            crowd_row = cursor.fetchone()
+
+            cursor.execute("""
+                SELECT COUNT(*) AS air_alerts
+                FROM (
+                    SELECT b.bar_id,
+                           (SELECT ar.adc_value
+                            FROM adc_readings ar
+                            JOIN sensors s ON ar.sensor_id = s.sensor_id
+                            WHERE s.bar_id = b.bar_id
+                              AND s.sensor_type = 'air quality'
+                              AND ar.sensor_type = 'air_quality'
+                            ORDER BY ar.timestamp DESC
+                            LIMIT 1) AS air_value
+                    FROM bars b
+                ) latest_air
+                WHERE air_value > 100
+            """)
+            air_row = cursor.fetchone()
+
+            active_cameras = camera_row.get("total_cameras", 0) if camera_row else 0
+            crowd_alerts = crowd_row.get("crowd_alerts", 0) if crowd_row else 0
+            air_alerts = air_row.get("air_alerts", 0) if air_row else 0
+
+            return {
+                "active_cameras": active_cameras,
+                "open_alerts":    crowd_alerts + air_alerts,
+                "units_nearby":   0,
+                "reports_today":  0
+            }
+
+        except Error as e:
+            print(f"Database error while loading police stats: {e}")
+            return {
+                "active_cameras": 0,
+                "open_alerts":    0,
+                "units_nearby":   0,
+                "reports_today":  0
+            }
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_police_cameras(self) -> list[dict]:
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            query = """
+                SELECT s.sensor_id,
+                       b.bar_id,
+                       b.name AS bar_name,
+                       d.name AS district,
+                       s.location,
+                       s.is_active
+                FROM sensors s
+                JOIN bars b ON s.bar_id = b.bar_id
+                JOIN districts d ON b.district_id = d.district_id
+                WHERE s.sensor_type = 'camera'
+                ORDER BY b.name
+            """
+            cursor.execute(query)
+            rows = cursor.fetchall()
+
+            cameras = []
+
+            for row in rows:
+                sensor_id = row.get("sensor_id")
+                bar_name = (row.get("bar_name") or "").strip()
+                district = (row.get("district") or "").strip()
+                location = (row.get("location") or "").strip()
+                is_active = row.get("is_active")
+
+                cameras.append({
+                    "sensor_id": sensor_id,
+                    "name":      f"Camera {sensor_id}",
+                    "location":  f"{bar_name} • {district} • {location}",
+                    "status":    "Live" if is_active else "Offline"
+                })
+
+            return cameras
+
+        except Error as e:
+            print(f"Database error while loading police cameras: {e}")
             return []
 
         finally:

@@ -143,7 +143,6 @@ class Controller:
         self.frames: dict[str, tk.Frame] = {}
 
         self._register_views()
-        # Starter Page
         self.nav.show("Login")
 
     def _register_views(self) -> None:
@@ -169,6 +168,9 @@ class Controller:
             return f"Hello Dear {pretty_role} {user.name}"
         return "Hello Dear Guest"
 
+    # --------------------------------------------------
+    # Bars
+    # --------------------------------------------------
     def load_bars(self) -> list[dict]:
         bars = self.model.load_bars()
         return [
@@ -190,7 +192,6 @@ class Controller:
     def load_bars_by_district(self, district: str) -> list[dict]:
         if not district or district == "All":
             return self.load_bars()
-
         all_bars = self.load_bars()
         return [b for b in all_bars if b.get("district") == district]
 
@@ -202,17 +203,15 @@ class Controller:
         }
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
 
-
-    # Bar Owner Sensors loading
-    # Sensor has an ID that allocates to the specific sensor of that bar
-    # Bar owner should see his own bar no one else
-    # Sensors are connected to that bar
+    # --------------------------------------------------
+    # Bar Owner
+    # --------------------------------------------------
     def load_sensors_per_bar(self):
         return self.model.get_all_sensors()
 
     def load_bar_sensor_data(self, bar_id):
         return self.model.get_bar_sensor_data(bar_id)
-    
+
     def get_bar_by_owner(self) -> list[dict]:
         user = self.model.current_user
         if not user:
@@ -220,17 +219,17 @@ class Controller:
         return self.model.get_bar_by_owner(user.email)
 
     def get_bar_sensor_data_for_owner(self) -> list[dict]:
-        """Returns list of dicts, one per bar, each with sensor data."""
+        """Returns list of {bar, sensors} dicts for every bar owned by the current user."""
         bars = self.get_bar_by_owner()
         result = []
         for bar in bars:
             sensor_data = self.model.get_bar_sensor_data(bar["bar_id"])
-            result.append({
-                "bar": bar,
-                "sensors": sensor_data
-                })
-            return result
-    
+            result.append({"bar": bar, "sensors": sensor_data})
+        return result
+
+    # --------------------------------------------------
+    # Map
+    # --------------------------------------------------
     def load_bars_for_map(self) -> list[dict]:
         user = self.model.current_user
         if not user:
@@ -239,17 +238,17 @@ class Controller:
         role = (user.role or "").strip().lower()
 
         if role == "bar_owner":
-            bar = self.model.get_bar_by_owner(user.email)
-            if not bar:
+            bars = self.model.get_bar_by_owner(user.email)
+            if not bars:
                 return []
+            owned_ids = {b["bar_id"] for b in bars}
             all_bars = self.model.get_bars_for_map()
-            return [b for b in all_bars if b["bar_id"] == bar["bar_id"]]
+            return [b for b in all_bars if b["bar_id"] in owned_ids]
 
         return self.model.get_bars_for_map()
-    
-    def get_bar_with_sensor_data(self, bar_id: int) -> dict:
+
+    def get_bar_with_sensor_data(self, bar_id: str) -> dict:
         bar_data = self.model.get_bar_sensor_data(bar_id)
-        # Also get capacity from bars_for_map
         all_bars = self.model.get_bars_for_map()
         for b in all_bars:
             if b["bar_id"] == bar_id:
@@ -257,3 +256,15 @@ class Controller:
                 bar_data["people_count"] = b["people_count"]
                 break
         return bar_data
+
+    # --------------------------------------------------
+    # Police
+    # --------------------------------------------------
+    def get_police_stats(self) -> dict:
+        return self.model.get_police_stats()
+
+    def get_police_cameras(self) -> list[dict]:
+        return self.model.get_police_cameras()
+
+    def get_active_alerts(self) -> list[dict]:
+        return self.model.get_active_alerts()

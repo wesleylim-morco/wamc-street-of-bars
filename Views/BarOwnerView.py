@@ -6,8 +6,8 @@ ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
 class BarOwnerView(BaseView):
-    def __init__(self, parent, controller):
-        super().__init__(parent, controller)
+    def _init_(self, parent, controller):
+        super()._init_(parent, controller)
 
         print("Bar Owner Loaded")
 
