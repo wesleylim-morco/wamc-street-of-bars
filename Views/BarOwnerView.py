@@ -23,33 +23,76 @@ class BarOwnerView(BaseView):
         self.build_dashboard()
 
     def build_dashboard(self):
-        bar = self.controller.get_bar_by_owner()
-        sensor_data = self.controller.get_bar_sensor_data_for_owner()
+        bars_with_sensors = self.controller.get_bar_sensor_data_for_owner()
 
-        lux_value = sensor_data.get("lux_value", 1000)
-        aqi_value = sensor_data.get("aqi_value", 50)
-        distance_cm = sensor_data.get("distance_cm", 100)
-        people_count = sensor_data.get("people_count", 0)
-        capacity = 160
+        if not bars_with_sensors:
+            tk.Label(
+                self.main_container,
+                text="No bar assigned to your account yet.",
+                fg="#718096",
+                bg="#f0f4f8",
+                font=("Helvetica", 13)
+            ).pack(anchor="w", pady=20)
+            return
 
-        if bar:
-            capacity = bar.get("capacity") or 160
+        if len(bars_with_sensors) == 1:
+            bar = bars_with_sensors[0]["bar"]
             self.role_label.config(text=f"Bar Owner — {bar['name']}")
             self.sub_role_label.config(
                 text=f"Smart Venue Dashboard · {bar['district']}"
             )
+        else:
+            self.role_label.config(text="Bar Owner — Multiple Bars")
+            self.sub_role_label.config(text="Smart Venue Dashboard")
 
-        guests = people_count
+        for entry in bars_with_sensors:
+            bar = entry["bar"]
+            sensor_data = entry["sensors"]
 
-        grid = tk.Frame(self.main_container, bg="#f0f4f8")
-        grid.pack(fill="x", pady=(0, 16))
-        grid.columnconfigure(0, weight=1)
-        grid.columnconfigure(1, weight=1)
-        grid.columnconfigure(2, weight=1)
+            lux_value = sensor_data.get("lux_value", 1000)
+            aqi_value = sensor_data.get("aqi_value", 50)
+            capacity = bar.get("capacity") or 160
+            occupancy = sensor_data.get("occupancy", "empty")
+            people_count = sensor_data.get("people_count", 0)
 
-        self.build_light_card(grid, lux_value)
-        self.build_air_card(grid, aqi_value)
-        self.build_crowd_card(grid, guests, capacity, people_count)
+            # Bar section header
+            bar_header = tk.Frame(self.main_container, bg="#f0f4f8")
+            bar_header.pack(fill="x", pady=(0, 8))
+
+            tk.Label(
+                bar_header,
+                text=f"📍 {bar['name']} — {bar['district']}",
+                fg="#2d3748",
+                bg="#f0f4f8",
+                font=("Helvetica", 13, "bold")
+            ).pack(side="left")
+
+            tk.Label(
+                bar_header,
+                text=bar.get("address", ""),
+                fg="#a0aec0",
+                bg="#f0f4f8",
+                font=("Helvetica", 11)
+            ).pack(side="left", padx=(10, 0))
+
+            # 3 sensor cards for this bar
+            grid = tk.Frame(self.main_container, bg="#f0f4f8")
+            grid.pack(fill="x", pady=(0, 8))
+            grid.columnconfigure(0, weight=1)
+            grid.columnconfigure(1, weight=1)
+            grid.columnconfigure(2, weight=1)
+
+            self.build_light_card(grid, lux_value)
+            self.build_air_card(grid, aqi_value)
+            self.build_crowd_card(grid, people_count, capacity, occupancy)
+
+            # Spacer between bars
+            tk.Frame(
+                self.main_container,
+                bg="#e2e8f0",
+                height=1
+            ).pack(fill="x", pady=(0, 16))
+
         self.build_info_card()
 
     # -----------------------
@@ -204,8 +247,8 @@ class BarOwnerView(BaseView):
     # -----------------------
     # Crowd Card
     # -----------------------
-    def build_crowd_card(self, parent, guests: int = 0,
-                        capacity: int = 160, people_count: int = 0):
+    def build_crowd_card(self, parent, people_count: int = 0,
+                         capacity: int = 160, occupancy: str = "empty"):
         card = ctk.CTkFrame(
             parent,
             fg_color="white",
@@ -230,14 +273,14 @@ class BarOwnerView(BaseView):
         cam_row = tk.Frame(card, bg="white")
         cam_row.pack(fill="x", padx=16, pady=(0, 6))
         tk.Label(cam_row, text="📷", bg="white",
-                font=("Helvetica", 16)).pack(side="left", padx=(0, 6))
+                 font=("Helvetica", 16)).pack(side="left", padx=(0, 6))
         tk.Label(cam_row, text="Camera count:",
-                fg="#4a5568", bg="white",
-                font=("Helvetica", 11)).pack(side="left")
+                 fg="#4a5568", bg="white",
+                 font=("Helvetica", 11)).pack(side="left")
         tk.Label(cam_row, text=f"{people_count} people",
-                fg="#0C447C", bg="#E6F1FB",
-                font=("Helvetica", 11, "bold"),
-                padx=8, pady=3).pack(side="right")
+                 fg="#0C447C", bg="#E6F1FB",
+                 font=("Helvetica", 11, "bold"),
+                 padx=8, pady=3).pack(side="right")
 
         # Divider
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 8))
@@ -246,23 +289,35 @@ class BarOwnerView(BaseView):
         metric = tk.Frame(card, bg="white")
         metric.pack(fill="x", padx=16)
         tk.Label(metric, text="👥", bg="white",
-                font=("Helvetica", 16)).pack(side="left", padx=(0, 6))
+                 font=("Helvetica", 16)).pack(side="left", padx=(0, 6))
         tk.Label(metric, text="Occupancy:",
-                fg="#4a5568", bg="white",
-                font=("Helvetica", 11)).pack(side="left")
+                 fg="#4a5568", bg="white",
+                 font=("Helvetica", 11)).pack(side="left")
 
-        pct = min(guests, capacity) / capacity if capacity > 0 else 0
-        if pct < 0.6:
-            badge_fg, badge_bg = "#27500A", "#EAF3DE"
-        elif pct < 0.85:
-            badge_fg, badge_bg = "#633806", "#FAEEDA"
-        else:
-            badge_fg, badge_bg = "#791F1F", "#FCEBEB"
+        # Badge colour based on occupancy label from DB
+        occupancy_colors = {
+            "empty":    ("#27500A", "#EAF3DE"),
+            "quiet":    ("#27500A", "#EAF3DE"),
+            "moderate": ("#633806", "#FAEEDA"),
+            "busy":     ("#791F1F", "#FCEBEB"),
+            "packed":   ("#791F1F", "#FCEBEB"),
+        }
+        badge_fg, badge_bg = occupancy_colors.get(occupancy, ("#718096", "#f0f4f8"))
 
-        tk.Label(metric, text=f"{guests} guests",
-                fg=badge_fg, bg=badge_bg,
-                font=("Helvetica", 11, "bold"),
-                padx=8, pady=3).pack(side="right")
+        tk.Label(metric, text=f"{people_count} people · {occupancy.title()}",
+                 fg=badge_fg, bg=badge_bg,
+                 font=("Helvetica", 11, "bold"),
+                 padx=8, pady=3).pack(side="right")
+
+        # Progress bar based on occupancy label
+        occupancy_map = {
+            "empty": 0.10,
+            "quiet": 0.30,
+            "moderate": 0.55,
+            "busy": 0.75,
+            "packed": 0.95,
+        }
+        pct = occupancy_map.get(occupancy, 0)
 
         bar_bg = tk.Frame(card, bg="#e2e8f0", height=6)
         bar_bg.pack(fill="x", padx=16, pady=(8, 4))
@@ -270,16 +325,16 @@ class BarOwnerView(BaseView):
         tk.Frame(bar_bg, bg="#378ADD", height=6).place(relwidth=pct, relheight=1)
 
         tk.Label(card, text=f"Capacity: {capacity} guests",
-                fg="#718096", bg="white",
-                font=("Helvetica", 10)).pack(anchor="w", padx=16, pady=(0, 8))
+                 fg="#718096", bg="white",
+                 font=("Helvetica", 10)).pack(anchor="w", padx=16, pady=(0, 8))
 
         # Camera feed placeholder
         cam_frame = tk.Frame(card, bg="#f0f4f8", height=80)
         cam_frame.pack(fill="x", padx=16, pady=(4, 16))
         cam_frame.pack_propagate(False)
         tk.Label(cam_frame, text="📷  Camera feed loading...",
-                fg="#a0aec0", bg="#f0f4f8",
-                font=("Helvetica", 11)).place(relx=0.5, rely=0.5, anchor="center")
+                 fg="#a0aec0", bg="#f0f4f8",
+                 font=("Helvetica", 11)).place(relx=0.5, rely=0.5, anchor="center")
 
     # -----------------------
     # How the System Reacts

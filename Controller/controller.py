@@ -212,20 +212,19 @@ class Controller:
     def load_bar_sensor_data(self, bar_id):
         return self.model.get_bar_sensor_data(bar_id)
 
-    def get_bar_sensor_data_for_owner(self) -> list[dict]:
-        """Returns a list of {bar, sensors} dicts for every bar owned by the current user."""
+    def get_bar_by_owner(self) -> list[dict]:
         user = self.model.current_user
         if not user:
             return []
+        return self.model.get_bar_by_owner(user.email)
 
-        bars = self.model.get_bar_by_owner(user.email)  # returns list[dict]
-        if not bars:
-            return []
-
+    def get_bar_sensor_data_for_owner(self) -> list[dict]:
+        """Returns list of {bar, sensors} dicts for every bar owned by the current user."""
+        bars = self.get_bar_by_owner()
         result = []
         for bar in bars:
-            sensors = self.model.get_bar_sensor_data(bar["bar_id"])
-            result.append({"bar": bar, "sensors": sensors})
+            sensor_data = self.model.get_bar_sensor_data(bar["bar_id"])
+            result.append({"bar": bar, "sensors": sensor_data})
         return result
 
     # --------------------------------------------------
