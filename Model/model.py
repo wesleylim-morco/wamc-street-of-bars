@@ -35,12 +35,6 @@ class Model:
     
     def get_bar_by_owner(self, email: str):
         return self.bar_model.get_bar_by_owner(email)
-    def get_active_alerts(self):
-        return self.bar_model.get_active_alerts()
-    def get_police_stats(self):
-        return self.bar_model.get_police_stats()
-    def get_police_cameras(self):
-        return self.bar_model.get_police_cameras()
     
     def get_bars_for_map(self):
         return self.bar_model.get_bars_for_map()
