@@ -339,12 +339,12 @@ class BarModel:
                 return False, "Target user must be a customer"
 
             cursor.execute("""
-                SELECT 1
-                FROM licenses
-                WHERE email = %s
-                  AND status = 'approved'
-                LIMIT 1
-            """, (new_owner_email,))
+                           SELECT 1
+                           FROM bar_ownership_history
+                           WHERE email = %s
+                             AND is_owned = 1
+                             AND end_date IS NULL LIMIT 1
+                           """, (new_owner_email,))
             if cursor.fetchone():
                 return False, "Target user already owns a bar"
 
@@ -455,11 +455,11 @@ class BarModel:
             cursor = conn.cursor(dictionary=True)
 
             cursor.execute("""
-                SELECT transfer_id, bar_id, current_owner_email, new_owner_email
-                FROM bar_transfer_requests
-                WHERE transfer_id = %s
-                  AND status = 'pending'
-            """, (transfer_id,))
+                           SELECT transfer_id, bar_id, current_owner_email, new_owner_email
+                           FROM bar_transfer_requests
+                           WHERE transfer_id = %s
+                             AND status = 'pending'
+                           """, (transfer_id,))
             request_row = cursor.fetchone()
 
             if not request_row:
@@ -470,72 +470,50 @@ class BarModel:
             new_owner_email = request_row["new_owner_email"]
 
             cursor.execute("""
-                SELECT license_id
-                FROM licenses
-                WHERE bar_id = %s
-                  AND email = %s
-                  AND status = 'approved'
-                ORDER BY approved_at DESC
-                LIMIT 1
-            """, (bar_id, current_owner_email))
-            old_license = cursor.fetchone()
-
-            if not old_license:
+                           SELECT 1
+                           FROM bar_ownership_history
+                           WHERE email = %s
+                             AND is_owned = 1
+                             AND end_date IS NULL LIMIT 1
+                           """, (new_owner_email,))
+            if cursor.fetchone():
                 return False
 
-            old_license_id = old_license["license_id"]
+            cursor.execute("""
+                           UPDATE bar_ownership_history
+                           SET end_date = NOW(),
+                               is_owned = 0,
+                               notes    = 'Ownership transferred'
+                           WHERE bar_id = %s
+                             AND is_owned = 1
+                             AND end_date IS NULL
+                           """, (bar_id,))
 
             cursor.execute("""
-                INSERT INTO licenses (email, bar_id, status, submitted_at, approved_at)
-                VALUES (%s, %s, 'approved', NOW(), NOW())
-            """, (new_owner_email, bar_id))
-
-            new_license_id = cursor.lastrowid
-
-            cursor.execute("""
-                INSERT INTO licenses_per_bar (bar_id, email, license_id, date)
-                VALUES (%s, %s, %s, NOW())
-            """, (bar_id, new_owner_email, new_license_id))
+                           INSERT INTO bar_ownership_history
+                               (email, bar_id, license_id, start_date, end_date, is_owned, notes)
+                           VALUES (%s, %s, NULL, NOW(), NULL, 1, 'Approved ownership transfer')
+                           """, (new_owner_email, bar_id))
 
             cursor.execute("""
-                UPDATE bar_ownership_history
-                SET end_date = NOW(),
-                    is_owned = 0,
-                    notes = 'Ownership transferred'
-                WHERE bar_id = %s
-                  AND license_id = %s
-                  AND is_owned = 1
-            """, (bar_id, old_license_id))
+                           UPDATE users
+                           SET role = 'customer'
+                           WHERE email = %s
+                           """, (current_owner_email,))
 
             cursor.execute("""
-                INSERT INTO bar_ownership_history
-                (history_id, bar_id, council_id, license_id, start_date, end_date, is_owned, notes)
-                VALUES (%s, %s, NULL, %s, NOW(), NULL, 1, 'Approved ownership transfer')
-            """, (
-                f"T{transfer_id}L{new_license_id}",
-                bar_id,
-                new_license_id
-            ))
+                           UPDATE users
+                           SET role = 'bar_owner'
+                           WHERE email = %s
+                           """, (new_owner_email,))
 
             cursor.execute("""
-                UPDATE users
-                SET role = 'customer'
-                WHERE email = %s
-            """, (current_owner_email,))
-
-            cursor.execute("""
-                UPDATE users
-                SET role = 'bar_owner'
-                WHERE email = %s
-            """, (new_owner_email,))
-
-            cursor.execute("""
-                UPDATE bar_transfer_requests
-                SET status = 'approved',
-                    reviewed_at = NOW(),
-                    reviewed_by = %s
-                WHERE transfer_id = %s
-            """, (reviewed_by, transfer_id))
+                           UPDATE bar_transfer_requests
+                           SET status      = 'approved',
+                               reviewed_at = NOW(),
+                               reviewed_by = %s
+                           WHERE transfer_id = %s
+                           """, (reviewed_by, transfer_id))
 
             conn.commit()
             return True
