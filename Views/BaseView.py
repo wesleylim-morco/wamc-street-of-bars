@@ -70,6 +70,33 @@ class BaseView(tk.Frame):
         right = tk.Frame(self.inner, bg="#4da6ff")
         right.pack(side="right", anchor="center")
 
+        try:
+            from PIL import Image, ImageTk
+            logo_img = Image.open("Images/logo.png").convert("RGBA").resize((40, 40))
+            self.logo_photo = ImageTk.PhotoImage(logo_img)
+            tk.Label(
+                right,
+                image=self.logo_photo,
+                bg="#4da6ff"
+            ).pack(anchor="e", pady=(0, 6))
+        except Exception:
+            pass
+
+        self.logout_button = ctk.CTkButton(
+            right,
+            text="Logout",
+            fg_color="#e74c3c",
+            hover_color="#c0392b",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            border_width=1,
+            border_color="#ec7063",
+            font=("Helvetica", 12),
+            command=self.logout
+        )
+        self.logout_button.pack(side="right", padx=(8, 0))
+
         self.map_button = ctk.CTkButton(
             right,
             text="Crowdedness Map",
@@ -83,7 +110,7 @@ class BaseView(tk.Frame):
             font=("Helvetica", 12),
             command=lambda: self.controller.nav.route("Map")
         )
-        self.map_button.pack(anchor="e")
+        self.map_button.pack(side="right")
 
     def build_subtitle(self):
         self.subtitle_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
@@ -167,3 +194,7 @@ class BaseView(tk.Frame):
     def on_show(self):
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
+
+    def logout(self):
+        self.controller.model.user_model.current_user = None
+        self.controller.nav.route("Login")

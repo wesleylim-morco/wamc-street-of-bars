@@ -183,6 +183,9 @@ class Controller:
             return user.district or ""
         return ""
 
+    # --------------------------------------------------
+    # Bars
+    # --------------------------------------------------
     def load_bars(self) -> list[dict]:
         bars = self.model.load_bars()
         return [
@@ -204,7 +207,6 @@ class Controller:
     def load_bars_by_district(self, district: str) -> list[dict]:
         if not district or district == "All":
             return self.load_bars()
-
         all_bars = self.load_bars()
         return [b for b in all_bars if b.get("district") == district]
 
@@ -216,6 +218,9 @@ class Controller:
         }
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
 
+    # --------------------------------------------------
+    # City Council Reports
+    # --------------------------------------------------
     def _occupancy_label_to_pct(self, label: str) -> int:
         mapping = {
             "empty": 10,
@@ -404,3 +409,68 @@ class Controller:
             "total_readings": summary["total_readings"],
             "avg_occupancy_pct": summary["avg_occupancy_pct"],
         }]
+
+    # --------------------------------------------------
+    # Bar Owner
+    # --------------------------------------------------
+    def load_sensors_per_bar(self):
+        return self.model.get_all_sensors()
+
+    def load_bar_sensor_data(self, bar_id):
+        return self.model.get_bar_sensor_data(bar_id)
+
+    def get_bar_by_owner(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_bar_by_owner(user.email)
+
+    def get_bar_sensor_data_for_owner(self) -> list[dict]:
+        bars = self.get_bar_by_owner()
+        result = []
+        for bar in bars:
+            sensor_data = self.model.get_bar_sensor_data(bar["bar_id"])
+            result.append({"bar": bar, "sensors": sensor_data})
+        return result
+
+    # --------------------------------------------------
+    # Map
+    # --------------------------------------------------
+    def load_bars_for_map(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+
+        role = (user.role or "").strip().lower()
+
+        if role == "bar_owner":
+            bars = self.model.get_bar_by_owner(user.email)
+            if not bars:
+                return []
+            owned_ids = {b["bar_id"] for b in bars}
+            all_bars = self.model.get_bars_for_map()
+            return [b for b in all_bars if b["bar_id"] in owned_ids]
+
+        return self.model.get_bars_for_map()
+
+    def get_bar_with_sensor_data(self, bar_id: str) -> dict:
+        bar_data = self.model.get_bar_sensor_data(bar_id)
+        all_bars = self.model.get_bars_for_map()
+        for b in all_bars:
+            if b["bar_id"] == bar_id:
+                bar_data["capacity"] = b["capacity"]
+                bar_data["people_count"] = b["people_count"]
+                break
+        return bar_data
+
+    # --------------------------------------------------
+    # Police
+    # --------------------------------------------------
+    def get_police_stats(self) -> dict:
+        return self.model.get_police_stats()
+
+    def get_police_cameras(self) -> list[dict]:
+        return self.model.get_police_cameras()
+
+    def get_active_alerts(self) -> list[dict]:
+        return self.model.get_active_alerts()
