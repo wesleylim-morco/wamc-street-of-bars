@@ -68,6 +68,18 @@ class BaseView(tk.Frame):
         right = tk.Frame(self.inner, bg="#4da6ff")
         right.pack(side="right", anchor="se")
 
+        try:
+            from PIL import Image, ImageTk
+            logo_img = Image.open("Images/logo.png").convert("RGBA").resize((40, 40))
+            self.logo_photo = ImageTk.PhotoImage(logo_img)
+            tk.Label(
+                right,
+                image=self.logo_photo,
+                bg="#4da6ff"
+            ).pack(anchor="e", pady=(0, 6))
+        except Exception:
+            pass
+
         self.map_button = ctk.CTkButton(
             right,
             text="Crowdedness Map",
