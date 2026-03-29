@@ -271,6 +271,24 @@ class BarModel:
                 license_id
             ))
 
+            # Change user role to bar_owner
+            cursor.execute("""
+                UPDATE users
+                SET role = 'bar_owner'
+                WHERE email = %s
+            """, (request_row["customer_email"],))
+
+            # Add ownership history
+            cursor.execute("""
+                INSERT INTO bar_ownership_history
+                (email, bar_id, license_id, start_date, end_date, is_owned, notes)
+                VALUES (%s, %s, %s, NOW(), NULL, 1, 'Initial ownership after bar approval')
+            """, (
+                request_row["customer_email"],
+                new_bar_id,
+                license_id
+            ))
+
             # Mark request approved
             cursor.execute("""
                 UPDATE bar_requests
