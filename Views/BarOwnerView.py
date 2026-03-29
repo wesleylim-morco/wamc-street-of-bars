@@ -39,9 +39,7 @@ class BarOwnerView(BaseView):
                 text=f"Smart Venue Dashboard · {bar['district']}"
             )
 
-        max_dist = 200
-        occupancy_pct = max(0, min(1, (max_dist - distance_cm) / max_dist))
-        guests = int(occupancy_pct * capacity)
+        guests = people_count
 
         grid = tk.Frame(self.main_container, bg="#f0f4f8")
         grid.pack(fill="x", pady=(0, 16))

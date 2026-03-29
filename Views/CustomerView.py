@@ -181,7 +181,7 @@ class CustomerView(BaseView):
         tf1.pack(side="left")
         tk.Label(tf1, text="Traffic Flow", fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
-        tk.Label(tf1, text="Distance proxy from sensors indicates\ncrowd density",
+        tk.Label(tf1, text="Camera count vs capacity indicates\ncrowd density",
                  fg="#a0aec0", bg="white", justify="left",
                  font=("Helvetica", 10)).pack(anchor="w")
 
@@ -201,17 +201,14 @@ class CustomerView(BaseView):
     # Bar card
     # -----------------------
     def build_bar_card(self, bar_data, command):
-        district = bar_data.get("district", "")
-        sensor = self.controller.get_sensor_data_by_district(district)
-        crowd = sensor.get("crowd_density", 50)
-        air = sensor.get("air_quality", 50)
+        bar_id = bar_data.get("id")
+        sensor = self.controller.get_bar_with_sensor_data(bar_id)
 
-        # Status badge logic
-        try:
-            crowd_int = int(crowd)
-            is_busy = crowd_int >= 50
-        except (ValueError, TypeError):
-            is_busy = False
+        people_count = sensor.get("people_count", 0)
+        capacity = sensor.get("capacity", 1)
+        air = sensor.get("aqi_value", 50)
+        crowd_pct = round((people_count / capacity) * 100) if capacity > 0 else 0
+        is_busy = crowd_pct >= 60
 
         # Outer card
         card = ctk.CTkFrame(
@@ -251,7 +248,7 @@ class CustomerView(BaseView):
         # Address + district
         tk.Label(
             card,
-            text=f"{bar_data['address']} · {district}",
+            text=f"{bar_data['address']} · {bar_data.get('district', '')}",
             fg="#a0aec0",
             bg="white",
             font=("Helvetica", 10)
@@ -266,26 +263,17 @@ class CustomerView(BaseView):
         tk.Label(tf_header, text="👥 Traffic Flow", fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
 
-        try:
-            crowd_int = int(crowd)
-            avg_distance = round(10 - (crowd_int / 100) * 9, 1)
-            tf_value = f"{avg_distance}m avg"
-            crowd_desc = "Popular time" if crowd_int >= 50 else "Relaxed atmosphere"
-            crowd_pct = min(crowd_int, 100) / 100
-        except (ValueError, TypeError):
-            tf_value = "N/A"
-            crowd_desc = ""
-            crowd_pct = 0
-
-        tk.Label(tf_header, text=tf_value, fg="#a0aec0", bg="white",
+        tk.Label(tf_header, text=f"{people_count}/{capacity} people",
+                 fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(side="right")
 
-        # Traffic progress bar
+        crowd_desc = "Popular time" if is_busy else "Relaxed atmosphere"
+
         tf_bar_bg = tk.Frame(card, bg="#e2e8f0", height=6)
         tf_bar_bg.pack(fill="x", padx=20, pady=(4, 2))
         tf_bar_bg.pack_propagate(False)
         tf_bar_fill = tk.Frame(tf_bar_bg, bg="#4da6ff", height=6)
-        tf_bar_fill.place(relwidth=crowd_pct, relheight=1)
+        tf_bar_fill.place(relwidth=min(crowd_pct, 100) / 100, relheight=1)
 
         tk.Label(card, text=crowd_desc, fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 10))
@@ -323,7 +311,6 @@ class CustomerView(BaseView):
         tk.Label(aq_header, text=air_label, fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(side="right")
 
-        # Air quality progress bar
         aq_bar_bg = tk.Frame(card, bg="#e2e8f0", height=6)
         aq_bar_bg.pack(fill="x", padx=20, pady=(4, 2))
         aq_bar_bg.pack_propagate(False)
@@ -336,7 +323,7 @@ class CustomerView(BaseView):
         # Divider
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(0, 12))
 
-        # View Details button — only ONE
+        # View Details button
         ctk.CTkButton(
             card,
             text="View Details",

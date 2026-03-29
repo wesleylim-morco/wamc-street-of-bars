@@ -28,12 +28,6 @@ class CrowdednessMapView(BaseView):
         )
         self.role_label.pack(side=tk.LEFT, padx=20, pady=10)
 
-        self.last_text = "Last updated: --:--:--"
-        try:
-            self.last_text = f"Last updated: {self.model.last_update.strftime('%H:%M:%S')}"
-        except Exception:
-            pass
-
         self.back_btn = ctk.CTkButton(
             self.inner,
             text="← Back",
@@ -50,7 +44,7 @@ class CrowdednessMapView(BaseView):
 
         self.update_label = tk.Label(
             self.inner,
-            text=self.last_text,
+            text="Last updated: --:--:--",
             font=("Helvetica", 10),
             bg="#4da6ff",
             fg="#cce5ff",
@@ -71,13 +65,27 @@ class CrowdednessMapView(BaseView):
         )
         self.map_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 12))
 
-        tk.Label(
+        # Canvas for the map
+        self.canvas = tk.Canvas(
             self.map_frame,
-            text="🗺️  Map coming soon...",
-            fg="#a0aec0",
             bg="white",
-            font=("Helvetica", 13)
-        ).place(relx=0.5, rely=0.5, anchor="center")
+            highlightthickness=0
+        )
+        self.canvas.pack(fill=tk.BOTH, expand=True, padx=16, pady=16)
+        self.canvas.bind("<Configure>", lambda e: self._draw_map())
+
+        # Tooltip label
+        self.tooltip = tk.Label(
+            self.map_frame,
+            text="",
+            bg="#1e293b",
+            fg="white",
+            font=("Helvetica", 10),
+            padx=10,
+            pady=6,
+            relief="flat",
+            justify="left"
+        )
 
         # Sidebar
         self.sidebar_frame = ctk.CTkFrame(
@@ -143,27 +151,26 @@ class CrowdednessMapView(BaseView):
             fill=tk.X, padx=16, pady=(8, 0)
         )
 
-        # All Bars title
-        tk.Label(
+        # Bars list label
+        self.bars_label = tk.Label(
             self.sidebar_frame,
             text="All Bars",
             font=("Helvetica", 13, "bold"),
             bg="white",
             fg="#2d3748",
-        ).pack(anchor="w", padx=16, pady=(12, 8))
+        )
+        self.bars_label.pack(anchor="w", padx=16, pady=(12, 8))
 
         # Bars list
-        list_container = tk.Frame(self.sidebar_frame, bg="white")
-        list_container.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 16))
+        self.list_container = tk.Frame(self.sidebar_frame, bg="white")
+        self.list_container.pack(fill=tk.BOTH, expand=True, padx=16, pady=(0, 16))
 
-        scrollbar = Scrollbar(list_container)
-        scrollbar.pack(side="right", fill="y")
+        self.scrollbar = Scrollbar(self.list_container)
+        self.scrollbar.pack(side="right", fill="y")
 
-        bars = self.controller.load_bars_from_json()
-
-        mylist = Listbox(
-            list_container,
-            yscrollcommand=scrollbar.set,
+        self.mylist = Listbox(
+            self.list_container,
+            yscrollcommand=self.scrollbar.set,
             bg="white",
             fg="#2d3748",
             font=("Helvetica", 11),
@@ -173,11 +180,144 @@ class CrowdednessMapView(BaseView):
             selectbackground="#E6F1FB",
             selectforeground="#0C447C"
         )
-        for bar in bars:
-            mylist.insert(END, bar.get("name"))
-        mylist.pack(side="left", fill="both", expand=True)
+        self.mylist.pack(side="left", fill="both", expand=True)
+        self.scrollbar.config(command=self.mylist.yview)
 
-        scrollbar.config(command=mylist.yview)
+        self._bars_data = []
+
+    def on_show(self):
+        current_user = self.controller.model.current_user
+        user_role = current_user.role if current_user else ""
+
+        self.bars_label.config(
+            text="Your Bar(s)" if user_role == "bar_owner" else "All Bars"
+        )
+
+        self._bars_data = self.controller.load_bars_for_map()
+
+        self.mylist.delete(0, END)
+        for bar in self._bars_data:
+            self.mylist.insert(END, bar.get("name"))
+
+        self._draw_map()
+
+    def _get_color(self, pct):
+        if pct < 20:  return "#10b981"
+        if pct < 40:  return "#34d399"
+        if pct < 60:  return "#fbbf24"
+        if pct < 80:  return "#fb923c"
+        return "#ef4444"
+
+    def _get_level(self, pct):
+        if pct < 20:  return "Empty"
+        if pct < 40:  return "Quiet"
+        if pct < 60:  return "Moderate"
+        if pct < 80:  return "Busy"
+        return "Packed"
+
+    def _draw_map(self):
+        self.canvas.delete("all")
+        if not self._bars_data:
+            self.canvas.create_text(
+                self.canvas.winfo_width() / 2,
+                self.canvas.winfo_height() / 2,
+                text="No bars to display",
+                fill="#a0aec0",
+                font=("Helvetica", 13)
+            )
+            return
+
+        w = self.canvas.winfo_width()
+        h = self.canvas.winfo_height()
+        if w < 10 or h < 10:
+            return
+
+        # Draw street
+        street_y = h // 2
+        self.canvas.create_rectangle(
+            20, street_y - 25,
+            w - 20, street_y + 25,
+            fill="#d1d5db", outline=""
+        )
+        self.canvas.create_text(
+            w // 2, street_y,
+            text="STREET OF BARS",
+            fill="#6b7280",
+            font=("Helvetica", 9)
+        )
+
+        # Position bars evenly along the street
+        bar_w, bar_h = 100, 70
+        n = len(self._bars_data)
+        spacing = (w - 40) / (n + 1)
+
+        self._bar_rects = []
+
+        for i, bar in enumerate(self._bars_data):
+            pct = bar.get("occupancy_pct", 0)
+            color = self._get_color(pct)
+            x = int(20 + spacing * (i + 1))
+            # Alternate above and below the street
+            y = street_y - 80 if i % 2 == 0 else street_y + 40
+
+            # Connector line
+            line_y = street_y - 25 if i % 2 == 0 else street_y + 25
+            self.canvas.create_line(
+                x, line_y,
+                x, y + (bar_h if i % 2 != 0 else 0),
+                fill="#9ca3af", width=1, dash=(3, 3)
+            )
+
+            # Bar block
+            x1, y1 = x - bar_w // 2, y
+            x2, y2 = x + bar_w // 2, y + bar_h
+
+            rect = self.canvas.create_rectangle(
+                x1, y1, x2, y2,
+                fill=color,
+                outline=color,
+                width=2
+            )
+
+            self.canvas.create_text(
+                x, y1 + 16,
+                text=bar["name"],
+                fill="#1e293b",
+                font=("Helvetica", 9, "bold"),
+                width=bar_w - 10
+            )
+            self.canvas.create_text(
+                x, y1 + 38,
+                text=f"{pct}%",
+                fill=color,
+                font=("Helvetica", 14, "bold")
+            )
+            self.canvas.create_text(
+                x, y1 + 56,
+                text=f"{bar['people_count']}/{bar['capacity']} guests",
+                fill="#64748b",
+                font=("Helvetica", 8)
+            )
+
+            self._bar_rects.append((rect, x1, y1, x2, y2, bar))
+
+        # Bind hover
+        self.canvas.bind("<Motion>", self._on_mouse_move)
+        self.canvas.bind("<Leave>", lambda e: self.tooltip.place_forget())
+
+    def _on_mouse_move(self, event):
+        for rect, x1, y1, x2, y2, bar in self._bar_rects:
+            if x1 <= event.x <= x2 and y1 <= event.y <= y2:
+                pct = bar.get("occupancy_pct", 0)
+                self.tooltip.config(
+                    text=f"{bar['name']}\n"
+                         f"People: {bar['people_count']} / {bar['capacity']}\n"
+                         f"Occupancy: {pct}%\n"
+                         f"Status: {self._get_level(pct)}"
+                )
+                self.tooltip.place(x=event.x + 12, y=event.y + 12)
+                return
+        self.tooltip.place_forget()
 
     def on_back_clicked(self):
         self.controller.nav.go_back(fallback="Customer")
