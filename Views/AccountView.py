@@ -42,45 +42,21 @@ class AccountView(tk.Frame):
             fill="#90CAF9", outline="", tags="background"
         )
 
-        # W - far left, partially cut off
-        self.main_frame.create_text(
-            w * 0.05, h * 0.55,
-            text="W",
-            font=("Helvetica", 250, "bold"),
-            fill="white",
-            anchor="w",
-            tags="background"
-        )
+        # Calculate font size based on window size so letters scale too
+        font_size = max(80, int(h * 0.35))
+        positions = [0.08, 0.28, 0.72, 0.92]
 
-        # A - center left
-        self.main_frame.create_text(
-            w * 0.22, h * 0.55,
-            text="A",
-            font=("Helvetica", 250, "bold"),
-            fill="white",
-            anchor="w",
-            tags="background"
-        )
+        letters = ["W", "A", "M", "C"]
 
-        # M - center right
-        self.main_frame.create_text(
-            w * 0.60, h * 0.55,
-            text="M",
-            font=("Helvetica", 250, "bold"),
-            fill="white",
-            anchor="w",
-            tags="background"
-        )
-
-        # C - far right, partially cut off
-        self.main_frame.create_text(
-            w * 0.76, h * 0.55,
-            text="C",
-            font=("Helvetica", 250, "bold"),
-            fill="white",
-            anchor="w",
-            tags="background"
-        )
+        for letter, pos in zip(letters, positions):
+            self.main_frame.create_text(
+                w * pos, h * 0.55,
+                text=letter,
+                font=("Helvetica", font_size, "bold"),
+                fill="white",
+                anchor="center",
+                tags="background"
+            )
 
     def build_main_area(self):
         # Card sits ON TOP of the canvas using place

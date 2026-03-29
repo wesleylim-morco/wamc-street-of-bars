@@ -143,6 +143,7 @@ class Controller:
         self.frames: dict[str, tk.Frame] = {}
 
         self._register_views()
+        # Starter Page
         self.nav.show("Login")
 
     def _register_views(self) -> None:
@@ -200,3 +201,53 @@ class Controller:
             "District C": {"crowd_density": 55, "air_quality": 78},
         }
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
+
+
+    # Bar Owner Sensors loading
+    # Sensor has an ID that allocates to the specific sensor of that bar
+    # Bar owner should see his own bar no one else
+    # Sensors are connected to that bar
+    def load_sensors_per_bar(self):
+        return self.model.get_all_sensors()
+
+    def load_bar_sensor_data(self, bar_id):
+        return self.model.get_bar_sensor_data(bar_id)
+    
+    def get_bar_by_owner(self) -> dict | None:
+        user = self.model.current_user
+        if not user:
+            return None
+        return self.model.get_bar_by_owner(user.email)
+
+    def get_bar_sensor_data_for_owner(self) -> dict:
+        bar = self.get_bar_by_owner()
+        if not bar:
+            return {}
+        return self.model.get_bar_sensor_data(bar["bar_id"])
+    
+    def load_bars_for_map(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+
+        role = (user.role or "").strip().lower()
+
+        if role == "bar_owner":
+            bar = self.model.get_bar_by_owner(user.email)
+            if not bar:
+                return []
+            all_bars = self.model.get_bars_for_map()
+            return [b for b in all_bars if b["bar_id"] == bar["bar_id"]]
+
+        return self.model.get_bars_for_map()
+    
+    def get_bar_with_sensor_data(self, bar_id: int) -> dict:
+        bar_data = self.model.get_bar_sensor_data(bar_id)
+        # Also get capacity from bars_for_map
+        all_bars = self.model.get_bars_for_map()
+        for b in all_bars:
+            if b["bar_id"] == bar_id:
+                bar_data["capacity"] = b["capacity"]
+                bar_data["people_count"] = b["people_count"]
+                break
+        return bar_data
