@@ -4,7 +4,7 @@ from mysql.connector import Error
 
 DB_HOST = "localhost"
 DB_USER = "root"
-DB_PASSWORD = "impxct2k"
+DB_PASSWORD = "root"
 DB_NAME = "WAMC"
 
 
