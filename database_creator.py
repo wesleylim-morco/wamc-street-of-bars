@@ -296,6 +296,27 @@ def create_database_and_tables():
                           FOREIGN KEY ( reviewed_by) REFERENCES users (email)
                           )
                       """)
+        tables.append("""
+        CREATE TABLE IF NOT EXISTS bar_update_requests (
+            update_id INT AUTO_INCREMENT PRIMARY KEY,
+            bar_id VARCHAR(10) NOT NULL,
+            owner_email VARCHAR(100) NOT NULL,
+            new_name VARCHAR(100),
+            new_address VARCHAR(100),
+            new_capacity INT,
+            reason TEXT,
+            status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+            requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            reviewed_at DATETIME,
+            reviewed_by VARCHAR(100),
+            CONSTRAINT fk_update_bar
+                FOREIGN KEY (bar_id) REFERENCES bars(bar_id),
+            CONSTRAINT fk_update_owner
+                FOREIGN KEY (owner_email) REFERENCES users(email),
+            CONSTRAINT fk_update_reviewed_by
+                FOREIGN KEY (reviewed_by) REFERENCES users(email)
+        )
+        """)
 
         for i, table_sql in enumerate(tables, start=1):
             try:

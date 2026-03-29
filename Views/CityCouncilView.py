@@ -120,13 +120,14 @@ class CityCouncilView(BaseView):
 
         bar_requests = self.controller.get_pending_bar_requests()
         transfer_requests = self.controller.get_pending_transfer_requests()
+        update_requests = self.controller.get_pending_update_requests()
 
-        total_count = len(bar_requests) + len(transfer_requests)
+        total_count = len(bar_requests) + len(transfer_requests) + len(update_requests)
         self.count_label.config(
             text=f"{total_count} pending request{'s' if total_count != 1 else ''}"
         )
 
-        if not bar_requests and not transfer_requests:
+        if not bar_requests and not transfer_requests and not update_requests:
             tk.Label(
                 self.cards_container,
                 text="No pending requests.",
@@ -159,6 +160,18 @@ class CityCouncilView(BaseView):
 
             for request in transfer_requests:
                 self.build_transfer_request_card(request)
+
+        if update_requests:
+            tk.Label(
+                self.cards_container,
+                text="Bar Update Requests",
+                fg="#2d3748",
+                bg="#f7fafc",
+                font=("Helvetica", 14, "bold")
+            ).pack(anchor="w", pady=(16, 10))
+
+            for request in update_requests:
+                self.build_update_request_card(request)
 
     def build_request_card(self, request):
         card = ctk.CTkFrame(
@@ -320,6 +333,98 @@ class CityCouncilView(BaseView):
             command=lambda r=request["transfer_id"]: self.reject_transfer_request(r)
         ).pack(side="left")
 
+    def build_update_request_card(self, request):
+        card = ctk.CTkFrame(
+            self.cards_container,
+            fg_color="white",
+            corner_radius=14,
+            border_width=1,
+            border_color="#e2e8f0"
+        )
+        card.pack(fill="x", pady=(0, 12))
+
+        top_row = tk.Frame(card, bg="white")
+        top_row.pack(fill="x", padx=20, pady=(16, 8))
+
+        tk.Label(
+            top_row,
+            text=f"{request['current_bar_name']} ({request['bar_id']})",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 14, "bold")
+        ).pack(side="left")
+
+        tk.Label(
+            top_row,
+            text="Update Pending",
+            fg="#975a16",
+            bg="#fefcbf",
+            font=("Helvetica", 10),
+            padx=8,
+            pady=3
+        ).pack(side="right")
+
+        tk.Label(
+            card,
+            text=f"Owner: {request['owner_name']} ({request['owner_email']})",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"New Name: {request['new_name'] or '-'}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"New Address: {request['new_address'] or '-'}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"New Capacity: {request['new_capacity'] if request['new_capacity'] is not None else '-'}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"Reason: {request['reason'] or '-'}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=20, pady=(0, 10))
+
+        button_row = tk.Frame(card, bg="white")
+        button_row.pack(fill="x", padx=20, pady=(0, 16))
+
+        ctk.CTkButton(
+            button_row,
+            text="Approve",
+            fg_color="#38a169",
+            hover_color="#2f855a",
+            width=120,
+            command=lambda r=request["update_id"]: self.approve_update_request(r)
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            button_row,
+            text="Reject",
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            width=120,
+            command=lambda r=request["update_id"]: self.reject_update_request(r)
+        ).pack(side="left")
+
     def approve_request(self, request_id):
         success, message = self.controller.approve_bar_request(request_id)
 
@@ -349,6 +454,24 @@ class CityCouncilView(BaseView):
 
     def reject_transfer_request(self, transfer_id):
         success, message = self.controller.reject_transfer_request(transfer_id)
+
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def approve_update_request(self, update_id):
+        success, message = self.controller.approve_update_request(update_id)
+
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def reject_update_request(self, update_id):
+        success, message = self.controller.reject_update_request(update_id)
 
         if success:
             messagebox.showinfo("Success", message)

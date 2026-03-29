@@ -305,14 +305,13 @@ class BarModel:
             cursor = conn.cursor(dictionary=True)
 
             cursor.execute("""
-                SELECT b.bar_id
-                FROM bars b
-                JOIN licenses l ON b.bar_id = l.bar_id
-                WHERE l.email = %s
-                  AND l.status = 'approved'
-                ORDER BY l.approved_at DESC
-                LIMIT 1
-            """, (current_owner_email,))
+                           SELECT bar_id
+                           FROM bar_ownership_history
+                           WHERE email = %s
+                             AND is_owned = 1
+                             AND end_date IS NULL
+                           ORDER BY start_date DESC LIMIT 1
+                           """, (current_owner_email,))
             bar_row = cursor.fetchone()
 
             if not bar_row:
@@ -545,6 +544,190 @@ class BarModel:
             print(f"Database error while approving transfer request: {e}")
             if conn:
                 conn.rollback()
+            return False
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def create_update_request(self, owner_email, new_name, new_address, new_capacity, reason):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                           SELECT bar_id
+                           FROM bar_ownership_history
+                           WHERE email = %s
+                             AND is_owned = 1
+                             AND end_date IS NULL
+                           ORDER BY start_date DESC LIMIT 1
+                           """, (owner_email,))
+            row = cursor.fetchone()
+
+            if not row:
+                return False, "No owned bar found"
+
+            bar_id = row["bar_id"]
+
+            if not new_name and not new_address and (new_capacity is None or new_capacity == ""):
+                return False, "Please provide at least one field to update"
+
+            capacity_value = None
+            if new_capacity not in (None, ""):
+                try:
+                    capacity_value = int(new_capacity)
+                except ValueError:
+                    return False, "Capacity must be a number"
+
+            cursor.execute("""
+                INSERT INTO bar_update_requests
+                (bar_id, owner_email, new_name, new_address, new_capacity, reason, status, requested_at)
+                VALUES (%s, %s, %s, %s, %s, %s, 'pending', NOW())
+            """, (
+                bar_id,
+                owner_email,
+                new_name if new_name else None,
+                new_address if new_address else None,
+                capacity_value,
+                reason if reason else None
+            ))
+
+            conn.commit()
+            return True, "Update request sent to City Council"
+
+        except Error as e:
+            print(f"Database error while creating update request: {e}")
+            return False, "Failed to create update request"
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_pending_update_requests(self):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT
+                    ur.update_id,
+                    ur.bar_id,
+                    b.name AS current_bar_name,
+                    ur.owner_email,
+                    u.username AS owner_name,
+                    ur.new_name,
+                    ur.new_address,
+                    ur.new_capacity,
+                    ur.reason,
+                    ur.status,
+                    ur.requested_at
+                FROM bar_update_requests ur
+                JOIN bars b ON ur.bar_id = b.bar_id
+                JOIN users u ON ur.owner_email = u.email
+                WHERE ur.status = 'pending'
+                ORDER BY ur.requested_at DESC
+            """)
+            return cursor.fetchall()
+
+        except Error as e:
+            print(f"Database error while loading update requests: {e}")
+            return []
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def approve_update_request(self, update_id, reviewed_by):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT *
+                FROM bar_update_requests
+                WHERE update_id = %s
+                  AND status = 'pending'
+            """, (update_id,))
+            request_row = cursor.fetchone()
+
+            if not request_row:
+                return False
+
+            cursor.execute("""
+                UPDATE bars
+                SET
+                    name = COALESCE(%s, name),
+                    address = COALESCE(%s, address),
+                    capacity = COALESCE(%s, capacity)
+                WHERE bar_id = %s
+            """, (
+                request_row["new_name"],
+                request_row["new_address"],
+                request_row["new_capacity"],
+                request_row["bar_id"]
+            ))
+
+            cursor.execute("""
+                UPDATE bar_update_requests
+                SET status = 'approved',
+                    reviewed_at = NOW(),
+                    reviewed_by = %s
+                WHERE update_id = %s
+            """, (reviewed_by, update_id))
+
+            conn.commit()
+            return True
+
+        except Error as e:
+            print(f"Database error while approving update request: {e}")
+            if conn:
+                conn.rollback()
+            return False
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def reject_update_request(self, update_id, reviewed_by):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+
+            cursor.execute("""
+                UPDATE bar_update_requests
+                SET status = 'rejected',
+                    reviewed_at = NOW(),
+                    reviewed_by = %s
+                WHERE update_id = %s
+                  AND status = 'pending'
+            """, (reviewed_by, update_id))
+
+            conn.commit()
+            return True
+
+        except Error as e:
+            print(f"Database error while rejecting update request: {e}")
             return False
 
         finally:

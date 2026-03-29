@@ -296,6 +296,46 @@ class Controller:
             return True, "Transfer request rejected successfully."
         return False, "Could not reject transfer request."
 
+    def submit_update_request(self, new_name, new_address, new_capacity, reason):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success, message = self.model.create_update_request(
+            owner_email=user.email,
+            new_name=new_name,
+            new_address=new_address,
+            new_capacity=new_capacity,
+            reason=reason
+        )
+
+        return success, message
+
+    def get_pending_update_requests(self):
+        return self.model.get_pending_update_requests()
+
+    def approve_update_request(self, update_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_update_request(update_id, user.email)
+
+        if success:
+            return True, "Update request approved successfully."
+        return False, "Could not approve update request."
+
+    def reject_update_request(self, update_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_update_request(update_id, user.email)
+
+        if success:
+            return True, "Update request rejected successfully."
+        return False, "Could not reject update request."
+
 
 
 

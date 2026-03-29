@@ -60,3 +60,16 @@ class Model:
     def reject_transfer_request(self, transfer_id, reviewed_by):
         return self.bar_model.reject_transfer_request(transfer_id, reviewed_by)
 
+    def create_update_request(self, owner_email, new_name, new_address, new_capacity, reason):
+        return self.bar_model.create_update_request(
+            owner_email, new_name, new_address, new_capacity, reason
+        )
+
+    def get_pending_update_requests(self):
+        return self.bar_model.get_pending_update_requests()
+
+    def approve_update_request(self, update_id, reviewed_by):
+        return self.bar_model.approve_update_request(update_id, reviewed_by)
+
+    def reject_update_request(self, update_id, reviewed_by):
+        return self.bar_model.reject_update_request(update_id, reviewed_by)

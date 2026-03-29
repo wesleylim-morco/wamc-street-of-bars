@@ -329,13 +329,13 @@ class BarOwnerView(BaseView):
     def open_requests_popup(self):
         popup = tk.Toplevel(self)
         popup.title("Requests")
-        popup.geometry("420x220")
+        popup.geometry("520x460")
         popup.configure(bg="#f0f4f8")
         popup.resizable(False, False)
 
         tk.Label(
             popup,
-            text="Request Bar Transfer",
+            text="Bar Owner Requests",
             font=("Helvetica", 14, "bold"),
             bg="#f0f4f8",
             fg="#2d3748"
@@ -343,36 +343,157 @@ class BarOwnerView(BaseView):
 
         tk.Label(
             popup,
-            text="Enter the email of the customer you want to transfer the bar to.",
+            text="Choose the type of request you want to send to City Council.",
             font=("Helvetica", 10),
             bg="#f0f4f8",
-            fg="#4a5568",
-            wraplength=360,
-            justify="left"
+            fg="#4a5568"
         ).pack(anchor="w", padx=20, pady=(0, 12))
 
-        email_entry = ctk.CTkEntry(
-            popup,
-            width=360,
-            placeholder_text="customer@email.com"
-        )
-        email_entry.pack(padx=20, pady=(0, 16))
+        button_row = tk.Frame(popup, bg="#f0f4f8")
+        button_row.pack(fill="x", padx=20, pady=(0, 12))
 
-        def submit_request():
-            new_owner_email = email_entry.get().strip()
-            success, message = self.controller.submit_bar_transfer_request(new_owner_email)
+        content_frame = tk.Frame(popup, bg="#f0f4f8")
+        content_frame.pack(fill="both", expand=True, padx=20, pady=(0, 20))
 
-            if success:
-                messagebox.showinfo("Success", message)
-                popup.destroy()
-            else:
-                messagebox.showerror("Request Error", message)
+        def clear_content():
+            for widget in content_frame.winfo_children():
+                widget.destroy()
 
-        submit_button = ctk.CTkButton(
-            popup,
-            text="Send Request",
-            command=submit_request,
-            width=140,
+        def show_transfer_form():
+            clear_content()
+
+            tk.Label(
+                content_frame,
+                text="Request Bar Transfer",
+                font=("Helvetica", 13, "bold"),
+                bg="#f0f4f8",
+                fg="#2d3748"
+            ).pack(anchor="w", pady=(0, 8))
+
+            tk.Label(
+                content_frame,
+                text="Enter the email of the customer you want to transfer the bar to.",
+                font=("Helvetica", 10),
+                bg="#f0f4f8",
+                fg="#4a5568",
+                wraplength=440,
+                justify="left"
+            ).pack(anchor="w", pady=(0, 10))
+
+            email_entry = ctk.CTkEntry(
+                content_frame,
+                width=440,
+                placeholder_text="customer@email.com"
+            )
+            email_entry.pack(pady=(0, 16))
+
+            def submit_transfer():
+                new_owner_email = email_entry.get().strip()
+                success, message = self.controller.submit_bar_transfer_request(new_owner_email)
+
+                if success:
+                    messagebox.showinfo("Success", message)
+                    popup.destroy()
+                else:
+                    messagebox.showerror("Request Error", message)
+
+            ctk.CTkButton(
+                content_frame,
+                text="Send Transfer Request",
+                command=submit_transfer,
+                width=180,
+                height=36
+            ).pack(pady=(0, 10))
+
+        def show_update_form():
+            clear_content()
+
+            tk.Label(
+                content_frame,
+                text="Modify Bar Data",
+                font=("Helvetica", 13, "bold"),
+                bg="#f0f4f8",
+                fg="#2d3748"
+            ).pack(anchor="w", pady=(0, 8))
+
+            tk.Label(
+                content_frame,
+                text="Fill in only the fields you want to change.",
+                font=("Helvetica", 10),
+                bg="#f0f4f8",
+                fg="#4a5568"
+            ).pack(anchor="w", pady=(0, 10))
+
+            name_entry = ctk.CTkEntry(
+                content_frame,
+                width=440,
+                placeholder_text="New bar name"
+            )
+            name_entry.pack(pady=(0, 10))
+
+            address_entry = ctk.CTkEntry(
+                content_frame,
+                width=440,
+                placeholder_text="New bar address"
+            )
+            address_entry.pack(pady=(0, 10))
+
+            capacity_entry = ctk.CTkEntry(
+                content_frame,
+                width=440,
+                placeholder_text="New capacity"
+            )
+            capacity_entry.pack(pady=(0, 10))
+
+            reason_entry = ctk.CTkEntry(
+                content_frame,
+                width=440,
+                placeholder_text="Reason for change (optional)"
+            )
+            reason_entry.pack(pady=(0, 16))
+
+            def submit_update():
+                new_name = name_entry.get().strip()
+                new_address = address_entry.get().strip()
+                new_capacity = capacity_entry.get().strip()
+                reason = reason_entry.get().strip()
+
+                success, message = self.controller.submit_update_request(
+                    new_name,
+                    new_address,
+                    new_capacity,
+                    reason
+                )
+
+                if success:
+                    messagebox.showinfo("Success", message)
+                    popup.destroy()
+                else:
+                    messagebox.showerror("Request Error", message)
+
+            ctk.CTkButton(
+                content_frame,
+                text="Send Update Request",
+                command=submit_update,
+                width=180,
+                height=36
+            ).pack(pady=(0, 10))
+
+        ctk.CTkButton(
+            button_row,
+            text="Transfer Bar",
+            command=show_transfer_form,
+            width=150,
             height=36
-        )
-        submit_button.pack(pady=(0, 10))
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            button_row,
+            text="Modify Bar Data",
+            command=show_update_form,
+            width=150,
+            height=36
+        ).pack(side="left")
+
+        show_transfer_form()
+
