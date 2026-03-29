@@ -39,13 +39,9 @@ class PoliceOfficerView(BaseView):
             stats_row, "Open Alerts", str(stats.get("open_alerts", 0))
         ).pack(side="left", fill="x", expand=True, padx=10)
 
-        self.create_stat_card(
-            stats_row, "Units Nearby", str(stats.get("units_nearby", 0))
-        ).pack(side="left", fill="x", expand=True, padx=10)
 
-        self.create_stat_card(
-            stats_row, "Reports Today", str(stats.get("reports_today", 0))
-        ).pack(side="left", fill="x", expand=True, padx=(10, 0))
+
+
 
     def create_stat_card(self, parent, title, value):
         card = ctk.CTkFrame(
