@@ -1,6 +1,7 @@
 import tkinter as tk
 from Views.BaseView import BaseView
 
+
 class BarOwnerView(BaseView):
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
@@ -15,4 +16,5 @@ class BarOwnerView(BaseView):
 
     def on_show(self):
         super().on_show()
+        # Appends " · District A" (or whatever district) inline to sub_role_label
         self.update_district_badge()

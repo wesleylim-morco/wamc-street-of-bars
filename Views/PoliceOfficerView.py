@@ -1,6 +1,7 @@
 import tkinter as tk
 from Views.BaseView import BaseView
 
+
 class PoliceOfficerView(BaseView):
     def __init__(self, parent, controller):
         super().__init__(parent, controller)

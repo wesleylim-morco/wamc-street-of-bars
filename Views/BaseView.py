@@ -8,7 +8,6 @@ ctk.set_default_color_theme("blue")
 class BaseView(tk.Frame):
     def __init__(self, parent, controller):
         super().__init__(parent)
-
         self.controller = controller
 
         self.build_main_frame()
@@ -36,7 +35,6 @@ class BaseView(tk.Frame):
         self.inner = tk.Frame(self.header, bg="#4da6ff")
         self.inner.pack(fill="both", expand=True, padx=24, pady=16)
 
-        # ── left side: welcome, sub-role, role title, district badge ──────
         left = tk.Frame(self.inner, bg="#4da6ff")
         left.pack(side="left", fill="both", expand=True)
 
@@ -49,6 +47,8 @@ class BaseView(tk.Frame):
         )
         self.welcome_text.pack(anchor="w")
 
+        # sub_role_label is where district gets appended inline:
+        # e.g.  "Smart Venue Dashboard · District A"
         self.sub_role_label = tk.Label(
             left,
             text="",
@@ -67,22 +67,6 @@ class BaseView(tk.Frame):
         )
         self.role_label.pack(anchor="w")
 
-        # District badge — created here but NOT packed by default.
-        # Non-customer views call update_district_badge() in on_show()
-        # which fills in the text and packs it.  CustomerView never calls
-        # it, so the badge never appears there.
-        self.district_badge = tk.Label(
-            left,
-            text="",
-            fg="#1e3a5f",
-            bg="#90caf9",
-            font=("Helvetica", 10, "bold"),
-            padx=8,
-            pady=2,
-        )
-        # Not packed yet — update_district_badge() handles that.
-
-        # ── right side: map button (child views may add more here) ────────
         right = tk.Frame(self.inner, bg="#4da6ff")
         right.pack(side="right", anchor="center")
 
@@ -129,29 +113,33 @@ class BaseView(tk.Frame):
         self.main_container.pack(fill="both", expand=True, padx=40, pady=20)
 
     def hide_subtitle(self):
-        """Hides the entire subtitle bar."""
         self.subtitle_wrap.pack_forget()
 
     def update_district_badge(self):
         """
-        Fetches the logged-in user's district from the controller and displays
-        it as a small pill label below the role title in the header.
+        Appends the logged-in user's district inline to sub_role_label,
+        matching the style shown in the Bar Owner screenshot:
+            "Smart Venue Dashboard · District A"
 
-        Call this from on_show() in any view that is district-specific
-        (BarOwner, CityCouncil, Police).  CustomerView should NOT call it.
+        Call this from on_show() in every role-specific view EXCEPT CustomerView.
+        If the user has no district the label is left unchanged (no · appended).
 
-        If the user has no district (e.g. not yet linked in the DB), the
-        badge is hidden cleanly.
+        The base text (e.g. "Smart Venue Dashboard") must already be set on
+        self.sub_role_label before this is called — which it is because
+        __init__ runs first and on_show() runs after.
         """
         district = self.controller.get_current_user_district()
 
+        # Read the base text that was set in __init__
+        # Strip any previously appended district so repeated calls are safe
+        base = self.sub_role_label.cget("text")
+        if " · " in base:
+            base = base.split(" · ")[0]
+
         if district:
-            self.district_badge.config(text=f"📍 {district}")
-            # pack_forget first so repeated calls don't stack duplicates
-            self.district_badge.pack_forget()
-            self.district_badge.pack(anchor="w", pady=(4, 0))
+            self.sub_role_label.config(text=f"{base} · {district}")
         else:
-            self.district_badge.pack_forget()
+            self.sub_role_label.config(text=base)
 
     def build_sidebar(self) -> None:
         self.sidebar = ctk.CTkFrame(
