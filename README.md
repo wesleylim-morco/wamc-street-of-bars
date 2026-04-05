@@ -21,6 +21,16 @@ Project setup
 
    * `pip install -r requirements.txt`
 
-5. Run the application:
+5. Create Database
+
+   * Change line 321 to personal MYSQL password
+   * `python create_wamc_database.py`
+
+6. Edit database login
+
+   * In `model/db.py`: change line 11 to personal MYSQL password
+
+
+7. Run the application:
 
    * `python app/main.py`
