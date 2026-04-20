@@ -27,6 +27,53 @@ class Model:
     def get_all_districts(self):
         return self.bar_model.get_all_districts()
 
+    def get_district_id_by_name(self, district_name: str):
+        return self.bar_model.get_district_id_by_name(district_name)
+
+    def create_bar_request(self, customer_email: str, bar_name: str, bar_address: str, license_type: str, district_id: str):
+        return self.bar_model.create_bar_request(
+            customer_email,
+            bar_name,
+            bar_address,
+            license_type,
+            district_id,
+        )
+
+    def get_pending_bar_requests(self):
+        return self.bar_model.get_pending_bar_requests()
+
+    def approve_bar_request(self, request_id, reviewed_by):
+        return self.bar_model.approve_bar_request(request_id, reviewed_by)
+
+    def reject_bar_request(self, request_id, reviewed_by):
+        return self.bar_model.reject_bar_request(request_id, reviewed_by)
+
+    def create_transfer_request(self, current_owner_email, new_owner_email):
+        return self.bar_model.create_transfer_request(current_owner_email, new_owner_email)
+
+    def get_pending_transfer_requests(self):
+        return self.bar_model.get_pending_transfer_requests()
+
+    def approve_transfer_request(self, transfer_id, reviewed_by):
+        return self.bar_model.approve_transfer_request(transfer_id, reviewed_by)
+
+    def reject_transfer_request(self, transfer_id, reviewed_by):
+        return self.bar_model.reject_transfer_request(transfer_id, reviewed_by)
+
+    def create_update_request(self, owner_email, new_name, new_address, new_capacity, reason):
+        return self.bar_model.create_update_request(
+            owner_email, new_name, new_address, new_capacity, reason
+        )
+
+    def get_pending_update_requests(self):
+        return self.bar_model.get_pending_update_requests()
+
+    def approve_update_request(self, update_id, reviewed_by):
+        return self.bar_model.approve_update_request(update_id, reviewed_by)
+
+    def reject_update_request(self, update_id, reviewed_by):
+        return self.bar_model.reject_update_request(update_id, reviewed_by)
+
     def get_report_rows(self, district: str, days: int):
         return self.bar_model.get_report_rows(district, days)
 
