@@ -5,7 +5,7 @@ from Views.BaseView import BaseView
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
-
+# Thresholds
 def _occupancy_color(pct: int) -> str:
     if pct < 20:
         return "#10b981"
