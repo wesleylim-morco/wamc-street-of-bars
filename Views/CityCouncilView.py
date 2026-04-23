@@ -59,7 +59,7 @@ class CityCouncilView(BaseView):
 
     def _add_report_buttons(self):
         right_frame = self.map_button.master
-        self.map_button.pack_forget()
+        self.map_button.destroy()
 
         btn_row = tk.Frame(right_frame, bg="#4da6ff")
         btn_row.pack(anchor="e")
