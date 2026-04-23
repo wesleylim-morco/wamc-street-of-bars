@@ -56,6 +56,7 @@ class CityCouncilView(BaseView):
         self._build_sidebar()
         self._build_content_area()
         self.reload_bars()
+        self._schedule_auto_refresh()
 
     def _add_report_buttons(self):
         right_frame = self.map_button.master
@@ -246,18 +247,6 @@ class CityCouncilView(BaseView):
             tk.Frame(ll_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
 
         tk.Frame(self.info_box, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(12, 0))
-
-        ctk.CTkButton(
-            self.info_box,
-            text="🔄  Refresh Data",
-            fg_color="#4da6ff",
-            hover_color="#3d96ef",
-            text_color="white",
-            corner_radius=10,
-            height=38,
-            font=("Helvetica", 12),
-            command=self.reload_bars,
-        ).pack(fill="x", padx=16, pady=14)
 
     def _build_content_area(self):
         self.content_wrap = tk.Frame(self.main_container, bg="#f0f4f8")
@@ -521,3 +510,7 @@ class CityCouncilView(BaseView):
 
     def _on_weekly_report(self):
         self.controller.nav.route("Report7")
+
+    def _schedule_auto_refresh(self):
+        self.reload_bars()
+        self.after(60000, self._schedule_auto_refresh)  # Refresh every 60 seconds
