@@ -60,7 +60,7 @@ class CityCouncilView(BaseView):
 
     def _add_report_buttons(self):
         right_frame = self.map_button.master
-        self.map_button.pack_forget()
+        self.map_button.destroy()
 
         btn_row = tk.Frame(right_frame, bg="#4da6ff")
         btn_row.pack(anchor="e")
@@ -88,21 +88,6 @@ class CityCouncilView(BaseView):
             font=("Helvetica", 12),
             command=self._on_weekly_report,
         ).pack(side="left", padx=(0, 8))
-
-        self.map_button = ctk.CTkButton(
-            btn_row,
-            text="Crowdedness Map",
-            fg_color="#1e88e5",
-            hover_color="#1669c1",
-            text_color="white",
-            corner_radius=12,
-            height=36,
-            border_width=1,
-            border_color="#90caf9",
-            font=("Helvetica", 12),
-            command=lambda: self.controller.nav.route("Map"),
-        )
-        self.map_button.pack(side="left")
 
     def _build_stats_row(self):
         stats_row = tk.Frame(self.main_container, bg="#f0f4f8")
