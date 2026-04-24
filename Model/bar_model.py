@@ -28,6 +28,32 @@ AQI_CATEGORY_TABLE = [
 # Operating hours: bars are considered open 18:00–03:00 (next day).
 BAR_OPEN_HOURS = set(range(18, 24)) | {0, 1, 2, 3}
 
+def adc_to_aqi(adc_value) -> int:
+# Convert raw ADC reading to AQI via the breakpoint table
+    if adc_value is None:
+        return 0
+    v = int(adc_value)
+    table = ADC_TO_AQI_TABLE
+    if v <= table[0][0]:
+        return table[0][1]
+    if v >= table[-1][0]:
+        return table[-1][1]
+    for i in range(1, len(table)):
+        x0, y0 = table[i - 1]
+        x1, y1 = table[i]
+        if x0 <= v <= x1:
+            ratio = (v - x0) / (x1 - x0)
+            return round(y0 + ratio * (y1 - y0))
+    return 0
+ 
+ 
+def aqi_category(aqi: int) -> tuple[str, str]:
+# Return (label, colour) for an AQI value
+    for threshold, label, colour in AQI_CATEGORY_TABLE:
+        if aqi <= threshold:
+            return label, colour
+    return "Hazardous", "#6b21a8"
+
 @dataclass
 class Bar:
     id: Any
