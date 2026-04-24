@@ -211,12 +211,26 @@ class Controller:
         return [b for b in all_bars if b.get("district") == district]
 
     def get_sensor_data_by_district(self, district: str) -> dict:
-        placeholder = {
-            "Downtown": {"crowd_density": 72, "air_quality": 45},
-            "Financial District": {"crowd_density": 30, "air_quality": 110},
-            "Riverside": {"crowd_density": 55, "air_quality": 78},
-        }
-        return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
+        """Fetch actual sensor data from database for a district"""
+        try:
+            # Get latest occupancy reading for the district
+            occupancy_data = self.model.bar_model.get_latest_occupancy_by_district(district)
+            crowd_density = occupancy_data.get("occupancy", 0) if occupancy_data else 0
+            
+            # Get latest light/air quality reading for the district
+            light_data = self.model.bar_model.get_latest_light_by_district(district)
+            air_quality = light_data.get("adc_value", 75) if light_data else 75
+            
+            return {"crowd_density": crowd_density, "air_quality": air_quality}
+        except Exception as e:
+            print(f"Error fetching sensor data for {district}: {e}")
+            # Fallback to placeholder if database fails
+            placeholder = {
+                "Downtown": {"crowd_density": 72, "air_quality": 45},
+                "Financial District": {"crowd_density": 30, "air_quality": 110},
+                "Riverside": {"crowd_density": 55, "air_quality": 78},
+            }
+            return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
 
     # --------------------------------------------------
     # City Council Reports

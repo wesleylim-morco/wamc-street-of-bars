@@ -567,3 +567,77 @@ class BarModel:
                 cursor.close()
             if conn:
                 conn.close()
+
+    def get_latest_occupancy_by_district(self, district: str) -> dict:
+        """Get the latest occupancy reading for a district"""
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            query = """
+                SELECT AVG(CASE 
+                    WHEN dr.occupancy = 'empty' THEN 10
+                    WHEN dr.occupancy = 'quiet' THEN 30
+                    WHEN dr.occupancy = 'moderate' THEN 55
+                    WHEN dr.occupancy = 'busy' THEN 75
+                    WHEN dr.occupancy = 'packed' THEN 95
+                    ELSE 50
+                END) AS occupancy
+                FROM distance_readings dr
+                JOIN sensors s ON dr.sensor_id = s.sensor_id
+                JOIN bars b ON s.bar_id = b.bar_id
+                JOIN districts d ON b.district_id = d.district_id
+                WHERE d.name = %s
+                ORDER BY dr.timestamp DESC
+                LIMIT 1
+            """
+            cursor.execute(query, (district,))
+            result = cursor.fetchone()
+            return result if result else {"occupancy": 0}
+
+        except Error as e:
+            print(f"Database error while loading occupancy for {district}: {e}")
+            return {"occupancy": 0}
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_latest_light_by_district(self, district: str) -> dict:
+        """Get the latest light/air quality reading for a district"""
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            query = """
+                SELECT AVG(ar.adc_value) AS adc_value
+                FROM adc_readings ar
+                JOIN sensors s ON ar.sensor_id = s.sensor_id
+                JOIN bars b ON s.bar_id = b.bar_id
+                JOIN districts d ON b.district_id = d.district_id
+                WHERE d.name = %s AND s.sensor_type = 'air quality'
+                  AND ar.sensor_type = 'air_quality'
+                ORDER BY ar.timestamp DESC
+                LIMIT 1
+            """
+            cursor.execute(query, (district,))
+            result = cursor.fetchone()
+            return result if result else {"adc_value": 75}
+
+        except Error as e:
+            print(f"Database error while loading light data for {district}: {e}")
+            return {"adc_value": 75}
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
