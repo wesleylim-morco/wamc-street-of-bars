@@ -393,31 +393,34 @@ class ReportView(tk.Frame):
             )
             pct_label.pack(side="right")
 
-            # Progress bar filled to PEAK
-            bar_bg = tk.Frame(row, bg="#e2e8f0", height=10)
-            bar_bg.pack(fill="x", pady=(4, 2))
-            bar_bg.pack_propagate(False)
+            # Progress bar filled to PEAK — drawn on a Canvas so the coloured
+            # fill rectangle has real pixel dimensions on first render and
+            # redraws correctly on resize without stacking child frames.
+            if peak_pct <= 20:
+                fc = "#10b981"
+            elif peak_pct <= 40:
+                fc = "#34d399"
+            elif peak_pct <= 60:
+                fc = "#fbbf24"
+            elif peak_pct <= 80:
+                fc = "#fb923c"
+            else:
+                fc = "#ef4444"
 
-            if peak_pct:
-                if peak_pct <= 20:
-                    fc = "#10b981"
-                elif peak_pct <= 40:
-                    fc = "#34d399"
-                elif peak_pct <= 60:
-                    fc = "#fbbf24"
-                elif peak_pct <= 80:
-                    fc = "#fb923c"
-                else:
-                    fc = "#ef4444"
+            cv = tk.Canvas(row, bg="#e2e8f0", height=12,
+                           highlightthickness=0, bd=0)
+            cv.pack(fill="x", pady=(4, 2))
 
-                bar_bg.update_idletasks()
-                bar_bg.bind(
-                    "<Configure>",
-                    lambda e, p=peak_pct, c=fc: tk.Frame(
-                        e.widget, bg=c, height=10,
-                        width=int(p / 100 * e.width)
-                    ).place(x=0, y=0)
-                )
+            def _draw_bar(event, pct=peak_pct, color=fc, canvas=cv):
+                canvas.delete("fill")
+                if pct > 0:
+                    fill_w = max(1, int(pct / 100 * event.width))
+                    canvas.create_rectangle(
+                        0, 0, fill_w, event.height,
+                        fill=color, outline="", tags="fill"
+                    )
+
+            cv.bind("<Configure>", _draw_bar)
 
             # Name of the bar that drove the peak
             if peak_bar:
