@@ -331,14 +331,26 @@ class ReportView(tk.Frame):
             font=("Helvetica", 13, "bold"),
             fg=TEXT_DARK,
             bg=WHITE
-        ).pack(anchor="w", padx=20, pady=(16, 10))
+        ).pack(anchor="w", padx=20, pady=(16, 4))
+
+        tk.Label(
+            card,
+            text="Bar filled to Peak occupancy — the busiest individual bar, not the district average.",
+            font=("Helvetica", 10),
+            fg=TEXT_MUTED,
+            bg=WHITE
+        ).pack(anchor="w", padx=20, pady=(0, 10))
 
         for ds in dist_stats:
             row = tk.Frame(card, bg=WHITE)
-            row.pack(fill="x", padx=20, pady=(0, 8))
+            row.pack(fill="x", padx=20, pady=(0, 10))
+
+            # District name + counts
+            info_row = tk.Frame(row, bg=WHITE)
+            info_row.pack(fill="x")
 
             tk.Label(
-                row,
+                info_row,
                 text=ds["district"],
                 font=("Helvetica", 11, "bold"),
                 fg=TEXT_DARK,
@@ -348,7 +360,7 @@ class ReportView(tk.Frame):
             ).pack(side="left")
 
             tk.Label(
-                row,
+                info_row,
                 text=f"🏢 {ds['bar_count']} bars",
                 font=("Helvetica", 10),
                 fg=TEXT_LIGHT,
@@ -358,7 +370,7 @@ class ReportView(tk.Frame):
             ).pack(side="left")
 
             tk.Label(
-                row,
+                info_row,
                 text=f"📡 {ds['total_readings']} readings",
                 font=("Helvetica", 10),
                 fg=TEXT_LIGHT,
@@ -367,33 +379,55 @@ class ReportView(tk.Frame):
                 anchor="w"
             ).pack(side="left")
 
-            pct = ds["avg_occupancy_pct"]
+            # Peak bar score label (right-aligned)
+            peak_pct = ds.get("peak_occupancy_pct", ds.get("avg_occupancy_pct", 0))
+            peak_bar = ds.get("peak_bar_name", "")
+            avg_pct  = ds.get("avg_occupancy_pct", 0)
 
-            bar_bg = tk.Frame(row, bg="#e2e8f0", height=10, width=180)
-            bar_bg.pack(side="left", padx=(8, 6))
+            pct_label = tk.Label(
+                info_row,
+                text=f"Peak {peak_pct}%  (avg {avg_pct}%)",
+                font=("Helvetica", 10),
+                fg=TEXT_MID,
+                bg=WHITE
+            )
+            pct_label.pack(side="right")
+
+            # Progress bar filled to PEAK
+            bar_bg = tk.Frame(row, bg="#e2e8f0", height=10)
+            bar_bg.pack(fill="x", pady=(4, 2))
             bar_bg.pack_propagate(False)
 
-            if pct:
-                if pct <= 20:
+            if peak_pct:
+                if peak_pct <= 20:
                     fc = "#10b981"
-                elif pct <= 40:
+                elif peak_pct <= 40:
                     fc = "#34d399"
-                elif pct <= 60:
+                elif peak_pct <= 60:
                     fc = "#fbbf24"
-                elif pct <= 80:
+                elif peak_pct <= 80:
                     fc = "#fb923c"
                 else:
                     fc = "#ef4444"
 
-                tk.Frame(bar_bg, bg=fc, height=10, width=int(pct / 100 * 180)).place(x=0, y=0)
+                bar_bg.update_idletasks()
+                bar_bg.bind(
+                    "<Configure>",
+                    lambda e, p=peak_pct, c=fc: tk.Frame(
+                        e.widget, bg=c, height=10,
+                        width=int(p / 100 * e.width)
+                    ).place(x=0, y=0)
+                )
 
-            tk.Label(
-                row,
-                text=f"{pct}%",
-                font=("Helvetica", 10),
-                fg=TEXT_MID,
-                bg=WHITE
-            ).pack(side="left")
+            # Name of the bar that drove the peak
+            if peak_bar:
+                tk.Label(
+                    row,
+                    text=f"↑ driven by {peak_bar}",
+                    font=("Helvetica", 9, "italic"),
+                    fg=TEXT_MUTED,
+                    bg=WHITE
+                ).pack(anchor="w")
 
         tk.Frame(card, bg=WHITE, height=8).pack()
 
@@ -457,9 +491,11 @@ class ReportView(tk.Frame):
             bg=WHITE
         ).pack(side="left")
 
+        # Historical badge — always says "Peak: X", never "Live"
+        badge_text = f"Peak: {peak_occ.title()}" if peak_occ != "N/A" else "No Data"
         tk.Label(
             hdr,
-            text=peak_occ.title() if peak_occ != "N/A" else "No Data",
+            text=badge_text,
             font=("Helvetica", 9),
             fg=WHITE,
             bg=_occ_color(peak_occ),
@@ -480,7 +516,7 @@ class ReportView(tk.Frame):
 
         self._metric_row(
             card,
-            "👥  Avg Occupancy",
+            "👥  Hist. Avg Occupancy",
             f"{occ_pct}%  ({_occ_label(occ_pct)})",
             occ_pct / 100,
             occ_color
