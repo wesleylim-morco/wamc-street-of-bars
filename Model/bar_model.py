@@ -218,6 +218,12 @@ class BarModel:
                 conn.close()
 
     def get_all_sensors(self) -> list[str]:
+        # ── LIVE DATA SECTION ─────────────────────────────────────────────────
+        # Methods below (get_all_sensors, get_bar_sensor_data, get_bars_for_map,
+        # get_active_alerts, get_police_*) always fetch the LATEST sensor row
+        # via "ORDER BY timestamp DESC LIMIT 1".
+        # They must NEVER be used to populate historical report pages.
+        # ─────────────────────────────────────────────────────────────────────
         conn = None
         cursor = None
 

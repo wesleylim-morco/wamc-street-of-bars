@@ -220,7 +220,15 @@ class Controller:
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
 
     # --------------------------------------------------
-    # City Council Reports
+    # City Council Reports  ── HISTORICAL DATA ONLY ──
+    #
+    # These methods read from distance_readings and adc_readings
+    # (timestamped rows).  They NEVER call get_bar_sensor_data()
+    # (which returns the single latest live sensor value).
+    #
+    # Rule: if a method touches "latest" / "ORDER BY … DESC LIMIT 1"
+    #       for display in the report, it belongs in the live dashboard
+    #       section below instead.
     # --------------------------------------------------
     def _occupancy_label_to_pct(self, label: str) -> int:
         mapping = {
@@ -431,16 +439,37 @@ class Controller:
         return result
 
     def report_get_district_stats(self, days: int, district: str):
+        """
+        Returns district-level stats for the overview row.
+        Peak occupancy = the single highest avg-occupancy bar in the district,
+        which surfaces "one packed bar" instead of hiding it behind the district average.
+        """
         summary = self.report_get_summary(days, district)
+        bar_stats = self.report_get_bar_stats(days, district)
+
+        # Peak district occupancy = the busiest individual bar's avg occupancy.
+        # One empty bar + one packed bar should show PACKED, not 50%.
+        peak_bar_pct = max((b["avg_occupancy_pct"] for b in bar_stats), default=0)
+        peak_bar_name = next(
+            (b["bar_name"] for b in bar_stats if b["avg_occupancy_pct"] == peak_bar_pct),
+            "N/A"
+        )
+
         return [{
             "district": district or "N/A",
             "bar_count": summary["total_bars"],
             "total_readings": summary["total_readings"],
-            "avg_occupancy_pct": summary["avg_occupancy_pct"],
+            "avg_occupancy_pct": summary["avg_occupancy_pct"],   # kept for reference
+            "peak_occupancy_pct": peak_bar_pct,
+            "peak_bar_name": peak_bar_name,
         }]
 
     # --------------------------------------------------
-    # Bar Owner
+    # Bar Owner  ── LIVE DATA ONLY ──
+    #
+    # These methods call get_bar_sensor_data(), which always returns
+    # the single most-recent sensor row.  They MUST NOT be called
+    # from ReportView or any historical aggregation path.
     # --------------------------------------------------
     def load_sensors_per_bar(self):
         return self.model.get_all_sensors()
