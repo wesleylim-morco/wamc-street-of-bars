@@ -425,11 +425,11 @@ class BarModel:
     def get_bars_for_map(self) -> list[dict]:
         conn = None
         cursor = None
-
+ 
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-
+ 
             query = """
                 SELECT b.bar_id, b.name, b.capacity, b.map_x, b.map_y,
                        d.name AS district,
@@ -444,7 +444,7 @@ class BarModel:
             """
             cursor.execute(query)
             rows = cursor.fetchall()
-
+ 
             occupancy_map = {
                 "empty": 0.10,
                 "quiet": 0.30,
@@ -452,31 +452,31 @@ class BarModel:
                 "busy": 0.75,
                 "packed": 0.95,
             }
-
+ 
             result = []
             for row in rows:
                 occupancy = row.get("occupancy") or "empty"
                 pct = occupancy_map.get(occupancy, 0)
                 capacity = row.get("capacity") or 160
                 people_count = int(pct * capacity)
-
-                result.append({
-                    "bar_id": row["bar_id"],
-                    "name": row["name"],
-                    "capacity": capacity,
-                    "people_count": people_count,
-                    "occupancy_pct": round(pct * 100),
-                    "occupancy": occupancy,
-                    "map_x": row.get("map_x") or 0,
-                    "map_y": row.get("map_y") or 0,
-                    "district": row.get("district") or "",
-                })
+ 
+            return {
+                "bar_id": row["bar_id"],
+                "name": row["name"],
+                "capacity": capacity,
+                "people_count": people_count,
+                "occupancy_pct": round(pct * 100),
+                "occupancy": occupancy,
+                "map_x": row.get("map_x") or 0,
+                "map_y": row.get("map_y") or 0,
+                "district": row.get("district") or "",
+            }
             return result
-
+ 
         except Error as e:
             print(f"Database error while loading map bars: {e}")
             return []
-
+ 
         finally:
             if cursor:
                 cursor.close()
