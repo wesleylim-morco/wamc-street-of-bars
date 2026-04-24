@@ -97,15 +97,26 @@ class BarModel:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
-            if days == 0:
-                query = """
+            base_query = """
                     SELECT
                         b.bar_id,
                         b.name AS bar_name,
                         d.name AS district,
                         dr.timestamp AS timestamp,
                         dr.occupancy AS occupancy_label,
-                        aq.adc_value AS air_quality
+                        (
+                            SELECT ar.adc_value
+                            FROM adc_readings ar
+                            JOIN sensors s_air
+                                ON s_air.sensor_id = ar.sensor_id
+                               AND s_air.bar_id = b.bar_id
+                               AND s_air.sensor_type = 'air quality'
+                               AND s_air.is_active = 1
+                            WHERE ar.sensor_type = 'air_quality'
+                              AND ar.timestamp <= dr.timestamp
+                            ORDER BY ar.timestamp DESC
+                            LIMIT 1
+                        ) AS air_quality
                     FROM bars b
                     JOIN districts d
                         ON b.district_id = d.district_id
@@ -115,45 +126,14 @@ class BarModel:
                        AND s_dist.is_active = 1
                     JOIN distance_readings dr
                         ON dr.sensor_id = s_dist.sensor_id
-                    LEFT JOIN sensors s_air
-                        ON s_air.bar_id = b.bar_id
-                       AND s_air.sensor_type = 'air quality'
-                       AND s_air.is_active = 1
-                    LEFT JOIN adc_readings aq
-                        ON aq.sensor_id = s_air.sensor_id
-                       AND aq.sensor_type = 'air_quality'
-                       AND aq.timestamp = dr.timestamp
                     WHERE d.name = %s
-                    ORDER BY b.name, dr.timestamp
-                """
+            """
+
+            if days == 0:
+                query = base_query + " ORDER BY b.name, dr.timestamp"
                 cursor.execute(query, (district,))
             else:
-                query = """
-                    SELECT
-                        b.bar_id,
-                        b.name AS bar_name,
-                        d.name AS district,
-                        dr.timestamp AS timestamp,
-                        dr.occupancy AS occupancy_label,
-                        aq.adc_value AS air_quality
-                    FROM bars b
-                    JOIN districts d
-                        ON b.district_id = d.district_id
-                    JOIN sensors s_dist
-                        ON s_dist.bar_id = b.bar_id
-                       AND s_dist.sensor_type = 'distance'
-                       AND s_dist.is_active = 1
-                    JOIN distance_readings dr
-                        ON dr.sensor_id = s_dist.sensor_id
-                    LEFT JOIN sensors s_air
-                        ON s_air.bar_id = b.bar_id
-                       AND s_air.sensor_type = 'air quality'
-                       AND s_air.is_active = 1
-                    LEFT JOIN adc_readings aq
-                        ON aq.sensor_id = s_air.sensor_id
-                       AND aq.sensor_type = 'air_quality'
-                       AND aq.timestamp = dr.timestamp
-                    WHERE d.name = %s
+                query = base_query + """
                       AND dr.timestamp >= NOW() - INTERVAL %s DAY
                     ORDER BY b.name, dr.timestamp
                 """
