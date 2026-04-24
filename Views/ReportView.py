@@ -207,7 +207,7 @@ class ReportView(tk.Frame):
             ("🏢", "Total Bars", str(s["total_bars"]), TEXT_DARK),
             ("📡", "Total Readings", str(s["total_readings"]), BLUE),
             ("👥", "Avg Occupancy", f"{s['avg_occupancy_pct']}%", BLUE_DARK),
-            ("🌿", "Avg Air Quality", f"{s['avg_air_quality']} AQI", _aq_color(s["avg_air_quality"])),
+            ("🌿", "Peak AQI", f"{s['peak_aqi']} — {s['peak_aqi_label']}", s.get("peak_aqi_color", "#a0aec0")),
             ("⏰", "Peak Hour", s["peak_hour"], "#7c3aed"),
             ("🔥", "Busiest Bar", s["busiest_bar"], "#c05621"),
         ]
@@ -251,7 +251,7 @@ class ReportView(tk.Frame):
 
         tk.Label(
             card,
-            text="⏱  Average Occupancy by Hour",
+            text="⏱  Average Occupancy by Hour  (18:00 – 03:00, bar hours only)",
             font=("Helvetica", 13, "bold"),
             fg=TEXT_DARK,
             bg=WHITE
@@ -259,7 +259,7 @@ class ReportView(tk.Frame):
 
         tk.Label(
             card,
-            text="Averaged across the bars in the council member district",
+            text="Night-time readings only — daytime (04:00–17:59) excluded to reflect actual bar hours",
             font=("Helvetica", 10),
             fg=TEXT_MUTED,
             bg=WHITE
@@ -276,15 +276,16 @@ class ReportView(tk.Frame):
         if w < 50:
             return
 
+        n = len(hourly)  # 10 night-hour bars
         pad_l = 8
         pad_r = 8
-        bar_w = max(4, (w - pad_l - pad_r) // 24 - 2)
+        bar_w = max(8, (w - pad_l - pad_r) // max(n, 1) - 4)
 
         for i, pt in enumerate(hourly):
             pct = pt["avg_pct"]
             bh = int(pct / 100 * chart_h)
 
-            x0 = pad_l + i * (bar_w + 2)
+            x0 = pad_l + i * (bar_w + 4)
             x1 = x0 + bar_w
             y0 = chart_h - bh
             y1 = chart_h
@@ -304,14 +305,15 @@ class ReportView(tk.Frame):
 
             cv.create_rectangle(x0, y0, x1, y1, fill=color, outline="")
 
-            if pt["hour"] % 3 == 0:
-                cv.create_text(
-                    (x0 + x1) // 2,
-                    chart_h + 14,
-                    text=f"{pt['hour']:02d}",
-                    font=("Helvetica", 8),
-                    fill=TEXT_LIGHT
-                )
+            # label every bar — only 10 of them now
+            hour_str = f"{pt['hour']:02d}h"
+            cv.create_text(
+                (x0 + x1) // 2,
+                chart_h + 14,
+                text=hour_str,
+                font=("Helvetica", 8),
+                fill=TEXT_LIGHT
+            )
 
     def _section_districts(self, dist_stats):
         card = ctk.CTkFrame(
@@ -424,7 +426,9 @@ class ReportView(tk.Frame):
 
     def _bar_card(self, parent, bs, row, col):
         occ_pct = bs["avg_occupancy_pct"]
-        aq_val = bs["avg_air_quality"]
+        peak_aqi = bs.get("peak_aqi", 0)
+        peak_aqi_label = bs.get("peak_aqi_label", "N/A")
+        peak_aqi_color = bs.get("peak_aqi_color", TEXT_MUTED)
         peak_occ = bs["peak_occupancy"]
 
         card = ctk.CTkFrame(
@@ -463,9 +467,10 @@ class ReportView(tk.Frame):
             pady=2
         ).pack(side="right")
 
+        cap_text = f"Capacity: {bs.get('capacity', '?')}"
         tk.Label(
             card,
-            text=f"{bs['district']}  ·  {bs['total_readings']} readings",
+            text=f"{bs['district']}  ·  {bs['total_readings']} readings  ·  {cap_text}",
             font=("Helvetica", 10),
             fg=TEXT_MUTED,
             bg=WHITE
@@ -481,23 +486,16 @@ class ReportView(tk.Frame):
             occ_color
         )
 
-        aq_fill = min(aq_val, 200) / 200 if aq_val else 0
-
-        if aq_val and aq_val <= 50:
-            aq_text = f"{aq_val} AQI  (Good)"
-        elif aq_val and aq_val <= 100:
-            aq_text = f"{aq_val} AQI  (Moderate)"
-        elif aq_val:
-            aq_text = f"{aq_val} AQI  (Poor)"
-        else:
-            aq_text = "No data"
+        # Peak AQI — worst single reading, not average (hides danger)
+        aq_fill = min(peak_aqi, 300) / 300 if peak_aqi else 0
+        aq_text = f"{peak_aqi} AQI — {peak_aqi_label}" if peak_aqi else "No data"
 
         self._metric_row(
             card,
-            "🌿  Avg Air Quality",
+            "🌿  Peak Air Quality",
             aq_text,
             aq_fill,
-            _aq_color(aq_val)
+            peak_aqi_color
         )
 
         tk.Frame(card, bg=WHITE, height=6).pack()
