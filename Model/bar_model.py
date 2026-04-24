@@ -141,11 +141,11 @@ class BarModel:
         """
         conn = None
         cursor = None
-
+ 
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-
+ 
             base_query = """
                     SELECT
                         b.bar_id,
@@ -177,24 +177,39 @@ class BarModel:
                         ON dr.sensor_id = s_dist.sensor_id
                     WHERE d.name = %s
             """
-
+ 
             if days == 0:
                 query = base_query + " ORDER BY b.name, dr.timestamp"
                 cursor.execute(query, (district,))
             else:
+                # Use DATE_SUB with curdate() so "last 7 days" is date-anchored,
+                # not relative to the current second, preventing the all-time
+                # bleed-through when the interval boundary falls mid-day.
                 query = base_query + """
-                      AND dr.timestamp >= NOW() - INTERVAL %s DAY
+                      AND dr.timestamp >= DATE_SUB(CURDATE(), INTERVAL %s DAY)
                     ORDER BY b.name, dr.timestamp
                 """
                 cursor.execute(query, (district, days))
-
+ 
             rows = cursor.fetchall()
-            return rows
-
+ 
+            """
+            --- Operating-hours filter ---
+            Discard readings from 04:00–17:59 (bars are closed).
+            This prevents early-morning "empty" readings from dragging
+            occupancy averages down and making busy bars look quiet.
+            """
+            filtered = [
+                r for r in rows
+                if r.get("timestamp") is None
+                or r["timestamp"].hour in BAR_OPEN_HOURS
+            ]
+            return filtered
+ 
         except Error as e:
             print(f"Database error while loading report rows: {e}")
             return []
-
+ 
         finally:
             if cursor:
                 cursor.close()
