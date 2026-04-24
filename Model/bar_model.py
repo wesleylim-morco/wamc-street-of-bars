@@ -1,35 +1,37 @@
 from dataclasses import dataclass
-from typing import Any, List, Dict
+from typing import Any
 
 from mysql.connector import Error
 from Model.db import Database
 
+
 # ADC → AQI look-up table (linear interpolation between breakpoints).
 # Based on standard AQI breakpoints mapped to typical ADC sensor range 0-1023.
 ADC_TO_AQI_TABLE = [
-    (0, 0),    # ADC 0 = AQI 0 (Good)
-    (100, 50), # ADC 100 = AQI 50 (Good boundary)
-    (200, 100), # ADC 200 = AQI 100 (Moderate boundary)
-    (350, 150), # ADC 350 = AQI 150 (Unhealthy for sensitive)
-    (500, 200), # ADC 500 = AQI 200 (Unhealthy)
-    (700, 300), # ADC 700 = AQI 300 (Very Unhealthy)
-    (1023, 500), # ADC 1023 = AQI 500 (Hazardous)
+    (0,    0),    # ADC 0   → AQI 0   (Good)
+    (100,  50),   # ADC 100 → AQI 50  (Good boundary)
+    (200,  100),  # ADC 200 → AQI 100 (Moderate boundary)
+    (350,  150),  # ADC 350 → AQI 150 (Unhealthy for sensitive)
+    (500,  200),  # ADC 500 → AQI 200 (Unhealthy)
+    (700,  300),  # ADC 700 → AQI 300 (Very Unhealthy)
+    (1023, 500),  # ADC 1023→ AQI 500 (Hazardous)
 ]
- 
+
 AQI_CATEGORY_TABLE = [
-    (50, "Good", "#10b981"),
-    (100, "Moderate", "#fbbf24"),
+    (50,  "Good",                   "#10b981"),
+    (100, "Moderate",               "#fbbf24"),
     (150, "Unhealthy for Sensitive","#fb923c"),
-    (200, "Unhealthy", "#ef4444"),
-    (300, "Very Unhealthy", "#9b2c2c"),
-    (500, "Hazardous", "#6b21a8"),
+    (200, "Unhealthy",              "#ef4444"),
+    (300, "Very Unhealthy",         "#9b2c2c"),
+    (500, "Hazardous",              "#6b21a8"),
 ]
- 
+
 # Operating hours: bars are considered open 18:00–03:00 (next day).
 BAR_OPEN_HOURS = set(range(18, 24)) | {0, 1, 2, 3}
 
+
 def adc_to_aqi(adc_value) -> int:
-# Convert raw ADC reading to AQI via the breakpoint table
+    """Convert raw ADC reading to AQI via the breakpoint table."""
     if adc_value is None:
         return 0
     v = int(adc_value)
@@ -45,14 +47,15 @@ def adc_to_aqi(adc_value) -> int:
             ratio = (v - x0) / (x1 - x0)
             return round(y0 + ratio * (y1 - y0))
     return 0
- 
- 
+
+
 def aqi_category(aqi: int) -> tuple[str, str]:
-# Return (label, colour) for an AQI value
+    """Return (label, colour) for an AQI value."""
     for threshold, label, colour in AQI_CATEGORY_TABLE:
         if aqi <= threshold:
             return label, colour
     return "Hazardous", "#6b21a8"
+
 
 @dataclass
 class Bar:
@@ -141,11 +144,11 @@ class BarModel:
         """
         conn = None
         cursor = None
- 
+
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
- 
+
             base_query = """
                     SELECT
                         b.bar_id,
@@ -177,7 +180,7 @@ class BarModel:
                         ON dr.sensor_id = s_dist.sensor_id
                     WHERE d.name = %s
             """
- 
+
             if days == 0:
                 query = base_query + " ORDER BY b.name, dr.timestamp"
                 cursor.execute(query, (district,))
@@ -190,26 +193,24 @@ class BarModel:
                     ORDER BY b.name, dr.timestamp
                 """
                 cursor.execute(query, (district, days))
- 
+
             rows = cursor.fetchall()
- 
-            """
-            --- Operating-hours filter ---
-            Discard readings from 04:00–17:59 (bars are closed).
-            This prevents early-morning "empty" readings from dragging
-            occupancy averages down and making busy bars look quiet.
-            """
+
+            # --- operating-hours filter -----------------------------------
+            # Discard readings from 04:00–17:59 (bars are closed).
+            # This prevents early-morning "empty" readings from dragging
+            # occupancy averages down and making busy bars look quiet.
             filtered = [
                 r for r in rows
                 if r.get("timestamp") is None
                 or r["timestamp"].hour in BAR_OPEN_HOURS
             ]
             return filtered
- 
+
         except Error as e:
             print(f"Database error while loading report rows: {e}")
             return []
- 
+
         finally:
             if cursor:
                 cursor.close()
@@ -333,10 +334,13 @@ class BarModel:
 
             return {
                 "lux_value": ldr_row.get("adc_value") if ldr_row else 1000,
-                "aqi_value": air_row.get("adc_value") if air_row else 50,
+                "aqi_raw":   air_row.get("adc_value") if air_row else 50,
+                "aqi_value": adc_to_aqi(air_row.get("adc_value") if air_row else 50),
                 "distance_cm": float(dist_row.get("distance_cm")) if dist_row else 100.0,
                 "occupancy": occupancy,
+                "occupancy_pct": round(pct * 100),
                 "people_count": people_count,
+                "capacity": capacity,
                 "image_ref": cam_row.get("image_ref") if cam_row else None,
             }
 
@@ -425,11 +429,11 @@ class BarModel:
     def get_bars_for_map(self) -> list[dict]:
         conn = None
         cursor = None
- 
+
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
- 
+
             query = """
                 SELECT b.bar_id, b.name, b.capacity, b.map_x, b.map_y,
                        d.name AS district,
@@ -444,7 +448,7 @@ class BarModel:
             """
             cursor.execute(query)
             rows = cursor.fetchall()
- 
+
             occupancy_map = {
                 "empty": 0.10,
                 "quiet": 0.30,
@@ -452,31 +456,31 @@ class BarModel:
                 "busy": 0.75,
                 "packed": 0.95,
             }
- 
+
             result = []
             for row in rows:
                 occupancy = row.get("occupancy") or "empty"
                 pct = occupancy_map.get(occupancy, 0)
                 capacity = row.get("capacity") or 160
                 people_count = int(pct * capacity)
- 
-            return {
-                "bar_id": row["bar_id"],
-                "name": row["name"],
-                "capacity": capacity,
-                "people_count": people_count,
-                "occupancy_pct": round(pct * 100),
-                "occupancy": occupancy,
-                "map_x": row.get("map_x") or 0,
-                "map_y": row.get("map_y") or 0,
-                "district": row.get("district") or "",
-            }
+
+                result.append({
+                    "bar_id": row["bar_id"],
+                    "name": row["name"],
+                    "capacity": capacity,
+                    "people_count": people_count,
+                    "occupancy_pct": round(pct * 100),
+                    "occupancy": occupancy,
+                    "map_x": row.get("map_x") or 0,
+                    "map_y": row.get("map_y") or 0,
+                    "district": row.get("district") or "",
+                })
             return result
- 
+
         except Error as e:
             print(f"Database error while loading map bars: {e}")
             return []
- 
+
         finally:
             if cursor:
                 cursor.close()
