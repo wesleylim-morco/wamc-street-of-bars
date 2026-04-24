@@ -1,9 +1,32 @@
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, List, Dict
 
 from mysql.connector import Error
 from Model.db import Database
 
+# ADC → AQI look-up table (linear interpolation between breakpoints).
+# Based on standard AQI breakpoints mapped to typical ADC sensor range 0-1023.
+ADC_TO_AQI_TABLE = [
+    (0, 0),    # ADC 0 = AQI 0 (Good)
+    (100, 50), # ADC 100 = AQI 50 (Good boundary)
+    (200, 100), # ADC 200 = AQI 100 (Moderate boundary)
+    (350, 150), # ADC 350 = AQI 150 (Unhealthy for sensitive)
+    (500, 200), # ADC 500 = AQI 200 (Unhealthy)
+    (700, 300), # ADC 700 = AQI 300 (Very Unhealthy)
+    (1023, 500), # ADC 1023 = AQI 500 (Hazardous)
+]
+ 
+AQI_CATEGORY_TABLE = [
+    (50, "Good", "#10b981"),
+    (100, "Moderate", "#fbbf24"),
+    (150, "Unhealthy for Sensitive","#fb923c"),
+    (200, "Unhealthy", "#ef4444"),
+    (300, "Very Unhealthy", "#9b2c2c"),
+    (500, "Hazardous", "#6b21a8"),
+]
+ 
+# Operating hours: bars are considered open 18:00–03:00 (next day).
+BAR_OPEN_HOURS = set(range(18, 24)) | {0, 1, 2, 3}
 
 @dataclass
 class Bar:
