@@ -238,50 +238,63 @@ class Controller:
 
     def report_get_summary(self, days: int, district: str):
         rows = self._get_report_rows(days, district)
-
+ 
         bar_ids = set()
         total_readings = len(rows)
         occupancy_sum = 0
         occupancy_count = 0
-        air_sum = 0
-        air_count = 0
-
+        peak_aqi = 0 # track worst single reading, not the average
+        aqi_count = 0
+ 
         hour_buckets = {}
-        per_bar_avg = {}
-
+ 
+        # capacity-weighted busiest bar: track avg (people / capacity) per bar
+        per_bar_occ: dict[str, dict] = {}   # bar_name → {sum_pct, count, capacity}
+ 
+        # fetch capacities once
+        bar_capacities: dict = {}
+        for b in self.model.load_bars():
+            bar_capacities[b.name] = getattr(b, "capacity", 160) or 160
+ 
         for row in rows:
             bar_id = row.get("bar_id")
             bar_name = row.get("bar_name") or "N/A"
             ts = row.get("timestamp")
             occupancy_pct = self._occupancy_label_to_pct(row.get("occupancy_label"))
-            air_quality = row.get("air_quality")
-
+            air_quality_raw = row.get("air_quality")
+            aqi = adc_to_aqi(air_quality_raw) if air_quality_raw is not None else None
+ 
             if bar_id is not None:
                 bar_ids.add(bar_id)
-
+ 
             if occupancy_pct > 0:
+                capacity = bar_capacities.get(bar_name, 160)
+                # capacity-normalised percentage for this reading
+                norm_pct = occupancy_pct / 100   # already 0-1 equivalent
+ 
                 occupancy_sum += occupancy_pct
                 occupancy_count += 1
-
+ 
                 hour = ts.hour if ts else None
                 if hour is not None:
                     if hour not in hour_buckets:
                         hour_buckets[hour] = {"sum": 0, "count": 0}
                     hour_buckets[hour]["sum"] += occupancy_pct
                     hour_buckets[hour]["count"] += 1
-
-                if bar_name not in per_bar_avg:
-                    per_bar_avg[bar_name] = {"sum": 0, "count": 0}
-                per_bar_avg[bar_name]["sum"] += occupancy_pct
-                per_bar_avg[bar_name]["count"] += 1
-
-            if air_quality is not None:
-                air_sum += int(air_quality)
-                air_count += 1
-
+ 
+                if bar_name not in per_bar_occ:
+                    per_bar_occ[bar_name] = {"sum_norm": 0, "count": 0}
+                per_bar_occ[bar_name]["sum_norm"] += norm_pct
+                per_bar_occ[bar_name]["count"] += 1
+ 
+            if aqi is not None:
+                if aqi > peak_aqi:
+                    peak_aqi = aqi
+                aqi_count += 1
+ 
         avg_occupancy = round(occupancy_sum / occupancy_count) if occupancy_count else 0
-        avg_air_quality = round(air_sum / air_count) if air_count else 0
-
+        peak_aqi_label, peak_aqi_color = aqi_category(peak_aqi) if aqi_count else ("N/A", "#a0aec0")
+ 
         peak_hour = "N/A"
         best_hour_avg = -1
         for hour, info in hour_buckets.items():
@@ -291,22 +304,25 @@ class Controller:
             if avg > best_hour_avg:
                 best_hour_avg = avg
                 peak_hour = f"{hour:02d}:00"
-
+ 
+        # capacity-weighted busiest bar
         busiest_bar = "N/A"
-        best_bar_avg = -1
-        for bar_name, info in per_bar_avg.items():
+        best_norm = -1
+        for bar_name, info in per_bar_occ.items():
             if info["count"] == 0:
                 continue
-            avg = info["sum"] / info["count"]
-            if avg > best_bar_avg:
-                best_bar_avg = avg
+            avg_norm = info["sum_norm"] / info["count"]
+            if avg_norm > best_norm:
+                best_norm = avg_norm
                 busiest_bar = bar_name
-
+ 
         return {
             "total_bars": len(bar_ids),
             "total_readings": total_readings,
             "avg_occupancy_pct": avg_occupancy,
-            "avg_air_quality": avg_air_quality,
+            "peak_aqi": peak_aqi,
+            "peak_aqi_label": peak_aqi_label,
+            "peak_aqi_color": peak_aqi_color,
             "peak_hour": peak_hour,
             "busiest_bar": busiest_bar,
         }
