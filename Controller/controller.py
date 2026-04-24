@@ -398,35 +398,37 @@ class Controller:
         return result
 
     def report_get_hourly_trend(self, days: int, district: str):
+        """Return avg occupancy per hour, restricted to bar operating hours (18:00–03:00)."""
+        from Model.bar_model import BAR_OPEN_HOURS
         rows = self._get_report_rows(days, district)
-
-        buckets = {}
-        for hour in range(24):
-            buckets[hour] = {"sum": 0, "count": 0}
-
+ 
+        # Only chart the hours council members care about (night-time)
+        night_hours = sorted(BAR_OPEN_HOURS)   # 0,1,2,3,18,19,…,23
+ 
+        buckets = {h: {"sum": 0, "count": 0} for h in night_hours}
+ 
         for row in rows:
             ts = row.get("timestamp")
             if ts is None:
                 continue
-
+            hour = ts.hour
+            if hour not in buckets:
+                continue
             occupancy_pct = self._occupancy_label_to_pct(row.get("occupancy_label"))
             if occupancy_pct == 0:
                 continue
-
-            hour = ts.hour
             buckets[hour]["sum"] += occupancy_pct
             buckets[hour]["count"] += 1
-
+ 
+        # Return in a sensible display order: 18,19,…,23,0,1,2,3
+        display_order = list(range(18, 24)) + list(range(0, 4))
         result = []
-        for hour in range(24):
+        for hour in display_order:
             info = buckets[hour]
             avg = round(info["sum"] / info["count"]) if info["count"] else 0
-            result.append({
-                "hour": hour,
-                "avg_pct": avg,
-            })
-
+            result.append({"hour": hour, "avg_pct": avg})
         return result
+ 
 
     def report_get_district_stats(self, days: int, district: str):
         summary = self.report_get_summary(days, district)
