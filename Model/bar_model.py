@@ -313,15 +313,27 @@ class BarModel:
             if conn:
                 conn.close()
 
-    def get_active_alerts(self) -> list[dict]:
+    def _district_where(self, districts: list[str] | None, alias: str = "d") -> tuple[str, list[str]]:
+        if districts is None:
+            return "", []
+
+        clean_districts = [district for district in districts if district]
+        if not clean_districts:
+            return " AND 1 = 0", []
+
+        placeholders = ", ".join(["%s"] * len(clean_districts))
+        return f" AND {alias}.name IN ({placeholders})", clean_districts
+
+    def get_active_alerts(self, districts: list[str] | None = None) -> list[dict]:
         conn = None
         cursor = None
 
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            district_where, district_params = self._district_where(districts)
 
-            query = """
+            query = f"""
                 SELECT b.name AS bar_name,
                        d.name AS district,
                        (SELECT dr.occupancy
@@ -341,9 +353,11 @@ class BarModel:
                         LIMIT 1) AS air_value
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
+                WHERE 1 = 1
+                {district_where}
                 ORDER BY b.name
             """
-            cursor.execute(query)
+            cursor.execute(query, district_params)
             rows = cursor.fetchall()
 
             alerts = []
@@ -439,23 +453,27 @@ class BarModel:
             if conn:
                 conn.close()
 
-    def get_police_stats(self) -> dict:
+    def get_police_stats(self, districts: list[str] | None = None) -> dict:
         conn = None
         cursor = None
 
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            district_where, district_params = self._district_where(districts)
 
-            cursor.execute("""
+            cursor.execute(f"""
                 SELECT COUNT(*) AS total_cameras
-                FROM sensors
-                WHERE sensor_type = 'camera'
-                  AND is_active = 1
-            """)
+                FROM sensors s
+                JOIN bars b ON s.bar_id = b.bar_id
+                JOIN districts d ON b.district_id = d.district_id
+                WHERE s.sensor_type = 'camera'
+                  AND s.is_active = 1
+                  {district_where}
+            """, district_params)
             camera_row = cursor.fetchone()
 
-            cursor.execute("""
+            cursor.execute(f"""
                 SELECT COUNT(*) AS crowd_alerts
                 FROM (
                     SELECT b.bar_id,
@@ -467,12 +485,15 @@ class BarModel:
                             ORDER BY dr.timestamp DESC
                             LIMIT 1) AS occupancy
                     FROM bars b
+                    JOIN districts d ON b.district_id = d.district_id
+                    WHERE 1 = 1
+                    {district_where}
                 ) latest_distance
                 WHERE occupancy IN ('busy', 'packed')
-            """)
+            """, district_params)
             crowd_row = cursor.fetchone()
 
-            cursor.execute("""
+            cursor.execute(f"""
                 SELECT COUNT(*) AS air_alerts
                 FROM (
                     SELECT b.bar_id,
@@ -485,9 +506,12 @@ class BarModel:
                             ORDER BY ar.timestamp DESC
                             LIMIT 1) AS air_value
                     FROM bars b
+                    JOIN districts d ON b.district_id = d.district_id
+                    WHERE 1 = 1
+                    {district_where}
                 ) latest_air
                 WHERE air_value > 100
-            """)
+            """, district_params)
             air_row = cursor.fetchone()
 
             active_cameras = camera_row.get("total_cameras", 0) if camera_row else 0
@@ -516,44 +540,67 @@ class BarModel:
             if conn:
                 conn.close()
 
-    def get_police_cameras(self) -> list[dict]:
+    def get_police_cameras(self, districts: list[str] | None = None) -> list[dict]:
         conn = None
         cursor = None
 
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            district_where, district_params = self._district_where(districts)
 
-            query = """
-                SELECT s.sensor_id,
-                       b.bar_id,
+            query = f"""
+                SELECT b.bar_id,
                        b.name AS bar_name,
                        d.name AS district,
+                       s.sensor_id,
                        s.location,
-                       s.is_active
-                FROM sensors s
-                JOIN bars b ON s.bar_id = b.bar_id
+                       s.is_active,
+                       cr.image_ref,
+                       cr.timestamp
+                FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
-                WHERE s.sensor_type = 'camera'
+                LEFT JOIN sensors s
+                    ON s.bar_id = b.bar_id
+                   AND s.sensor_type = 'camera'
+                LEFT JOIN camera_readings cr
+                    ON cr.reading_id = (
+                        SELECT cr2.reading_id
+                        FROM camera_readings cr2
+                        WHERE cr2.sensor_id = s.sensor_id
+                        ORDER BY cr2.timestamp DESC
+                        LIMIT 1
+                    )
+                WHERE 1 = 1
+                {district_where}
                 ORDER BY b.name
             """
-            cursor.execute(query)
+            cursor.execute(query, district_params)
             rows = cursor.fetchall()
 
             cameras = []
 
             for row in rows:
                 sensor_id = row.get("sensor_id")
+                bar_id = row.get("bar_id")
                 bar_name = (row.get("bar_name") or "").strip()
                 district = (row.get("district") or "").strip()
                 location = (row.get("location") or "").strip()
                 is_active = row.get("is_active")
+                image_ref = row.get("image_ref")
+                timestamp = row.get("timestamp")
+                status = "Live" if sensor_id and is_active else "Offline"
 
                 cameras.append({
+                    "bar_id": bar_id,
+                    "bar_name": bar_name,
+                    "district": district,
                     "sensor_id": sensor_id,
-                    "name": f"Camera {sensor_id}",
-                    "location": f"{bar_name} • {district} • {location}",
-                    "status": "Live" if is_active else "Offline"
+                    "name": f"Camera {sensor_id}" if sensor_id else "Camera unavailable",
+                    "location": location or "No camera sensor registered",
+                    "status": status,
+                    "image_ref": image_ref,
+                    "timestamp": timestamp
                 })
 
             return cameras

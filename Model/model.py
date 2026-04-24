@@ -42,11 +42,11 @@ class Model:
     def get_bars_for_map(self):
         return self.bar_model.get_bars_for_map()
 
-    def get_police_stats(self) -> dict:
-        return self.bar_model.get_police_stats()
+    def get_police_stats(self, districts=None) -> dict:
+        return self.bar_model.get_police_stats(districts)
 
-    def get_police_cameras(self) -> list[dict]:
-        return self.bar_model.get_police_cameras()
+    def get_police_cameras(self, districts=None) -> list[dict]:
+        return self.bar_model.get_police_cameras(districts)
 
-    def get_active_alerts(self) -> list[dict]:
-        return self.bar_model.get_active_alerts()
+    def get_active_alerts(self, districts=None) -> list[dict]:
+        return self.bar_model.get_active_alerts(districts)

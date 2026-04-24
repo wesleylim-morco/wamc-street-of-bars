@@ -466,11 +466,17 @@ class Controller:
     # --------------------------------------------------
     # Police
     # --------------------------------------------------
+    def get_police_districts(self) -> list[str]:
+        user = self.model.current_user
+        if not user or getattr(user, "role", "") != "officer":
+            return []
+        return getattr(user, "districts", []) or []
+
     def get_police_stats(self) -> dict:
-        return self.model.get_police_stats()
+        return self.model.get_police_stats(self.get_police_districts())
 
     def get_police_cameras(self) -> list[dict]:
-        return self.model.get_police_cameras()
+        return self.model.get_police_cameras(self.get_police_districts())
 
     def get_active_alerts(self) -> list[dict]:
-        return self.model.get_active_alerts()
+        return self.model.get_active_alerts(self.get_police_districts())

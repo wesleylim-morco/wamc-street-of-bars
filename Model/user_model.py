@@ -14,11 +14,19 @@ class RegistrationResult:
 
 
 class User:
-    def __init__(self, name: str, email: str, role: str, district: str = ""):
+    def __init__(
+        self,
+        name: str,
+        email: str,
+        role: str,
+        district: str = "",
+        districts: list[str] | None = None
+    ):
         self.name = name
         self.email = email
         self.role = role
         self.district = district   # e.g. "District A" — empty for customers
+        self.districts = districts or ([district] if district else [])
 
 
 class UserModel:
@@ -56,14 +64,16 @@ class UserModel:
             if (row.get("password") or "").strip() != password:
                 return None
 
-            role     = (row.get("role") or "").strip()
-            district = self._fetch_district(cursor, email, role)
+            role      = (row.get("role") or "").strip()
+            districts = self._fetch_districts(cursor, email, role)
+            district  = ", ".join(districts)
 
             user = User(
                 name    =(row.get("username") or "").strip(),
                 email   =(row.get("email")    or "").strip(),
                 role    =role,
                 district=district,
+                districts=districts,
             )
 
             self.current_user = user
@@ -79,14 +89,14 @@ class UserModel:
             if conn:
                 conn.close()
 
-    def _fetch_district(self, cursor, email: str, role: str) -> str:
+    def _fetch_districts(self, cursor, email: str, role: str) -> list[str]:
         """
-        Returns the district name for the logged-in user based on their role.
+        Returns district names for the logged-in user based on their role.
 
         city_council : members_per_council → city_councils → districts
         bar_owner    : bar_ownership → bars → districts
-        officer      : no station table yet → returns ""
-        customer     : returns ""
+        officer      : officers_in_station → police_stations → districts
+        customer     : returns []
         """
         try:
             if role == "city_council":
@@ -102,7 +112,8 @@ class UserModel:
                     (email,)
                 )
                 row = cursor.fetchone()
-                return (row.get("district") or "").strip() if row else ""
+                district = (row.get("district") or "").strip() if row else ""
+                return [district] if district else []
 
             elif role == "bar_owner":
                 cursor.execute(
@@ -117,15 +128,34 @@ class UserModel:
                     (email,)
                 )
                 row = cursor.fetchone()
-                return (row.get("district") or "").strip() if row else ""
+                district = (row.get("district") or "").strip() if row else ""
+                return [district] if district else []
+
+            elif role == "officer":
+                cursor.execute(
+                    """
+                    SELECT DISTINCT d.name AS district
+                    FROM officers_in_station ois
+                    JOIN police_stations ps ON ps.station_id = ois.station_id
+                    JOIN districts d ON d.district_id = ps.district_id
+                    WHERE ois.email = %s
+                    ORDER BY d.name
+                    """,
+                    (email,)
+                )
+                rows = cursor.fetchall()
+                return [
+                    (row.get("district") or "").strip()
+                    for row in rows
+                    if row.get("district")
+                ]
 
             else:
-                # customer / officer — no district link yet
-                return ""
+                return []
 
         except Error as e:
             print(f"Could not fetch district for {email}: {e}")
-            return ""
+            return []
 
     def create_account(
         self,
