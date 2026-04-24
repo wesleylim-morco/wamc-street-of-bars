@@ -329,60 +329,71 @@ class Controller:
 
     def report_get_bar_stats(self, days: int, district: str):
         rows = self._get_report_rows(days, district)
-
+ 
+        # fetch capacities once for capacity-weighted math
+        bar_cap_map: dict[str, int] = {}
+        for b in self.model.load_bars():
+            bar_cap_map[b.name] = getattr(b, "capacity", 160) or 160
+ 
         grouped = {}
-
+ 
         for row in rows:
             bar_id = row.get("bar_id")
             bar_name = row.get("bar_name") or "N/A"
             district_name = row.get("district") or district
             occupancy_label = (row.get("occupancy_label") or "").strip().lower()
             occupancy_pct = self._occupancy_label_to_pct(occupancy_label)
-            air_quality = row.get("air_quality")
-
+            air_quality_raw = row.get("air_quality")
+            aqi = adc_to_aqi(air_quality_raw) if air_quality_raw is not None else None
+ 
             if bar_id not in grouped:
                 grouped[bar_id] = {
                     "bar_name": bar_name,
                     "district": district_name,
+                    "capacity": bar_cap_map.get(bar_name, 160),
                     "total_readings": 0,
                     "occupancy_sum": 0,
                     "occupancy_count": 0,
-                    "air_sum": 0,
-                    "air_count": 0,
+                    "peak_aqi": 0,
+                    "aqi_count": 0,
                     "peak_occupancy_value": 0,
                     "peak_occupancy_label": "N/A",
                 }
-
+ 
             g = grouped[bar_id]
             g["total_readings"] += 1
-
+ 
             if occupancy_pct > 0:
                 g["occupancy_sum"] += occupancy_pct
                 g["occupancy_count"] += 1
                 if occupancy_pct > g["peak_occupancy_value"]:
                     g["peak_occupancy_value"] = occupancy_pct
                     g["peak_occupancy_label"] = occupancy_label
-
-            if air_quality is not None:
-                aq = int(air_quality)
-                g["air_sum"] += aq
-                g["air_count"] += 1
-
+ 
+            if aqi is not None:
+                if aqi > g["peak_aqi"]:
+                    g["peak_aqi"] = aqi
+                g["aqi_count"] += 1
+ 
         result = []
-
+ 
         for _, g in grouped.items():
             avg_occ = round(g["occupancy_sum"] / g["occupancy_count"]) if g["occupancy_count"] else 0
-            avg_aq = round(g["air_sum"] / g["air_count"]) if g["air_count"] else 0
-
+            peak_aqi = g["peak_aqi"] if g["aqi_count"] else 0
+            peak_aqi_label, peak_aqi_color = aqi_category(peak_aqi)
+ 
             result.append({
                 "bar_name": g["bar_name"],
                 "district": g["district"],
+                "capacity": g["capacity"],
                 "total_readings": g["total_readings"],
                 "avg_occupancy_pct": avg_occ,
-                "avg_air_quality": avg_aq,
+                "peak_aqi": peak_aqi,
+                "peak_aqi_label": peak_aqi_label,
+                "peak_aqi_color": peak_aqi_color,
                 "peak_occupancy": g["peak_occupancy_label"],
             })
-
+ 
         result.sort(key=lambda x: x["bar_name"].lower())
         return result
 
