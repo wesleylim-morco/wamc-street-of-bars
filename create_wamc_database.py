@@ -109,7 +109,7 @@ CREATE TABLE users_access_bar(
 CREATE TABLE sensors(
     sensor_id VARCHAR(10) PRIMARY KEY,
     bar_id VARCHAR(10),
-    sensor_type ENUM('air quality','ldr','distance','camera'),
+    sensor_type ENUM('air quality',,'distance','camera'),
     location VARCHAR(50),
     registered_at DATETIME,
     is_active BOOLEAN,
@@ -146,7 +146,7 @@ CREATE TABLE camera_readings(
 CREATE TABLE adc_readings(
     reading_id INT AUTO_INCREMENT PRIMARY KEY,
     sensor_id VARCHAR(10),
-    sensor_type ENUM('ldr','air_quality'),
+    sensor_type ENUM(,),
     adc_value INT,
     timestamp DATETIME,
     FOREIGN KEY (sensor_id) REFERENCES sensors(sensor_id)
@@ -249,17 +249,17 @@ INSERT INTO users_access_bar (email, bar_id) VALUES
 ('alex@gmail.com','BAR08');
 
 INSERT INTO sensors (sensor_id, bar_id, sensor_type, location, registered_at, is_active) VALUES
-('SEN01','BAR01','ldr','entrance',NOW(),1),
+('SEN01','BAR01',,'entrance',NOW(),1),
 ('SEN02','BAR01','air quality','main hall',NOW(),1),
 ('SEN03','BAR01','distance','door',NOW(),1),
 ('SEN04','BAR01','camera','ceiling',NOW(),1),
 
-('SEN05','BAR02','ldr','entrance',NOW(),1),
+('SEN05','BAR02',,'entrance',NOW(),1),
 ('SEN06','BAR02','air quality','hall',NOW(),1),
 ('SEN07','BAR02','distance','door',NOW(),1),
 ('SEN08','BAR02','camera','ceiling',NOW(),1),
 
-('SEN09','BAR03','ldr','entrance',NOW(),1),
+('SEN09','BAR03',,'entrance',NOW(),1),
 ('SEN10','BAR03','air quality','hall',NOW(),1),
 ('SEN11','BAR03','distance','door',NOW(),1),
 ('SEN12','BAR03','camera','ceiling',NOW(),1);
@@ -291,22 +291,22 @@ INSERT INTO camera_readings (sensor_id, image_blob, image_ref, timestamp) VALUES
 ('SEN08',NULL,'bar2_0000.jpg','2025-03-29 00:00:00');
 
 INSERT INTO adc_readings (sensor_id, sensor_type, adc_value, timestamp) VALUES
-('SEN02','air_quality',50,'2025-03-28 18:00:00'),
-('SEN02','air_quality',90,'2025-03-28 20:00:00'),
-('SEN02','air_quality',130,'2025-03-28 22:00:00'),
-('SEN02','air_quality',180,'2025-03-29 00:00:00'),
-('SEN02','air_quality',120,'2025-03-29 02:00:00'),
-('SEN06','air_quality',45,'2025-03-28 18:00:00'),
-('SEN06','air_quality',85,'2025-03-28 20:00:00'),
-('SEN06','air_quality',110,'2025-03-28 22:00:00'),
-('SEN06','air_quality',150,'2025-03-29 00:00:00'),
-('SEN01','ldr',900,'2025-03-28 18:00:00'),
-('SEN01','ldr',600,'2025-03-28 20:00:00'),
-('SEN01','ldr',300,'2025-03-28 22:00:00'),
-('SEN01','ldr',200,'2025-03-29 00:00:00'),
-('SEN05','ldr',850,'2025-03-28 18:00:00'),
-('SEN05','ldr',500,'2025-03-28 21:00:00'),
-('SEN05','ldr',250,'2025-03-29 00:00:00');
+('SEN02',,50,'2025-03-28 18:00:00'),
+('SEN02',,90,'2025-03-28 20:00:00'),
+('SEN02',,130,'2025-03-28 22:00:00'),
+('SEN02',,180,'2025-03-29 00:00:00'),
+('SEN02',,120,'2025-03-29 02:00:00'),
+('SEN06',,45,'2025-03-28 18:00:00'),
+('SEN06',,85,'2025-03-28 20:00:00'),
+('SEN06',,110,'2025-03-28 22:00:00'),
+('SEN06',,150,'2025-03-29 00:00:00'),
+('SEN01',,900,'2025-03-28 18:00:00'),
+('SEN01',,600,'2025-03-28 20:00:00'),
+('SEN01',,300,'2025-03-28 22:00:00'),
+('SEN01',,200,'2025-03-29 00:00:00'),
+('SEN05',,850,'2025-03-28 18:00:00'),
+('SEN05',,500,'2025-03-28 21:00:00'),
+('SEN05',,250,'2025-03-29 00:00:00');
 """
 
 

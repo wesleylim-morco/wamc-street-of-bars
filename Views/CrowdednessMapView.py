@@ -660,6 +660,9 @@ class CrowdednessMapView(BaseView):
         for gy in range(int(-gs + oy), h + gs, gs):
             c.create_line(0, gy, w, gy, fill=COL_GRID, width=1)
 
+        """
+        Instead of streets, add district names 
+        """
         # -- Street bands --
         STREETS_H = [(0.28,"Harbor Boulevard"),(0.62,"Market Street")]
         STREETS_V = [(0.22,"1st Avenue"),(0.55,"Central Ave"),(0.80,"Tech Pkwy")]

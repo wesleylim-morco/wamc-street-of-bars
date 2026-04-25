@@ -121,7 +121,7 @@ class BarModel:
                        AND s_air.is_active = 1
                     LEFT JOIN adc_readings aq
                         ON aq.sensor_id = s_air.sensor_id
-                       AND aq.sensor_type = 'air_quality'
+                       AND aq.sensor_type = 
                        AND aq.timestamp = dr.timestamp
                     WHERE d.name = %s
                     ORDER BY b.name, dr.timestamp
@@ -151,7 +151,7 @@ class BarModel:
                        AND s_air.is_active = 1
                     LEFT JOIN adc_readings aq
                         ON aq.sensor_id = s_air.sensor_id
-                       AND aq.sensor_type = 'air_quality'
+                       AND aq.sensor_type = 
                        AND aq.timestamp = dr.timestamp
                     WHERE d.name = %s
                       AND dr.timestamp >= NOW() - INTERVAL %s DAY
@@ -238,8 +238,8 @@ class BarModel:
                 SELECT ar.adc_value
                 FROM adc_readings ar
                 JOIN sensors s ON ar.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND s.sensor_type = 'ldr'
-                  AND ar.sensor_type = 'ldr'
+                WHERE s.bar_id = %s AND s.sensor_type = 
+                  AND ar.sensor_type = 
                 ORDER BY ar.timestamp DESC LIMIT 1
             """, (bar_id,))
             ldr_row = cursor.fetchone()
@@ -249,7 +249,7 @@ class BarModel:
                 FROM adc_readings ar
                 JOIN sensors s ON ar.sensor_id = s.sensor_id
                 WHERE s.bar_id = %s AND s.sensor_type = 'air quality'
-                  AND ar.sensor_type = 'air_quality'
+                  AND ar.sensor_type = 
                 ORDER BY ar.timestamp DESC LIMIT 1
             """, (bar_id,))
             air_row = cursor.fetchone()
@@ -336,7 +336,7 @@ class BarModel:
                         JOIN sensors s2 ON ar.sensor_id = s2.sensor_id
                         WHERE s2.bar_id = b.bar_id
                           AND s2.sensor_type = 'air quality'
-                          AND ar.sensor_type = 'air_quality'
+                          AND ar.sensor_type = 
                         ORDER BY ar.timestamp DESC
                         LIMIT 1) AS air_value
                 FROM bars b
@@ -481,7 +481,7 @@ class BarModel:
                             JOIN sensors s ON ar.sensor_id = s.sensor_id
                             WHERE s.bar_id = b.bar_id
                               AND s.sensor_type = 'air quality'
-                              AND ar.sensor_type = 'air_quality'
+                              AND ar.sensor_type = 
                             ORDER BY ar.timestamp DESC
                             LIMIT 1) AS air_value
                     FROM bars b
