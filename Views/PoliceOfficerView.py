@@ -73,7 +73,7 @@ class PoliceOfficerView(BaseView):
         ).pack(side="left", fill="x", expand=True, padx=(0, 10))
 
         self.create_stat_card(
-            stats_row, "Open Alerts", str(stats.get("open_alerts", 0))
+            stats_row, "Open Alerts", "0"
         ).pack(side="left", fill="x", expand=True, padx=10)
 
     def create_stat_card(self, parent, title, value):
@@ -468,24 +468,13 @@ class PoliceOfficerView(BaseView):
             font=("Helvetica", 14, "bold")
         ).pack(anchor="w", padx=15, pady=(15, 10))
 
-        alerts = self.controller.get_active_alerts()
-
-        if not alerts:
-            tk.Label(
-                alerts_card,
-                text="No active alerts",
-                fg="#718096",
-                bg="white",
-                font=("Helvetica", 11)
-            ).pack(anchor="w", padx=15, pady=10)
-            return
-
-        for alert in alerts:
-            self.create_alert_item(
-                alerts_card,
-                alert["message"],
-                alert["source"]
-            )
+        tk.Label(
+            alerts_card,
+            text="No active alerts",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=15, pady=10)
 
     def create_alert_item(self, parent, title, source):
         item = ctk.CTkFrame(
