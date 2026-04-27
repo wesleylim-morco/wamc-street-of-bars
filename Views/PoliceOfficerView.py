@@ -180,6 +180,18 @@ class PoliceOfficerView(BaseView):
         )
         self.camera_filter.pack(side="left")
 
+        self.view_details_button = ctk.CTkButton(
+            filter_row,
+            text="View Details",
+            command=self.open_selected_bar_details,
+            fg_color="#4a5568",
+            hover_color="#2d3748",
+            width=120,
+            height=32,
+            state="disabled"
+        )
+        self.view_details_button.pack(side="left", padx=(10, 0))
+
         scroll_wrap = tk.Frame(camera_card, bg="white")
         scroll_wrap.pack(fill="both", expand=True, padx=15, pady=(0, 15))
 
@@ -210,11 +222,25 @@ class PoliceOfficerView(BaseView):
     def on_camera_filter_change(self, _choice=None):
         self.render_camera_items()
 
+    def open_selected_bar_details(self):
+        selected_bar = self.selected_camera_bar.get()
+        if selected_bar == "All Bars":
+            return
+
+        for camera in self.police_cameras:
+            if camera.get("bar_name") == selected_bar:
+                self.open_bar_details(camera)
+                return
+
     def render_camera_items(self):
         for child in self.camera_list_frame.winfo_children():
             child.destroy()
 
         selected_bar = self.selected_camera_bar.get()
+        if hasattr(self, "view_details_button"):
+            state = "normal" if selected_bar != "All Bars" else "disabled"
+            self.view_details_button.configure(state=state)
+
         cameras = self.police_cameras
         if selected_bar != "All Bars":
             cameras = [
@@ -272,16 +298,6 @@ class PoliceOfficerView(BaseView):
             width=120,
             height=34
         ).pack(anchor="n")
-
-        ctk.CTkButton(
-            action_wrap,
-            text="View Details",
-            command=lambda camera=camera: self.open_bar_details(camera),
-            fg_color="#4a5568",
-            hover_color="#2d3748",
-            width=120,
-            height=34
-        ).pack(anchor="n", pady=(8, 0))
 
         info_wrap = tk.Frame(item, bg="#f8fafc")
         info_wrap.pack(fill="x", padx=12, pady=(0, 12))
