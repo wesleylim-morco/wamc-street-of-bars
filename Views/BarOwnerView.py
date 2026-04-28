@@ -18,8 +18,73 @@ class BarOwnerView(BaseView):
             text="📡 Automatic monitoring from the sensor hub. Display-only dashboard."
         )
 
+        self._scroll_canvas = None
+        self._scroll_frame = None
+        self._scrollbar = None
+
+    def _setup_scroll(self):
+        """Replace main_container content area with a scrollable canvas."""
+        # Destroy old scroll widgets if they exist
+        if self._scroll_canvas:
+            self._scroll_canvas.destroy()
+        if self._scrollbar:
+            self._scrollbar.destroy()
+
+        # Create canvas + scrollbar inside main_container's parent
+        container = self.main_container.master
+
+        # Hide the original main_container
+        self.main_container.pack_forget()
+
+        self._scrollbar = tk.Scrollbar(container, orient="vertical", cursor="arrow")
+        self._scrollbar.pack(side="right", fill="y")
+
+        self._scroll_canvas = tk.Canvas(
+            container,
+            bg="#f0f4f8",
+            highlightthickness=0,
+            yscrollcommand=self._scrollbar.set
+        )
+        self._scroll_canvas.pack(side="left", fill="both", expand=True)
+
+        self._scrollbar.config(command=self._scroll_canvas.yview)
+
+        self._scroll_frame = tk.Frame(self._scroll_canvas, bg="#f0f4f8")
+        self._canvas_window = self._scroll_canvas.create_window(
+            (0, 0), window=self._scroll_frame, anchor="nw"
+        )
+
+        # Update scroll region when content changes size
+        def on_frame_configure(event):
+            self._scroll_canvas.configure(
+                scrollregion=self._scroll_canvas.bbox("all")
+            )
+
+        # Stretch inner frame to canvas width
+        def on_canvas_configure(event):
+            self._scroll_canvas.itemconfig(
+                self._canvas_window, width=event.width
+            )
+
+        self._scroll_frame.bind("<Configure>", on_frame_configure)
+        self._scroll_canvas.bind("<Configure>", on_canvas_configure)
+
+        # Mouse wheel scrolling (Mac + Windows/Linux)
+        def on_mousewheel(event):
+            self._scroll_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+        def on_mousewheel_mac(event):
+            self._scroll_canvas.yview_scroll(int(-1 * event.delta), "units")
+
+        # Point main_container to the scrollable frame so build_dashboard() works unchanged
+        self.main_container = self._scroll_frame
+
     def on_show(self):
         super().on_show()
+
+        if self._scroll_canvas is None:
+            self._setup_scroll()
+
         self.clear_main()
         self.build_dashboard()
 
