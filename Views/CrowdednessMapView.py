@@ -340,96 +340,48 @@ class CrowdednessMapView(BaseView):
         self._refresh_sort_styles()
         self._populate_sidebar()
 
-    # ── District filter chips ──────────────────────────────────────────────
-
+    """
+    MAP FILTERS
+    """
     def _rebuild_chips(self):
         for w in self._chip_frame.winfo_children():
             w.destroy()
-
-        # "All" chip
         self._make_chip("All", None)
-        for dist in self._dist_order:
-            self._make_chip(dist, dist)
-
+        for d in self._dist_order:
+            self._make_chip(d, d)
         self._chip_frame.update_idletasks()
-
-    def _make_chip(self, label: str, district):
+ 
+    def _make_chip(self, label, district):
         active = (self._active_filter == district)
         meta = self._districts_meta.get(district or "", {})
         col = meta.get("label", COL_ACCENT) if district else COL_ACCENT
-        bg  = _blend(BG_PANEL, col, 0.25) if active else "#1a2540"
-        fg  = col if active else COL_TXT3
-
-        b = tk.Button(
+        tk.Button(
             self._chip_frame,
-            text=label if district is None else label.split()[0],   # short name
-            font=("Courier", 7, "bold"),
-            bg=bg, fg=fg,
-            activebackground=_blend(BG_PANEL, col, 0.4),
-            activeforeground=col,
-            relief="flat", bd=0, padx=6, pady=3, cursor="hand2",
+            text=label if district is None else label.split()[0],
+            font=("Helvetica", 8, "bold" if active else "normal"),
+            bg=col if active else COL_BORDER,
+            fg="#ffffff" if active else COL_TXT2,
+            activebackground=col, activeforeground="#ffffff",
+            relief="flat", bd=0, padx=8, pady=4, cursor="hand2",
             command=lambda d=district: self._set_filter(d),
-        )
-        b.pack(side=tk.LEFT, padx=2, pady=2)
-
+        ).pack(side=tk.LEFT, padx=2, pady=2)
+ 
     def _set_filter(self, district):
         self._active_filter = district
         self._rebuild_chips()
-        self._draw_map()
-        self._populate_sidebar()
-        # Animate pan to district if not "All"
-        if district and district in self._districts_meta:
+ 
+        if district is None:
+            self._zoom = 1.0; self._pan_x = 0.0; self._pan_y = 0.0
+            self._relayout(); self._draw_map()
+        elif district in self._districts_meta:
             meta = self._districts_meta[district]
-            wx = (meta["min_x"] + meta["max_x"]) / 2
-            wy = (meta["min_y"] + meta["max_y"]) / 2
-            sx, sy = _world_to_screen(
-                wx, wy, self._canvas_w, self._canvas_h,
-                *self._coord_range(), 1.0, 0, 0,
-            )
-            self._animated_pan_to(sx, sy, zoom=1.6)
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Tooltip
-    # ──────────────────────────────────────────────────────────────────────────
-
-    def _build_tooltip(self):
-        self._tt = tk.Frame(self._canvas, bg="#060f1e", padx=12, pady=8,
-                            highlightbackground=COL_BORDER, highlightthickness=1)
-        self._tt_name = tk.Label(self._tt, bg="#060f1e", fg=COL_TXT,
-                                  font=("Helvetica", 9, "bold"), anchor="w")
-        self._tt_name.pack(fill=tk.X)
-        self._tt_occ = tk.Label(self._tt, bg="#060f1e", fg=COL_ACCENT,
-                                 font=("Courier", 8), anchor="w")
-        self._tt_occ.pack(fill=tk.X)
-        self._tt_addr = tk.Label(self._tt, bg="#060f1e", fg=COL_TXT3,
-                                  font=("Courier", 7), anchor="w")
-        self._tt_addr.pack(fill=tk.X)
-        self._tt_dist = tk.Label(self._tt, bg="#060f1e", fg=COL_TXT2,
-                                  font=("Courier", 7), anchor="w")
-        self._tt_dist.pack(fill=tk.X)
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Legend
-    # ──────────────────────────────────────────────────────────────────────────
-
-    def _build_legend(self):
-        leg = tk.Frame(self._canvas, bg=BG_CARD, padx=8, pady=6,
-                       highlightbackground=COL_BORDER, highlightthickness=1)
-        for occ, col in OCC_COLOR.items():
-            row = tk.Frame(leg, bg=BG_CARD)
-            row.pack(fill=tk.X, pady=1)
-            dot = tk.Canvas(row, width=10, height=10, bg=BG_CARD, highlightthickness=0)
-            dot.create_oval(1, 1, 9, 9, fill=col, outline="")
-            dot.pack(side=tk.LEFT, padx=(0, 5))
-            tk.Label(row, text=OCC_LABEL[occ], font=("Courier", 7),
-                     bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
-        self._legend = leg
-        leg.place(x=10, y=300)
-
-    def _reposition_legend(self):
-        if hasattr(self, "_legend") and self._canvas_h > 0:
-            h = self._legend.winfo_reqheight()
-            self._legend.place(x=10, y=self._canvas_h - h - 14)
+            wx = (meta["min_x"]+meta["max_x"])/2
+            wy = (meta["min_y"]+meta["max_y"])/2
+            sx, sy = _world_to_screen(wx, wy, self._canvas_w, self._canvas_h,
+                                      *self._global_coord_range, 1.0, 0, 0)
+            self._animated_pan_to(sx, sy, zoom=1.7)
+ 
+        self._populate_sidebar()
 
     # ──────────────────────────────────────────────────────────────────────────
     # Canvas events
