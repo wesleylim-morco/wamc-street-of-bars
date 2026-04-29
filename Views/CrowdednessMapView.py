@@ -710,3 +710,97 @@ class CrowdednessMapView(BaseView):
         for w in (outer,card,stripe,body,r1,r2,pb,badge):
             w.bind("<Button-1>", lambda e,b=bar: self._jump_to_bar(b))
             w.bind("<Enter>", _hi); w.bind("<Leave>", _ho)
+
+    """
+    Lifecycle
+    """
+    def on_show(self):
+        self._full_refresh()
+ 
+    def on_back_clicked(self):
+        self.controller.nav.go_back(fallback="Customer")
+
+    """
+    Map Key/Reference Guide 
+    """
+    def _build_legend(self):
+        leg = tk.Frame(self._canvas, bg=BG_CARD, padx=10, pady=8,
+                       highlightbackground=COL_BORDER, highlightthickness=1)
+        tk.Label(leg, text="OCCUPANCY", font=("Helvetica", 7, "bold"),
+                 bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0,4))
+        for occ, col in OCC_COLOR.items():
+            row = tk.Frame(leg, bg=BG_CARD); row.pack(fill=tk.X, pady=2)
+            dot = tk.Canvas(row, width=12, height=12, bg=BG_CARD, highlightthickness=0)
+            dot.create_oval(1,1,11,11, fill=col, outline="#ffffff", width=1.5)
+            dot.pack(side=tk.LEFT, padx=(0,7))
+            tk.Label(row, text=OCC_LABEL[occ], font=("Helvetica", 8),
+                     bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
+        self._legend = leg
+        leg.place(x=12, y=300)
+ 
+    def _reposition_legend(self):
+        if hasattr(self, "_legend") and self._canvas_h > 0:
+            self._legend.place(x=12, y=self._canvas_h - self._legend.winfo_reqheight() - 16)
+
+    """
+    Tooltip for bar details on hover
+    """
+    def _build_tooltip(self):
+        self._tt = tk.Frame(self._canvas, bg="#ffffff", padx=12, pady=10,
+                            highlightbackground=COL_BORDER, highlightthickness=1)
+        self._tt_name = tk.Label(self._tt, bg="#ffffff", fg=COL_TXT,
+                                 font=("Helvetica", 10, "bold"), anchor="w")
+        self._tt_name.pack(fill=tk.X)
+        self._tt_occ  = tk.Label(self._tt, bg="#ffffff", fg=COL_ACCENT,
+                                 font=("Helvetica", 9), anchor="w")
+        self._tt_occ.pack(fill=tk.X)
+        self._tt_addr = tk.Label(self._tt, bg="#ffffff", fg=COL_TXT3,
+                                 font=("Helvetica", 8), anchor="w")
+        self._tt_addr.pack(fill=tk.X)
+        self._tt_dist = tk.Label(self._tt, bg="#ffffff", fg=COL_TXT2,
+                                 font=("Helvetica", 8), anchor="w")
+        self._tt_dist.pack(fill=tk.X)
+
+    """
+    Canvas Events for resizing, zooming, dragging, hovering
+    """
+    def _on_resize(self, e):
+        self._canvas_w = e.width; self._canvas_h = e.height
+        self._relayout(); self._draw_map(); self._reposition_legend()
+ 
+    def _on_scroll(self, e):
+        self._zoom = max(0.3, min(5.0, self._zoom * (1.12 if e.delta>0 else 0.88)))
+        self._relayout(); self._draw_map()
+ 
+    def _on_drag_start(self, e):
+        self._drag_start = (e.x, e.y, self._pan_x, self._pan_y)
+ 
+    def _on_drag(self, e):
+        if self._drag_start:
+            sx,sy,px,py = self._drag_start
+            self._pan_x = px+(e.x-sx); self._pan_y = py+(e.y-sy)
+            self._relayout(); self._draw_map()
+ 
+    def _on_drag_end(self, e):
+        self._drag_start = None
+ 
+    def _on_motion(self, e):
+        hit = next((bar for x1,y1,x2,y2,bar in self._hit_boxes
+                    if x1<=e.x<=x2 and y1<=e.y<=y2), None)
+        if hit:
+            self._hover_bar_id = hit.get("bar_id")
+            occ = hit.get("occupancy","empty")
+            col = OCC_COLOR.get(occ, COL_GREEN)
+            badge_lbl,_ = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
+            self._tt_name.config(text=hit.get("name",""))
+            self._tt_occ.config(
+                text=f"{badge_lbl}  ·  {hit.get('occupancy_pct',0)}%  ·  {STATUS_STR.get(occ,'')}",
+                fg=col)
+            self._tt_addr.config(text=hit.get("address",""))
+            self._tt_dist.config(text=hit.get("district",""))
+            tx = min(e.x+16, self._canvas_w-220)
+            ty = min(e.y+16, self._canvas_h-90)
+            self._tt.place(x=tx, y=ty); self._tt.lift()
+        else:
+            self._hover_bar_id = None
+            self._tt.place_forget()
