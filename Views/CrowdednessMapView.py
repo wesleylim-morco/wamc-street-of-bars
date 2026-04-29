@@ -72,172 +72,134 @@ REFRESH_MS = 30_000
  
 # Item 3 — semantic zoom threshold
 ZOOM_LABEL_THRESHOLD = 0.72
- 
-# ──────────────────────────────────────────────────────────────────────────────
-# Pure helpers
-# ──────────────────────────────────────────────────────────────────────────────
+
+"""
+Helpers
+"""
 
 def _rrect(canvas, x1, y1, x2, y2, r=8, **kw):
-    r = min(r, abs(x2 - x1) / 2.1, abs(y2 - y1) / 2.1)
+    r = min(r, abs(x2-x1)/2.1, abs(y2-y1)/2.1)
     pts = [
-        x1+r, y1,   x2-r, y1,
-        x2,   y1,   x2,   y1+r,
-        x2,   y2-r, x2,   y2,
-        x2-r, y2,   x1+r, y2,
-        x1,   y2,   x1,   y2-r,
-        x1,   y1+r, x1,   y1,
+        x1+r,y1, x2-r,y1, x2,y1, x2,y1+r,
+        x2,y2-r, x2,y2, x2-r,y2, x1+r,y2,
+        x1,y2, x1,y2-r, x1,y1+r, x1,y1,
     ]
     return canvas.create_polygon(pts, smooth=True, **kw)
-
-
+ 
+ 
 def _blend(c1: str, c2: str, t: float) -> str:
     def p(c):
         c = c.lstrip("#")
-        return int(c[:2], 16), int(c[2:4], 16), int(c[4:], 16)
-    r1, g1, b1 = p(c1)
-    r2, g2, b2 = p(c2)
-    return (f"#{int(r1+(r2-r1)*t):02x}"
-            f"{int(g1+(g2-g1)*t):02x}"
-            f"{int(b1+(b2-b1)*t):02x}")
-
-
-def _glow(color: str, alpha: float) -> str:
-    return _blend(BG_MAP, color, max(0.0, min(1.0, alpha)))
-
-
-def _extract_streets(bars: list) -> list[dict]:
-    """
-    Parse street name + representative map_y from each bar address.
-    Returns list of {name, avg_y} sorted by avg_y so bands sit at the
-    right vertical position.
-    """
-    streets: dict[str, list[int]] = {}
+        return int(c[:2],16), int(c[2:4],16), int(c[4:],16)
+    r1,g1,b1 = p(c1); r2,g2,b2 = p(c2)
+    return f"#{int(r1+(r2-r1)*t):02x}{int(g1+(g2-g1)*t):02x}{int(b1+(b2-b1)*t):02x}"
+ 
+ 
+def _extract_streets(bars):
+    streets: dict[str, list] = {}
     for bar in bars:
         addr = (bar.get("address") or "").strip()
-        if not addr:
-            continue
+        if not addr: continue
         parts = addr.split()
         name = " ".join(parts[1:]) if parts and parts[0].isdigit() else addr
-        if not name:
-            continue
-        my = int(bar.get("map_y") or 50)
-        streets.setdefault(name, []).append(my)
-    result = [{"name": k, "avg_y": sum(v) / len(v)} for k, v in streets.items()]
+        if not name: continue
+        streets.setdefault(name, []).append(int(bar.get("map_y") or 50))
+    result = [{"name": k, "avg_y": sum(v)/len(v)} for k,v in streets.items()]
     result.sort(key=lambda x: x["avg_y"])
     return result
-
-
-def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y,
-                     zoom, pan_x, pan_y):
-    span_x = max(max_x - min_x, 1)
-    span_y = max(max_y - min_y, 1)
-    pad_x = cw * 0.12
-    pad_y = ch * 0.12
-    uw = cw - 2 * pad_x
-    uh = ch - 2 * pad_y
-    fx = (wx - min_x) / span_x
-    fy = (wy - min_y) / span_y
-    sx = pad_x + fx * uw
-    sy = pad_y + fy * uh
-    # apply zoom around centre
-    cx, cy = cw / 2, ch / 2
-    sx = cx + (sx - cx) * zoom + pan_x
-    sy = cy + (sy - cy) * zoom + pan_y
-    return sx, sy
-
-
+ 
+ 
+def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y, zoom, pan_x, pan_y):
+    span_x = max(max_x-min_x, 1)
+    span_y = max(max_y-min_y, 1)
+    pad_x, pad_y = cw*0.10, ch*0.10
+    sx = pad_x + ((wx-min_x)/span_x) * (cw-2*pad_x)
+    sy = pad_y + ((wy-min_y)/span_y) * (ch-2*pad_y)
+    cx, cy = cw/2, ch/2
+    return cx+(sx-cx)*zoom+pan_x, cy+(sy-cy)*zoom+pan_y
+ 
+ 
 def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
-    """Map bar map_x/map_y → canvas coords; separate overlapping cards."""
     if not bars or cw < 1 or ch < 1:
         return []
-
     min_x, max_x, min_y, max_y = coord_range
-
     result = []
     for bar in bars:
         sx, sy = _world_to_screen(
-            int(bar.get("map_x") or 0),
-            int(bar.get("map_y") or 0),
-            cw, ch, min_x, max_x, min_y, max_y,
-            zoom, pan_x, pan_y,
-        )
+            int(bar.get("map_x") or 0), int(bar.get("map_y") or 0),
+            cw, ch, min_x, max_x, min_y, max_y, zoom, pan_x, pan_y)
         result.append({**bar, "_cx": sx, "_cy": sy})
-
-    # Iterative separation
-    sep_w = CARD_W + 18
-    sep_h = CARD_H + 18
-    for _ in range(180):
+ 
+    sep_w, sep_h = CARD_W+22, CARD_H+22
+    for _ in range(200):
         moved = False
         for i in range(len(result)):
-            for j in range(i + 1, len(result)):
+            for j in range(i+1, len(result)):
                 a, b = result[i], result[j]
-                dx = b["_cx"] - a["_cx"]
-                dy = b["_cy"] - a["_cy"]
-                ox = sep_w - abs(dx)
-                oy = sep_h - abs(dy)
+                dx, dy = b["_cx"]-a["_cx"], b["_cy"]-a["_cy"]
+                ox, oy = sep_w-abs(dx), sep_h-abs(dy)
                 if ox > 0 and oy > 0:
                     if ox <= oy:
-                        push = ox / 2 + 1
-                        sign = 1 if dx >= 0 else -1
-                        a["_cx"] -= sign * push
-                        b["_cx"] += sign * push
+                        push, sign = ox/2+1, (1 if dx>=0 else -1)
+                        a["_cx"] -= sign*push; b["_cx"] += sign*push
                     else:
-                        push = oy / 2 + 1
-                        sign = 1 if dy >= 0 else -1
-                        a["_cy"] -= sign * push
-                        b["_cy"] += sign * push
+                        push, sign = oy/2+1, (1 if dy>=0 else -1)
+                        a["_cy"] -= sign*push; b["_cy"] += sign*push
                     moved = True
-        if not moved:
-            break
-
-    hw, hh = CARD_W / 2 + 8, CARD_H / 2 + 8
+        if not moved: break
+ 
+    hw, hh = CARD_W/2+8, CARD_H/2+8
     for b in result:
-        b["_cx"] = max(hw, min(cw - hw, b["_cx"]))
-        b["_cy"] = max(hh, min(ch - hh, b["_cy"]))
-
+        b["_cx"] = max(hw, min(cw-hw, b["_cx"]))
+        b["_cy"] = max(hh, min(ch-hh, b["_cy"]))
     return result
 
-
-# ──────────────────────────────────────────────────────────────────────────────
-# View
-# ──────────────────────────────────────────────────────────────────────────────
-
+"""
+VIEW 
+"""
 class CrowdednessMapView(BaseView):
-    PULSE_MS = 55
-
+    PULSE_MS = 60
+ 
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
-        try:
-            self.hide_subtitle()
-        except Exception:
-            pass
+ 
 
-        # raw data
+        self.hide_subtitle() #hide baseview strip thingy
+ 
+        self._rebuild_base_header()
+ 
+        # Instead of padx=40 from BaseView, set to BG_MAP.
+        self.main_container.config(bg=BG_MAP)
+        self.main_container.pack_configure(padx=0, pady=0)
+ 
+        # Also patch main_frame bg so there's no grey peek-through
+        self.main_frame.config(bg=BG_MAP)
+ 
+        # State
         self._bars: list[dict] = []
-        self._districts_meta: dict[str, dict] = {}  # name → {min_x,max_x,min_y,max_y,fill,label,border}
+        self._districts_meta: dict[str, dict] = {}
         self._streets: list[dict] = []
         self._dist_order: list[str] = []
-
-        # view state
-        self._pulse         = 0.0
-        self._hover_bar_id  = None
-        self._active_filter: str | None = None   # district name filter or None=all
-        self._sort_mode     = "district"
-        self._zoom          = 1.0
-        self._pan_x         = 0.0
-        self._pan_y         = 0.0
-        self._drag_start    = None
+        self._pulse = 0.0
+        self._hover_bar_id = None
+        self._active_filter: str | None = None
+        self._sort_mode = "district"
+        self._zoom = 1.0
+        self._pan_x = 0.0
+        self._pan_y = 0.0
+        self._drag_start = None
         self._hit_boxes: list = []
-        self._canvas_w      = 0
-        self._canvas_h      = 0
+        self._canvas_w = 0
+        self._canvas_h = 0
         self._laid_out: list[dict] = []
-
-        self._countdown     = REFRESH_MS // 1000
-
-        self._build_ui()
+        self._countdown = REFRESH_MS // 1000
+        # Item 1 — global coord range cached at load time
+        self._global_coord_range = (0, 100, 0, 100)
+ 
+        self._build_body()
         self._do_pulse()
         self.after(300, self._do_countdown)
-
+ 
     # ──────────────────────────────────────────────────────────────────────────
     # UI skeleton
     # ──────────────────────────────────────────────────────────────────────────
