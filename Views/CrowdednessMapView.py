@@ -804,3 +804,24 @@ class CrowdednessMapView(BaseView):
         else:
             self._hover_bar_id = None
             self._tt.place_forget()
+
+    """
+    Animations
+    """
+    def _do_pulse(self):
+        self._pulse = (self._pulse+0.020) % 1.0
+        try:
+            if self.winfo_ismapped(): self._draw_map()
+        except Exception: pass
+        self.after(self.PULSE_MS, self._do_pulse)
+ 
+    def _do_countdown(self):
+        total = REFRESH_MS//1000
+        frac  = max(0.0, self._countdown/total)
+        self._hdr_arc.itemconfig(self._arc_item, extent=max(1, int(360*frac)))
+        self._countdown_lbl.config(text=str(max(0,self._countdown)))
+        if self._countdown <= 0:
+            self._full_refresh(); self._countdown = total
+        else:
+            self._countdown -= 1
+        self.after(1000, self._do_countdown)
