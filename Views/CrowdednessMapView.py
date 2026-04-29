@@ -199,85 +199,71 @@ class CrowdednessMapView(BaseView):
         self._build_body()
         self._do_pulse()
         self.after(300, self._do_countdown)
+
+    def _rebuild_base_header(self): #Take BaseView but remove self.inner and add map title, clock, refresh countdown and back button.
+        for widget in self.inner.winfo_children():
+            widget.destroy()
  
-    # ──────────────────────────────────────────────────────────────────────────
-    # UI skeleton
-    # ──────────────────────────────────────────────────────────────────────────
-
-    def _build_ui(self):
-        self._build_header()
-        self.main_container.config(bg=BG_MAP)
-
+        # Title: "Live Bar Map"
+        tk.Label(
+            self.inner,
+            text="Live Bar Map",
+            font=("Helvetica", 14, "bold"),
+            bg="#4da6ff", fg="#ffffff",
+        ).pack(side=tk.LEFT, padx=(0, 20))
+ 
+        # Buttons on the right
+        right = tk.Frame(self.inner, bg="#4da6ff")
+        right.pack(side=tk.RIGHT)
+        
+        # Back button
+        tk.Button(
+            right, text="← Back",
+            font=("Helvetica", 9),
+            bg="#3a8fe8", fg="#ffffff",
+            activebackground="#2a7fd8", activeforeground="#ffffff",
+            relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
+            command=self.on_back_clicked,
+        ).pack(side=tk.RIGHT, padx=(8, 0))
+ 
+        # Refresh Countdown 
+        self._hdr_arc = tk.Canvas(right, width=34, height=34,
+                                  bg="#4da6ff", 
+                                  highlightthickness=0)
+        self._hdr_arc.pack(side=tk.RIGHT, padx=6)
+        self._arc_item = self._hdr_arc.create_arc(
+            3, 3, 31, 31, 
+            start=90, 
+            extent=360,
+            style="arc", 
+            outline="#ffffff", 
+            width=2)
+        self._countdown_lbl = tk.Label(
+            self._hdr_arc, text=str(REFRESH_MS//1000),
+            font=("Helvetica", 6, "bold"),
+            bg="#4da6ff", fg="#dbeafe")
+        self._countdown_lbl.place(relx=0.5, rely=0.5, anchor="center")
+ 
+        self._clock_lbl = tk.Label(
+            right, text="—", font=("Helvetica", 8),
+            bg="#4da6ff", fg="#dbeafe")
+        self._clock_lbl.pack(side=tk.RIGHT, padx=4)
+ 
+    """
+    Body = map canvas left + sidebar right in main_container 
+    """
+    def _build_body(self):
         body = tk.Frame(self.main_container, bg=BG_MAP)
         body.pack(fill=tk.BOTH, expand=True)
         body.columnconfigure(0, weight=1)
         body.columnconfigure(1, minsize=SIDEBAR_W, weight=0)
         body.rowconfigure(0, weight=1)
-
+ 
         self._build_map_area(body)
         self._build_sidebar(body)
         self._build_tooltip()
         self._build_legend()
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Header
-    # ──────────────────────────────────────────────────────────────────────────
-
-    def _build_header(self):
-        try:
-            self.header.configure(fg_color=BG_HEADER, height=52)
-            self.header_wrap.configure(bg=BG_HEADER)
-            self.inner.configure(bg=BG_HEADER)
-        except Exception:
-            pass
-
-        try:
-            inner = self.inner
-        except Exception:
-            inner = tk.Frame(self, bg=BG_HEADER)
-            inner.pack(fill=tk.X)
-
-        tk.Label(
-            inner, text="◉  LIVE BAR MAP",
-            font=("Courier", 12, "bold"),
-            bg=BG_HEADER, fg=COL_ACCENT,
-        ).pack(side=tk.LEFT, padx=18)
-
-        tk.Button(
-            inner, text="← Back",
-            font=("Courier", 8, "bold"),
-            bg="#1a2540", fg=COL_TXT2,
-            activebackground="#253060", activeforeground=COL_TXT,
-            relief="flat", bd=0, padx=10, pady=5, cursor="hand2",
-            command=self.on_back_clicked,
-        ).pack(side=tk.RIGHT, padx=(0, 14))
-
-        # Countdown arc
-        self._hdr_arc = tk.Canvas(inner, width=32, height=32,
-                                   bg=BG_HEADER, highlightthickness=0)
-        self._hdr_arc.pack(side=tk.RIGHT, padx=4)
-        self._arc_item = self._hdr_arc.create_arc(
-            3, 3, 29, 29, start=90, extent=360,
-            style="arc", outline=COL_ACCENT, width=2
-        )
-        self._countdown_lbl = tk.Label(
-            self._hdr_arc, text=str(REFRESH_MS // 1000),
-            font=("Courier", 6, "bold"),
-            bg=BG_HEADER, fg=COL_TXT3,
-        )
-        self._countdown_lbl.place(relx=0.5, rely=0.5, anchor="center")
-
-        self._clock_lbl = tk.Label(
-            inner, text="—",
-            font=("Courier", 7),
-            bg=BG_HEADER, fg=COL_TXT3,
-        )
-        self._clock_lbl.pack(side=tk.RIGHT, padx=(0, 2))
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Map canvas
-    # ──────────────────────────────────────────────────────────────────────────
-
+ 
     def _build_map_area(self, parent):
         wrap = tk.Frame(parent, bg=BG_MAP)
         wrap.grid(row=0, column=0, sticky="nsew")
@@ -289,75 +275,67 @@ class CrowdednessMapView(BaseView):
         self._canvas.bind("<ButtonPress-1>",   self._on_drag_start)
         self._canvas.bind("<B1-Motion>",       self._on_drag)
         self._canvas.bind("<ButtonRelease-1>", self._on_drag_end)
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Sidebar
-    # ──────────────────────────────────────────────────────────────────────────
-
+ 
     def _build_sidebar(self, parent):
-        sb = tk.Frame(parent, bg=BG_PANEL, width=SIDEBAR_W)
+        sb = tk.Frame(parent, bg=BG_PANEL, width=SIDEBAR_W,
+                      highlightbackground=COL_BORDER, highlightthickness=1)
         sb.grid(row=0, column=1, sticky="nsew")
         sb.grid_propagate(False)
         self._sb = sb
+ 
+        ctrl = tk.Frame(sb, bg=BG_PANEL, pady=12)
+        ctrl.pack(fill=tk.X, padx=14)
+ 
 
-        # ── Top controls ──────────────────────────────────────────────────
-        ctrl = tk.Frame(sb, bg=BG_PANEL, pady=8)
-        ctrl.pack(fill=tk.X, padx=10)
-
-        tk.Label(ctrl, text="DISTRICT", font=("Courier", 7, "bold"),
+        tk.Label(ctrl, text="DISTRICT FILTER",
+                 font=("Helvetica", 8, "bold"),
                  bg=BG_PANEL, fg=COL_TXT3).pack(anchor="w")
-
-        # District filter chips (built after data load)
         self._chip_frame = tk.Frame(ctrl, bg=BG_PANEL)
-        self._chip_frame.pack(fill=tk.X, pady=(4, 0))
-
-        # ── Divider ───────────────────────────────────────────────────────
+        self._chip_frame.pack(fill=tk.X, pady=(6, 0))
+ 
         tk.Frame(sb, bg=COL_BORDER, height=1).pack(fill=tk.X)
-
-        # ── Sort bar ──────────────────────────────────────────────────────
-        sort_bar = tk.Frame(sb, bg="#0d1625", pady=6)
+ 
+        sort_bar = tk.Frame(sb, bg="#f7fafc", pady=8)
         sort_bar.pack(fill=tk.X)
-        tk.Label(sort_bar, text="SORT", font=("Courier", 7, "bold"),
-                 bg="#0d1625", fg=COL_TXT3).pack(side=tk.LEFT, padx=(12, 6))
+        tk.Label(sort_bar, text="Sort by",
+                 font=("Helvetica", 8), bg="#f7fafc", fg=COL_TXT3
+                 ).pack(side=tk.LEFT, padx=(14, 8))
         self._sort_btns: dict[str, tk.Button] = {}
-        for mode, lbl in [("district", "District"), ("crowded", "Crowded"), ("alpha", "A–Z")]:
-            b = tk.Button(sort_bar, text=lbl, font=("Courier", 7, "bold"),
-                          relief="flat", bd=0, padx=7, pady=3, cursor="hand2",
+        for mode, lbl in [("district","District"),("crowded","Busiest"),("alpha","A–Z")]:
+            b = tk.Button(sort_bar, text=lbl, font=("Helvetica", 8),
+                          relief="flat", bd=0, padx=9, pady=4, cursor="hand2",
                           command=lambda m=mode: self._set_sort(m))
             b.pack(side=tk.LEFT, padx=2)
             self._sort_btns[mode] = b
         self._refresh_sort_styles()
-
+ 
         tk.Frame(sb, bg=COL_BORDER, height=1).pack(fill=tk.X)
-
-        # ── Scrollable list ───────────────────────────────────────────────
+ 
         lf = tk.Frame(sb, bg=BG_PANEL)
         lf.pack(fill=tk.BOTH, expand=True)
-        vsb = tk.Scrollbar(lf, orient="vertical", bg=BG_PANEL, troughcolor=BG_PANEL,
-                           activebackground=COL_ACCENT, relief="flat", bd=0)
+        vsb = tk.Scrollbar(lf, orient="vertical", bg=BG_PANEL,
+                           troughcolor="#f0f4f8", relief="flat", bd=0)
         vsb.pack(side=tk.RIGHT, fill=tk.Y)
         self._list_cv = tk.Canvas(lf, bg=BG_PANEL, highlightthickness=0,
-                                   yscrollcommand=vsb.set)
+                                  yscrollcommand=vsb.set)
         self._list_cv.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         vsb.config(command=self._list_cv.yview)
         self._li = tk.Frame(self._list_cv, bg=BG_PANEL)
-        self._li_win = self._list_cv.create_window((0, 0), window=self._li, anchor="nw")
+        self._li_win = self._list_cv.create_window((0,0), window=self._li, anchor="nw")
         self._li.bind("<Configure>", lambda e: self._list_cv.configure(
             scrollregion=self._list_cv.bbox("all")))
         self._list_cv.bind("<Configure>", lambda e: self._list_cv.itemconfig(
             self._li_win, width=e.width))
         for w in (self._li, self._list_cv):
             w.bind("<MouseWheel>", lambda e: self._list_cv.yview_scroll(
-                int(-1 * (e.delta / 120)), "units"))
-
+                int(-1*(e.delta/120)), "units"))
+ 
     def _refresh_sort_styles(self):
         for mode, btn in self._sort_btns.items():
-            if mode == self._sort_mode:
-                btn.config(bg=COL_ACCENT, fg="#ffffff")
-            else:
-                btn.config(bg="#1a2540", fg=COL_TXT2)
-
-    def _set_sort(self, mode: str):
+            btn.config(bg=COL_ACCENT if mode==self._sort_mode else COL_BORDER,
+                       fg="#ffffff"  if mode==self._sort_mode else COL_TXT2)
+ 
+    def _set_sort(self, mode):
         self._sort_mode = mode
         self._refresh_sort_styles()
         self._populate_sidebar()
