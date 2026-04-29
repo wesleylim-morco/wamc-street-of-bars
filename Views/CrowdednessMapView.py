@@ -611,193 +611,102 @@ class CrowdednessMapView(BaseView):
         if fill_x > bx1:
             c.create_rectangle(bx1,pb_y,fill_x,pb_y+pb_h, fill=col, outline="")
  
-    # ──────────────────────────────────────────────────────────────────────────
-    # Sidebar list
-    # ──────────────────────────────────────────────────────────────────────────
-
-    def _sorted_bars(self) -> list[dict]:
+    """
+    Sidebar list
+    """
+    def _sorted_bars(self):
         bars = list(self._visible_bars())
         if self._sort_mode == "crowded":
-            bars.sort(key=lambda b: b.get("occupancy_pct", 0), reverse=True)
+            bars.sort(key=lambda b: b.get("occupancy_pct",0), reverse=True)
         elif self._sort_mode == "alpha":
-            bars.sort(key=lambda b: b.get("name", "").lower())
+            bars.sort(key=lambda b: b.get("name","").lower())
         else:
-            bars.sort(key=lambda b: (b.get("district", ""), b.get("name", "").lower()))
+            bars.sort(key=lambda b: (b.get("district",""), b.get("name","").lower()))
         return bars
-
+ 
     def _populate_sidebar(self):
-        for w in self._li.winfo_children():
-            w.destroy()
-
+        for w in self._li.winfo_children(): w.destroy()
         bars = self._sorted_bars()
         if not bars:
-            tk.Label(self._li, text="No bars",
-                     font=("Courier", 9), bg=BG_PANEL, fg=COL_TXT3,
-                     pady=20).pack()
+            tk.Label(self._li, text="No bars found",
+                     font=("Helvetica",10), bg=BG_PANEL, fg=COL_TXT3, pady=24).pack()
             return
-
-        current_dist = None
+        cur_dist = None
         for bar in bars:
-            dist = bar.get("district", "")
-            if self._sort_mode == "district" and dist != current_dist:
-                current_dist = dist
-                self._make_dist_header(dist)
+            dist = bar.get("district","")
+            if self._sort_mode == "district" and dist != cur_dist:
+                cur_dist = dist; self._make_dist_header(dist)
             self._make_bar_row(bar)
-
         self._li.update_idletasks()
         self._list_cv.configure(scrollregion=self._list_cv.bbox("all"))
-
-    def _make_dist_header(self, dist: str):
+ 
+    def _make_dist_header(self, dist):
         meta = self._dist_meta(dist)
-        col  = meta["label"]
-        hdr  = tk.Frame(self._li, bg=_blend(BG_PANEL, col, 0.07), pady=3)
-        hdr.pack(fill=tk.X, pady=(8, 0))
+        col, bg = meta["label"], meta["fill"]
+        hdr = tk.Frame(self._li, bg=bg, pady=5)
+        hdr.pack(fill=tk.X, pady=(10,0))
         tk.Label(hdr, text=f"  {dist.upper()}",
-                 font=("Courier", 7, "bold"),
-                 bg=_blend(BG_PANEL, col, 0.07), fg=col).pack(side=tk.LEFT)
-        tk.Button(
-            hdr, text="⊕ Zoom",
-            font=("Courier", 6),
-            bg=_blend(BG_PANEL, col, 0.07), fg=col,
-            relief="flat", bd=0, cursor="hand2",
-            command=lambda d=dist: self._set_filter(d),
-        ).pack(side=tk.RIGHT, padx=8)
-
-    def _make_bar_row(self, bar: dict):
-        occ = bar.get("occupancy", "empty")
+                 font=("Helvetica",8,"bold"), bg=bg, fg=col).pack(side=tk.LEFT)
+        tk.Button(hdr, text="⊕ Zoom", font=("Helvetica",7), bg=bg, fg=col,
+                  relief="flat", bd=0, cursor="hand2",
+                  command=lambda d=dist: self._set_filter(d)
+                  ).pack(side=tk.RIGHT, padx=10)
+ 
+    def _make_bar_row(self, bar):
+        occ = bar.get("occupancy","empty")
         col = OCC_COLOR.get(occ, COL_GREEN)
         pct = bar.get("occupancy_pct", 0)
-
-        outer = tk.Frame(self._li, bg=BG_PANEL, pady=2)
-        outer.pack(fill=tk.X, padx=6)
-
-        card = tk.Frame(outer, bg=BG_CARD, padx=8, pady=6,
+        badge_lbl, badge_col = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
+ 
+        outer = tk.Frame(self._li, bg=BG_PANEL, pady=3)
+        outer.pack(fill=tk.X, padx=10)
+ 
+        card = tk.Frame(outer, bg=BG_CARD, padx=10, pady=8,
                         highlightbackground=COL_BORDER, highlightthickness=1)
         card.pack(fill=tk.X)
-
-        # Left colour stripe
-        stripe = tk.Frame(card, bg=col, width=3)
-        stripe.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 8))
-
+ 
+        stripe = tk.Frame(card, bg=col, width=4)
+        stripe.pack(side=tk.LEFT, fill=tk.Y, padx=(0,10))
+ 
         body = tk.Frame(card, bg=BG_CARD)
         body.pack(fill=tk.BOTH, expand=True)
+ 
+        r1 = tk.Frame(body, bg=BG_CARD); r1.pack(fill=tk.X)
 
-        # Row 1: name + pct badge
-        r1 = tk.Frame(body, bg=BG_CARD)
-        r1.pack(fill=tk.X)
-        tk.Label(r1, text=bar.get("name", ""),
-                 font=("Helvetica", 8, "bold"),
+        tk.Label(r1, text=bar.get("name",""),
+                 font=("Helvetica",11,"bold"),
                  bg=BG_CARD, fg=COL_TXT, anchor="w").pack(side=tk.LEFT)
-        badge = tk.Label(r1, text=f" {pct}% ",
-                         font=("Courier", 7, "bold"),
-                         bg=_blend(BG_CARD, col, 0.35), fg=col)
+        # Item 10 — badge pill
+        badge = tk.Label(r1, text=f"  {badge_lbl}  ",
+                         font=("Helvetica",7,"bold"),
+                         bg=_blend("#ffffff",badge_col,0.18),
+                         fg=badge_col, relief="flat", bd=0, padx=2, pady=1)
         badge.pack(side=tk.RIGHT)
+ 
+        r2 = tk.Frame(body, bg=BG_CARD); r2.pack(fill=tk.X, pady=(3,5))
+        people = bar.get("people_count","—"); cap = bar.get("capacity","—")
+        trend  = "▲" if pct>=70 else ("▼" if pct<=20 else "─")
+        tc     = COL_RED if pct>=70 else (COL_GREEN if pct<=20 else COL_YELLOW)
+ 
 
-        # Row 2: status + capacity info
-        r2 = tk.Frame(body, bg=BG_CARD)
-        r2.pack(fill=tk.X, pady=(2, 3))
-        trend     = "▲" if pct >= 70 else ("▼" if pct <= 20 else "─")
-        trend_col = COL_RED if pct >= 70 else (COL_GREEN if pct <= 20 else COL_YELLOW)
-        people = bar.get("people_count", "—")
-        cap    = bar.get("capacity", "—")
-        tk.Label(r2, text=OCC_LABEL.get(occ, occ),
-                 font=("Courier", 7), bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
+        tk.Label(r2, text=STATUS_STR.get(occ, OCC_LABEL.get(occ,occ)),
+                 font=("Helvetica",9), bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
         tk.Label(r2, text=f"{people}/{cap}",
-                 font=("Courier", 7), bg=BG_CARD, fg=COL_TXT3).pack(side=tk.LEFT, padx=6)
-        tk.Label(r2, text=trend, font=("Helvetica", 8, "bold"),
-                 bg=BG_CARD, fg=trend_col).pack(side=tk.RIGHT)
-
-        # Mini progress bar
-        pb = tk.Canvas(body, height=4, bg=COL_GRID, highlightthickness=0, bd=0)
+                 font=("Helvetica",9), bg=BG_CARD, fg=COL_TXT3).pack(side=tk.LEFT, padx=8)
+        tk.Label(r2, text=f"{pct}% {trend}",
+                 font=("Helvetica",9,"bold"), bg=BG_CARD, fg=tc).pack(side=tk.RIGHT)
+ 
+        pb = tk.Canvas(body, height=5, bg=COL_BORDER, highlightthickness=0, bd=0)
         pb.pack(fill=tk.X)
-
-        def _draw_pb(event, cv=pb, p=pct, c=col):
+ 
+        def _draw_pb(e, cv=pb, p=pct, cl=col):
             cv.delete("all")
-            w2, h2 = event.width, event.height
-            cv.create_rectangle(0, 0, w2, h2, fill=COL_GRID, outline="")
-            fw = max(1, int(w2 * p / 100))
-            cv.create_rectangle(0, 0, fw, h2, fill=c, outline="")
-
+            cv.create_rectangle(0,0,e.width,e.height, fill=COL_BORDER, outline="")
+            cv.create_rectangle(0,0,max(1,int(e.width*p/100)),e.height, fill=cl, outline="")
         pb.bind("<Configure>", _draw_pb)
-
-        # Hover effect + click to zoom
-        def _hover_in(e, f=card, c=col):
-            f.config(highlightbackground=c)
-        def _hover_out(e, f=card):
-            f.config(highlightbackground=COL_BORDER)
-
-        for w in (outer, card, stripe, body, r1, r2, pb, badge):
-            w.bind("<Button-1>",  lambda e, b=bar: self._jump_to_bar(b))
-            w.bind("<Enter>",     _hover_in)
-            w.bind("<Leave>",     _hover_out)
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Navigation
-    # ──────────────────────────────────────────────────────────────────────────
-
-    def _jump_to_district(self, dist: str):
-        self._set_filter(dist if self._active_filter != dist else None)
-
-    def _jump_to_bar(self, bar: dict):
-        # Find this bar in _laid_out and pan to it
-        for b in self._laid_out:
-            if b.get("bar_id") == bar.get("bar_id"):
-                self._animated_pan_to(b["_cx"], b["_cy"], zoom=self._zoom)
-                return
-        # Otherwise zoom to district
-        dist = bar.get("district")
-        if dist:
-            self._set_filter(dist)
-
-    def _animated_pan_to(self, twx: float, twy: float,
-                          zoom: float = 1.4, steps: int = 22):
-        cx, cy = self._canvas_w / 2, self._canvas_h / 2
-        tpx = cx - (twx - cx) * zoom
-        tpy = cy - (twy - cy) * zoom
-        spx, spy, sz = self._pan_x, self._pan_y, self._zoom
-
-        def step(i):
-            t = i / steps
-            t = t * t * (3 - 2 * t)
-            self._pan_x = spx + (tpx - spx) * t
-            self._pan_y = spy + (tpy - spy) * t
-            self._zoom  = sz  + (zoom - sz)  * t
-            self._relayout()
-            self._draw_map()
-            if i < steps:
-                self.after(14, lambda: step(i + 1))
-
-        step(1)
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Animation loops
-    # ──────────────────────────────────────────────────────────────────────────
-
-    def _do_pulse(self):
-        self._pulse = (self._pulse + 0.022) % 1.0
-        self._draw_map()
-        self.after(self.PULSE_MS, self._do_pulse)
-
-    def _do_countdown(self):
-        total = REFRESH_MS // 1000
-        frac  = max(0.0, self._countdown / total)
-        self._hdr_arc.itemconfig(self._arc_item, extent=max(1, int(360 * frac)))
-        self._countdown_lbl.config(text=str(max(0, self._countdown)))
-
-        if self._countdown <= 0:
-            self._full_refresh()
-            self._countdown = total
-        else:
-            self._countdown -= 1
-
-        self.after(1000, self._do_countdown)
-
-    # ──────────────────────────────────────────────────────────────────────────
-    # Lifecycle
-    # ──────────────────────────────────────────────────────────────────────────
-
-    def on_show(self):
-        self._full_refresh()
-
-    def on_back_clicked(self):
-        self.controller.nav.go_back(fallback="Customer")
+ 
+        def _hi(e, f=card, cl=col): f.config(highlightbackground=cl)
+        def _ho(e, f=card):         f.config(highlightbackground=COL_BORDER)
+        for w in (outer,card,stripe,body,r1,r2,pb,badge):
+            w.bind("<Button-1>", lambda e,b=bar: self._jump_to_bar(b))
+            w.bind("<Enter>", _hi); w.bind("<Leave>", _ho)
