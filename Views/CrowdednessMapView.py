@@ -1,64 +1,78 @@
-"""
-CrowdednessMapView  –  Live Bar Map
-=====================================
-• District regions drawn from DB min_x/max_x/min_y/max_y thresholds
-• Street labels derived from bar addresses, positioned by latitude band
-• Sidebar: clickable district filter chips + scrollable bar list
-• Polished dark-blueprint aesthetic  (Courier / Helvetica, indigo palette)
-"""
-
 import tkinter as tk
 from datetime import datetime
 from Views.BaseView import BaseView
 
-# ──────────────────────────────────────────────────────────────────────────────
-# Palette
-# ──────────────────────────────────────────────────────────────────────────────
-BG_MAP     = "#0d1117"
-BG_PANEL   = "#111827"
-BG_CARD    = "#1a2235"
-BG_HEADER  = "#070c14"
-
-COL_GRID   = "#1a2235"
-COL_BORDER = "#2a3a55"
-COL_TXT    = "#e2e8f0"
-COL_TXT2   = "#8fa0c0"
-COL_TXT3   = "#4a5a7a"
-COL_ACCENT = "#3b82f6"
-
+# Updated Palette to follow App's aesthetic consistency
+BG_MAP    = "#f0f4f8"
+BG_PANEL  = "#ffffff"
+BG_CARD   = "#ffffff"
+BG_HDR    = "#4da6ff" 
+ 
+COL_GRID   = "#cbd5e0"
+COL_BORDER = "#e2e8f0"
+COL_TXT    = "#2d3748"
+COL_TXT2   = "#718096"
+COL_TXT3   = "#a0aec0"
+COL_ACCENT = "#4da6ff"
+ 
+#Occupancy Levels
 COL_GREEN  = "#10b981"
-COL_TEAL   = "#06b6d4"
-COL_YELLOW = "#f59e0b"
-COL_ORANGE = "#f97316"
-COL_RED    = "#ef4444"
-
+COL_TEAL   = "#38b2ac"
+COL_YELLOW = "#f6ad55"
+COL_ORANGE = "#ed8936"
+COL_RED    = "#e53e3e"
+ 
 OCC_COLOR = {
-    "empty":    COL_GREEN,
-    "quiet":    COL_TEAL,
-    "moderate": COL_YELLOW,
-    "busy":     COL_ORANGE,
-    "packed":   COL_RED,
+    "empty": COL_GREEN, 
+    "quiet": COL_TEAL,
+    "moderate": COL_YELLOW, 
+    "busy": COL_ORANGE, 
+    "packed": COL_RED,
 }
 OCC_LABEL = {
-    "empty": "Empty", "quiet": "Quiet", "moderate": "Moderate",
-    "busy": "Busy",   "packed": "Packed",
+    "empty": "Empty", 
+    "quiet": "Quiet", 
+    "moderate": "Moderate",
+    "busy": "Busy", 
+    "packed": "Packed",
 }
-
-# District palette: (region_fill, label_colour, border_colour)
+ 
+#Status Strings (remove?)
+STATUS_STR = {
+    "empty":    "Relaxed atmosphere",
+    "quiet":    "Light attendance",
+    "moderate": "Steady crowd",
+    "busy":     "Getting crowded",
+    "packed":   "At capacity",
+}
+ 
+# Badges like in city council dash
+BADGE_STYLE = {
+    "empty":    ("Normal",  COL_GREEN),
+    "quiet":    ("Normal",  COL_TEAL),
+    "moderate": ("Normal",  COL_YELLOW),
+    "busy":     ("Warning", COL_ORANGE),
+    "packed":   ("Alert",   COL_RED),
+}
+ 
+# New map palette replacing dark version
 DIST_PALETTE = [
-    ("#0f1f3a", "#60a5fa", "#1e3a5f"),   # blue
-    ("#0f2a1e", "#34d399", "#1a4a32"),   # green
-    ("#2a1f0a", "#fbbf24", "#4a3510"),   # amber
-    ("#2a0f0f", "#f87171", "#4a1a1a"),   # red
-    ("#1a0f2a", "#a78bfa", "#2e1a4a"),   # violet
-    ("#0a1f2a", "#22d3ee", "#0f3040"),   # cyan
+    ("#dbeafe", "#2563eb", "#bfdbfe"),
+    ("#dcfce7", "#16a34a", "#bbf7d0"),
+    ("#fef9c3", "#ca8a04", "#fde68a"),
+    ("#fee2e2", "#dc2626", "#fecaca"),
+    ("#f3e8ff", "#9333ea", "#e9d5ff"),
+    ("#cffafe", "#0891b2", "#a5f3fc"),
 ]
-
-CARD_W      = 108
-CARD_H      = 78
-SIDEBAR_W   = 280
-REFRESH_MS  = 30_000   # 30 s
-
+ 
+CARD_W    = 114
+CARD_H    = 84
+SIDEBAR_W = 295
+REFRESH_MS = 30_000
+ 
+# Item 3 — semantic zoom threshold
+ZOOM_LABEL_THRESHOLD = 0.72
+ 
 # ──────────────────────────────────────────────────────────────────────────────
 # Pure helpers
 # ──────────────────────────────────────────────────────────────────────────────
