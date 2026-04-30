@@ -20,6 +20,8 @@ class CustomerView(BaseView):
         self.selected_district = "All"
         self.search_query = ""
         self.tab_buttons = {}
+        self.tabs_canvas = None
+        self.tabs_scrollbar = None
 
         self.build_side_bar()
         self.build_scroll_area()
@@ -62,8 +64,24 @@ class CustomerView(BaseView):
             font=("Helvetica", 11)
         ).pack(side="left", padx=(0, 10))
 
-        tabs_frame = tk.Frame(filter_frame, bg="#f7fafc")
-        tabs_frame.pack(side="left")
+        # Container for tabs with scrolling
+        tabs_container = tk.Frame(filter_frame, bg="#f7fafc")
+        tabs_container.pack(side="left", fill="x", expand=True)
+
+        self.tabs_canvas = tk.Canvas(tabs_container, bg="#f7fafc", highlightthickness=0, height=40)
+        self.tabs_canvas.pack(side="top", fill="x")
+
+        self.tabs_scrollbar = tk.Scrollbar(tabs_container, orient="horizontal", command=self.tabs_canvas.xview)
+        self.tabs_scrollbar.pack(side="bottom", fill="x")
+
+        self.tabs_canvas.configure(xscrollcommand=self.tabs_scrollbar.set)
+
+        tabs_frame = tk.Frame(self.tabs_canvas, bg="#f7fafc")
+        self.tabs_window = self.tabs_canvas.create_window((0, 0), window=tabs_frame, anchor="nw")
+
+        tabs_frame.bind("<Configure>", self._on_tabs_configure)
+        self.tabs_canvas.bind("<Configure>", self._on_tabs_canvas_configure)
+        self.tabs_canvas.bind_all("<Shift-MouseWheel>", self._on_horizontal_mousewheel)
 
         districts = ["All"] + [
             d for d in self.controller.get_all_districts()
@@ -141,6 +159,18 @@ class CustomerView(BaseView):
                     border_color="#cbd5e0"
                 )
 
+        # Scroll the selected tab into view
+        if district in self.tab_buttons:
+            btn = self.tab_buttons[district]
+            self.tabs_canvas.update_idletasks()
+            bbox = self.tabs_canvas.bbox(self.tabs_window)
+            if bbox:
+                canvas_width = self.tabs_canvas.winfo_width()
+                btn_x = btn.winfo_x()
+                btn_width = btn.winfo_width()
+                scroll_x = (btn_x + btn_width / 2 - canvas_width / 2) / bbox[2] if bbox[2] > canvas_width else 0
+                self.tabs_canvas.xview_moveto(max(0, min(1, scroll_x)))
+
         self.reload_bars()
 
     def _on_cards_configure(self, _event):
@@ -149,8 +179,18 @@ class CustomerView(BaseView):
     def _on_canvas_configure(self, event):
         self.canvas.itemconfig(self.cards_window, width=event.width)
 
+    def _on_tabs_configure(self, _event):
+        self.tabs_canvas.configure(scrollregion=self.tabs_canvas.bbox("all"))
+
+    def _on_tabs_canvas_configure(self, event):
+        # For horizontal scroll, don't constrain the width; let the content determine it
+        pass
+
     def _on_mousewheel(self, event):
         self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+    def _on_horizontal_mousewheel(self, event):
+        self.tabs_canvas.xview_scroll(int(-1 * (event.delta / 120)), "units")
 
     # -----------------------
     # Sidebar (right)
