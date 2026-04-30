@@ -86,10 +86,6 @@ class BarModel:
                 conn.close()
 
     def get_report_rows(self, district: str, days: int) -> list[dict]:
-        """
-        days = 0  -> all time
-        days > 0  -> last X days
-        """
         conn = None
         cursor = None
 
@@ -107,14 +103,12 @@ class BarModel:
                         dr.occupancy AS occupancy_label,
                         aq.adc_value AS air_quality
                     FROM bars b
-                    JOIN districts d
-                        ON b.district_id = d.district_id
+                    JOIN districts d ON b.district_id = d.district_id
                     JOIN sensors s_dist
                         ON s_dist.bar_id = b.bar_id
                        AND s_dist.sensor_type = 'distance'
                        AND s_dist.is_active = 1
-                    JOIN distance_readings dr
-                        ON dr.sensor_id = s_dist.sensor_id
+                    JOIN distance_readings dr ON dr.sensor_id = s_dist.sensor_id
                     LEFT JOIN sensors s_air
                         ON s_air.bar_id = b.bar_id
                        AND s_air.sensor_type = 'air quality'
@@ -137,14 +131,12 @@ class BarModel:
                         dr.occupancy AS occupancy_label,
                         aq.adc_value AS air_quality
                     FROM bars b
-                    JOIN districts d
-                        ON b.district_id = d.district_id
+                    JOIN districts d ON b.district_id = d.district_id
                     JOIN sensors s_dist
                         ON s_dist.bar_id = b.bar_id
                        AND s_dist.sensor_type = 'distance'
                        AND s_dist.is_active = 1
-                    JOIN distance_readings dr
-                        ON dr.sensor_id = s_dist.sensor_id
+                    JOIN distance_readings dr ON dr.sensor_id = s_dist.sensor_id
                     LEFT JOIN sensors s_air
                         ON s_air.bar_id = b.bar_id
                        AND s_air.sensor_type = 'air quality'
@@ -263,8 +255,9 @@ class BarModel:
             """, (bar_id,))
             dist_row = cursor.fetchone()
 
+            # Fetch image_blob directly — no file path needed
             cursor.execute("""
-                SELECT cr.image_ref
+                SELECT cr.image_blob
                 FROM camera_readings cr
                 JOIN sensors s ON cr.sensor_id = s.sensor_id
                 WHERE s.bar_id = %s AND s.sensor_type = 'camera'
@@ -293,7 +286,7 @@ class BarModel:
                 "distance_cm": float(dist_row.get("distance_cm")) if dist_row else 100.0,
                 "occupancy": occupancy,
                 "people_count": people_count,
-                "image_ref": cam_row.get("image_ref") if cam_row else None,
+                "image_blob": cam_row.get("image_blob") if cam_row else None,
             }
 
         except Error as e:
@@ -304,7 +297,7 @@ class BarModel:
                 "distance_cm": 100.0,
                 "occupancy": "empty",
                 "people_count": 0,
-                "image_ref": None,
+                "image_blob": None,
             }
 
         finally:
@@ -329,16 +322,14 @@ class BarModel:
                         JOIN sensors s1 ON dr.sensor_id = s1.sensor_id
                         WHERE s1.bar_id = b.bar_id
                           AND s1.sensor_type = 'distance'
-                        ORDER BY dr.timestamp DESC
-                        LIMIT 1) AS occupancy,
+                        ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy,
                        (SELECT ar.adc_value
                         FROM adc_readings ar
                         JOIN sensors s2 ON ar.sensor_id = s2.sensor_id
                         WHERE s2.bar_id = b.bar_id
                           AND s2.sensor_type = 'air quality'
                           AND ar.sensor_type = 'air_quality'
-                        ORDER BY ar.timestamp DESC
-                        LIMIT 1) AS air_value
+                        ORDER BY ar.timestamp DESC LIMIT 1) AS air_value
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
                 ORDER BY b.name
@@ -347,7 +338,6 @@ class BarModel:
             rows = cursor.fetchall()
 
             alerts = []
-
             for row in rows:
                 bar_name = (row.get("bar_name") or "").strip()
                 district = (row.get("district") or "").strip()
@@ -450,8 +440,7 @@ class BarModel:
             cursor.execute("""
                 SELECT COUNT(*) AS total_cameras
                 FROM sensors
-                WHERE sensor_type = 'camera'
-                  AND is_active = 1
+                WHERE sensor_type = 'camera' AND is_active = 1
             """)
             camera_row = cursor.fetchone()
 
@@ -462,10 +451,8 @@ class BarModel:
                            (SELECT dr.occupancy
                             FROM distance_readings dr
                             JOIN sensors s ON dr.sensor_id = s.sensor_id
-                            WHERE s.bar_id = b.bar_id
-                              AND s.sensor_type = 'distance'
-                            ORDER BY dr.timestamp DESC
-                            LIMIT 1) AS occupancy
+                            WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
+                            ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy
                     FROM bars b
                 ) latest_distance
                 WHERE occupancy IN ('busy', 'packed')
@@ -482,8 +469,7 @@ class BarModel:
                             WHERE s.bar_id = b.bar_id
                               AND s.sensor_type = 'air quality'
                               AND ar.sensor_type = 'air_quality'
-                            ORDER BY ar.timestamp DESC
-                            LIMIT 1) AS air_value
+                            ORDER BY ar.timestamp DESC LIMIT 1) AS air_value
                     FROM bars b
                 ) latest_air
                 WHERE air_value > 100
@@ -541,7 +527,6 @@ class BarModel:
             rows = cursor.fetchall()
 
             cameras = []
-
             for row in rows:
                 sensor_id = row.get("sensor_id")
                 bar_name = (row.get("bar_name") or "").strip()
