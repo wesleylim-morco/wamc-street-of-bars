@@ -14,12 +14,12 @@ TEXT_LIGHT = "#718096"
 TEXT_MUTED = "#a0aec0"
 
 OCC_COLORS = {
-    "empty": "#10b981",
-    "quiet": "#34d399",
+    "empty":    "#10b981",
+    "quiet":    "#34d399",
     "moderate": "#fbbf24",
-    "busy": "#fb923c",
-    "packed": "#ef4444",
-    "n/a": "#a0aec0",
+    "busy":     "#fb923c",
+    "packed":   "#ef4444",
+    "n/a":      "#a0aec0",
 }
 
 
@@ -175,9 +175,7 @@ class ReportView(tk.Frame):
                     text=f"Sensor data from the last {self.days} days for bars in {district}"
                 )
         else:
-            self._subtitle_label.config(
-                text="Historical sensor data"
-            )
+            self._subtitle_label.config(text="Historical sensor data")
 
         self._render()
 
@@ -187,9 +185,9 @@ class ReportView(tk.Frame):
 
         district = self.controller.get_current_user_district()
 
-        summary = self.controller.report_get_summary(self.days, district)
+        summary   = self.controller.report_get_summary(self.days, district)
         bar_stats = self.controller.report_get_bar_stats(self.days, district)
-        hourly = self.controller.report_get_hourly_trend(self.days, district)
+        hourly    = self.controller.report_get_hourly_trend(self.days, district)
         dist_stats = self.controller.report_get_district_stats(self.days, district)
 
         self._section_summary(summary)
@@ -222,22 +220,9 @@ class ReportView(tk.Frame):
             )
             card.pack(side="left", expand=True, fill="x", padx=(0, 10))
 
-            tk.Label(card, text=icon, font=("Helvetica", 20), bg=WHITE).pack(pady=(14, 2))
-            tk.Label(
-                card,
-                text=value,
-                font=("Helvetica", 18, "bold"),
-                fg=color,
-                bg=WHITE,
-                wraplength=130
-            ).pack()
-            tk.Label(
-                card,
-                text=label,
-                font=("Helvetica", 10),
-                fg=TEXT_MUTED,
-                bg=WHITE
-            ).pack(pady=(0, 14))
+            tk.Label(card, text=icon,  font=("Helvetica", 20),           bg=WHITE).pack(pady=(14, 2))
+            tk.Label(card, text=value, font=("Helvetica", 18, "bold"),   fg=color, bg=WHITE, wraplength=130).pack()
+            tk.Label(card, text=label, font=("Helvetica", 10),           fg=TEXT_MUTED, bg=WHITE).pack(pady=(0, 14))
 
     def _section_chart(self, hourly):
         card = ctk.CTkFrame(
@@ -282,25 +267,19 @@ class ReportView(tk.Frame):
 
         for i, pt in enumerate(hourly):
             pct = pt["avg_pct"]
-            bh = int(pct / 100 * chart_h)
+            bh  = int(pct / 100 * chart_h)
 
             x0 = pad_l + i * (bar_w + 2)
             x1 = x0 + bar_w
             y0 = chart_h - bh
             y1 = chart_h
 
-            if pct == 0:
-                color = "#e2e8f0"
-            elif pct <= 20:
-                color = "#10b981"
-            elif pct <= 40:
-                color = "#34d399"
-            elif pct <= 60:
-                color = "#fbbf24"
-            elif pct <= 80:
-                color = "#fb923c"
-            else:
-                color = "#ef4444"
+            if pct == 0:       color = "#e2e8f0"
+            elif pct <= 20:    color = "#10b981"
+            elif pct <= 40:    color = "#34d399"
+            elif pct <= 60:    color = "#fbbf24"
+            elif pct <= 80:    color = "#fb923c"
+            else:              color = "#ef4444"
 
             cv.create_rectangle(x0, y0, x1, y1, fill=color, outline="")
 
@@ -335,35 +314,9 @@ class ReportView(tk.Frame):
             row = tk.Frame(card, bg=WHITE)
             row.pack(fill="x", padx=20, pady=(0, 8))
 
-            tk.Label(
-                row,
-                text=ds["district"],
-                font=("Helvetica", 11, "bold"),
-                fg=TEXT_DARK,
-                bg=WHITE,
-                width=18,
-                anchor="w"
-            ).pack(side="left")
-
-            tk.Label(
-                row,
-                text=f"🏢 {ds['bar_count']} bars",
-                font=("Helvetica", 10),
-                fg=TEXT_LIGHT,
-                bg=WHITE,
-                width=12,
-                anchor="w"
-            ).pack(side="left")
-
-            tk.Label(
-                row,
-                text=f"📡 {ds['total_readings']} readings",
-                font=("Helvetica", 10),
-                fg=TEXT_LIGHT,
-                bg=WHITE,
-                width=18,
-                anchor="w"
-            ).pack(side="left")
+            tk.Label(row, text=ds["district"],               font=("Helvetica", 11, "bold"), fg=TEXT_DARK,  bg=WHITE, width=18, anchor="w").pack(side="left")
+            tk.Label(row, text=f"🏢 {ds['bar_count']} bars", font=("Helvetica", 10),         fg=TEXT_LIGHT, bg=WHITE, width=12, anchor="w").pack(side="left")
+            tk.Label(row, text=f"📡 {ds['total_readings']} readings", font=("Helvetica", 10), fg=TEXT_LIGHT, bg=WHITE, width=18, anchor="w").pack(side="left")
 
             pct = ds["avg_occupancy_pct"]
 
@@ -372,26 +325,14 @@ class ReportView(tk.Frame):
             bar_bg.pack_propagate(False)
 
             if pct:
-                if pct <= 20:
-                    fc = "#10b981"
-                elif pct <= 40:
-                    fc = "#34d399"
-                elif pct <= 60:
-                    fc = "#fbbf24"
-                elif pct <= 80:
-                    fc = "#fb923c"
-                else:
-                    fc = "#ef4444"
-
+                if pct <= 20:   fc = "#10b981"
+                elif pct <= 40: fc = "#34d399"
+                elif pct <= 60: fc = "#fbbf24"
+                elif pct <= 80: fc = "#fb923c"
+                else:           fc = "#ef4444"
                 tk.Frame(bar_bg, bg=fc, height=10, width=int(pct / 100 * 180)).place(x=0, y=0)
 
-            tk.Label(
-                row,
-                text=f"{pct}%",
-                font=("Helvetica", 10),
-                fg=TEXT_MID,
-                bg=WHITE
-            ).pack(side="left")
+            tk.Label(row, text=f"{pct}%", font=("Helvetica", 10), fg=TEXT_MID, bg=WHITE).pack(side="left")
 
         tk.Frame(card, bg=WHITE, height=8).pack()
 
@@ -422,11 +363,8 @@ class ReportView(tk.Frame):
         for i, bs in enumerate(bar_stats):
             self._bar_card(grid, bs, row=i // 2, col=i % 2)
 
+    #  Bar card — name only, interactions via hover/click  
     def _bar_card(self, parent, bs, row, col):
-        occ_pct = bs["avg_occupancy_pct"]
-        aq_val = bs["avg_air_quality"]
-        peak_occ = bs["peak_occupancy"]
-
         card = ctk.CTkFrame(
             parent,
             fg_color=WHITE,
@@ -442,86 +380,235 @@ class ReportView(tk.Frame):
             sticky="nsew"
         )
 
+        # Name-only header
         hdr = tk.Frame(card, bg=WHITE)
-        hdr.pack(fill="x", padx=16, pady=(14, 2))
+        hdr.pack(fill="x", padx=16, pady=(14, 10))
 
         tk.Label(
             hdr,
             text=bs["bar_name"],
-            font=("Helvetica", 12, "bold"),
+            font=("Helvetica", 13, "bold"),
             fg=TEXT_DARK,
             bg=WHITE
         ).pack(side="left")
 
         tk.Label(
             hdr,
-            text=peak_occ.title() if peak_occ != "N/A" else "No Data",
-            font=("Helvetica", 9),
-            fg=WHITE,
-            bg=_occ_color(peak_occ),
-            padx=7,
-            pady=2
-        ).pack(side="right")
-
-        tk.Label(
-            card,
-            text=f"{bs['district']}  ·  {bs['total_readings']} readings",
+            text=bs["district"],
             font=("Helvetica", 10),
             fg=TEXT_MUTED,
             bg=WHITE
-        ).pack(anchor="w", padx=16, pady=(0, 8))
-
-        occ_color = BLUE if occ_pct <= 60 else "#fb923c" if occ_pct <= 80 else "#ef4444"
-
-        self._metric_row(
-            card,
-            "👥  Avg Occupancy",
-            f"{occ_pct}%  ({_occ_label(occ_pct)})",
-            occ_pct / 100,
-            occ_color
-        )
-
-        aq_fill = min(aq_val, 200) / 200 if aq_val else 0
-
-        if aq_val and aq_val <= 50:
-            aq_text = f"{aq_val} AQI  (Good)"
-        elif aq_val and aq_val <= 100:
-            aq_text = f"{aq_val} AQI  (Moderate)"
-        elif aq_val:
-            aq_text = f"{aq_val} AQI  (Poor)"
-        else:
-            aq_text = "No data"
-
-        self._metric_row(
-            card,
-            "🌿  Avg Air Quality",
-            aq_text,
-            aq_fill,
-            _aq_color(aq_val)
-        )
+        ).pack(side="right")
 
         tk.Frame(card, bg=WHITE, height=6).pack()
 
+        self._bind_card_interactions(card, bs)
+
+    def _bind_card_interactions(self, card: tk.Frame, bs: dict):
+        #tooltip = hover thingy. When u click = full detail popup,
+        tooltip_win = None
+
+        def show_tooltip(event):
+            nonlocal tooltip_win
+            if tooltip_win:
+                return
+
+            occ_pct = bs["avg_occupancy_pct"]
+            aq_val = bs["avg_air_quality"]
+            peak_occ = bs["peak_occupancy"]
+
+            if aq_val and aq_val <= 50:
+                aq_text = f"{aq_val} AQI  (Good)"
+            elif aq_val and aq_val <= 100:
+                aq_text = f"{aq_val} AQI  (Moderate)"
+            elif aq_val:
+                aq_text = f"{aq_val} AQI  (Poor)"
+            else:
+                aq_text = "No data"
+
+            tooltip_win = tk.Toplevel(card)
+            tooltip_win.wm_overrideredirect(True)
+            tooltip_win.configure(bg="#1e293b")
+            tooltip_win.attributes("-topmost", True)
+
+            x = event.widget.winfo_rootx() + 20
+            y = event.widget.winfo_rooty() + 20
+            tooltip_win.geometry(f"+{x}+{y}")
+
+            tk.Label(
+                tooltip_win,
+                text=bs["bar_name"],
+                font=("Helvetica", 11, "bold"),
+                fg="white",
+                bg="#1e293b",
+                padx=12,
+                pady=8
+            ).pack(anchor="w")
+
+            tk.Frame(tooltip_win, bg="#334155", height=1).pack(fill="x", padx=8)
+
+            lines = [
+                ("📍 District", bs["district"]),
+                ("📡 Readings", str(bs["total_readings"])),
+                ("👥 Avg Occ.", f"{occ_pct}% ({_occ_label(occ_pct)})"),
+                ("🌿 Air Quality", aq_text),
+                ("🔥 Peak", peak_occ.title() if peak_occ != "N/A" else "No Data"),
+            ]
+
+            for label, val in lines:
+                row_f = tk.Frame(tooltip_win, bg="#1e293b")
+                row_f.pack(fill="x", padx=12, pady=2)
+
+                tk.Label(
+                    row_f,
+                    text=label,
+                    font=("Helvetica", 9),
+                    fg="#94a3b8",
+                    bg="#1e293b",
+                    width=13,
+                    anchor="w"
+                ).pack(side="left")
+
+                tk.Label(
+                    row_f,
+                    text=val,
+                    font=("Helvetica", 9, "bold"),
+                    fg="white",
+                    bg="#1e293b"
+                ).pack(side="left")
+
+            tk.Frame(tooltip_win, bg="#1e293b", height=6).pack()
+
+        def hide_tooltip(event):
+            nonlocal tooltip_win
+            if tooltip_win:
+                tooltip_win.destroy()
+                tooltip_win = None
+
+        def on_click(event):
+            hide_tooltip(event)
+            self._open_bar_detail_popup(bs)
+
+        for widget in [card, *card.winfo_children()]:
+            widget.bind("<Enter>", show_tooltip)
+            widget.bind("<Leave>", hide_tooltip)
+            widget.bind("<Button-1>", on_click)
+
+    def _open_bar_detail_popup(self, bs: dict):
+        # Full detail popup opened on card click.
+        occ_pct  = bs["avg_occupancy_pct"]
+        aq_val   = bs["avg_air_quality"]
+        peak_occ = bs["peak_occupancy"]
+
+        popup = tk.Toplevel(self)
+        popup.title(bs["bar_name"])
+        popup.geometry("460x420")
+        popup.resizable(False, False)
+        popup.configure(bg=WHITE)
+        popup.grab_set()
+
+        # Header strip
+        hdr = tk.Frame(popup, bg=BLUE, height=70)
+        hdr.pack(fill="x")
+        hdr.pack_propagate(False)
+
+        tk.Label(
+            hdr,
+            text=bs["bar_name"],
+            font=("Helvetica", 17, "bold"),
+            fg=WHITE,
+            bg=BLUE
+        ).pack(side="left", padx=24, pady=18)
+
+        tk.Label(
+            hdr,
+            text=peak_occ.title() if peak_occ != "N/A" else "No Data",
+            font=("Helvetica", 10),
+            fg=WHITE,
+            bg=_occ_color(peak_occ),
+            padx=10,
+            pady=4
+        ).pack(side="right", padx=20, pady=20)
+
+        # Body
+        body = tk.Frame(popup, bg=WHITE)
+        body.pack(fill="both", expand=True, padx=28, pady=20)
+
+        if aq_val and aq_val <= 50:
+            aq_text  = f"{aq_val} AQI  (Good)"
+            aq_color = "#38a169"
+        elif aq_val and aq_val <= 100:
+            aq_text  = f"{aq_val} AQI  (Moderate)"
+            aq_color = "#d69e2e"
+        elif aq_val:
+            aq_text  = f"{aq_val} AQI  (Poor)"
+            aq_color = "#e53e3e"
+        else:
+            aq_text  = "No data"
+            aq_color = TEXT_MUTED
+
+        occ_fill_color = BLUE if occ_pct <= 60 else "#fb923c" if occ_pct <= 80 else "#ef4444"
+
+        fields = [
+            ("🗺️  District", bs["district"], None, None),
+            ("📡  Total Readings",str(bs["total_readings"]), None, None),
+            ("👥  Avg Occupancy", f"{occ_pct}%  ({_occ_label(occ_pct)})", occ_pct / 100, occ_fill_color),
+            ("🌿  Avg Air Quality", aq_text, min(aq_val or 0, 200) / 200, aq_color),
+            ("🔥  Peak Occupancy", peak_occ.title() if peak_occ != "N/A" else "No Data", None, None),
+        ]
+
+        for label_text, value_text, fill_ratio, fill_color in fields:
+            lbl_row = tk.Frame(body, bg=WHITE)
+            lbl_row.pack(fill="x", pady=(6, 0))
+
+            tk.Label(
+                lbl_row,
+                text=label_text,
+                font=("Helvetica", 11, "bold"),
+                fg=TEXT_MID,
+                bg=WHITE,
+                anchor="w",
+                width=18
+            ).pack(side="left")
+
+            tk.Label(
+                lbl_row,
+                text=value_text,
+                font=("Helvetica", 11),
+                fg=TEXT_DARK,
+                bg=WHITE
+            ).pack(side="left", padx=(6, 0))
+
+            if fill_ratio is not None:
+                bar_bg = tk.Frame(body, bg="#e2e8f0", height=6)
+                bar_bg.pack(fill="x", pady=(3, 0))
+                bar_bg.pack_propagate(False)
+                tk.Frame(bar_bg, bg=fill_color, height=6).place(
+                    relwidth=min(fill_ratio, 1.0), relheight=1
+                )
+
+        # Close button
+        ctk.CTkButton(
+            popup,
+            text="Close",
+            fg_color="#e2e8f0",
+            hover_color="#cbd5e0",
+            text_color=TEXT_DARK,
+            corner_radius=8,
+            height=38,
+            font=("Helvetica", 12),
+            command=popup.destroy
+        ).pack(fill="x", padx=28, pady=(0, 20))
+
+
+    #  Shared metric row helper 
     @staticmethod
     def _metric_row(parent, title, value_text, fill_ratio, fill_color):
         row = tk.Frame(parent, bg=WHITE)
         row.pack(fill="x", padx=16, pady=(0, 2))
 
-        tk.Label(
-            row,
-            text=title,
-            font=("Helvetica", 10, "bold"),
-            fg=TEXT_DARK,
-            bg=WHITE
-        ).pack(side="left")
-
-        tk.Label(
-            row,
-            text=value_text,
-            font=("Helvetica", 10),
-            fg=TEXT_MUTED,
-            bg=WHITE
-        ).pack(side="right")
+        tk.Label(row, text=title,      font=("Helvetica", 10, "bold"), fg=TEXT_DARK,  bg=WHITE).pack(side="left")
+        tk.Label(row, text=value_text, font=("Helvetica", 10),         fg=TEXT_MUTED, bg=WHITE).pack(side="right")
 
         bar_bg = tk.Frame(parent, bg="#e2e8f0", height=6)
         bar_bg.pack(fill="x", padx=16, pady=(2, 6))
@@ -529,6 +616,5 @@ class ReportView(tk.Frame):
 
         if fill_ratio > 0:
             tk.Frame(bar_bg, bg=fill_color, height=6).place(
-                relwidth=min(fill_ratio, 1.0),
-                relheight=1
+                relwidth=min(fill_ratio, 1.0), relheight=1
             )
