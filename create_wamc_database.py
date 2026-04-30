@@ -2455,7 +2455,7 @@ INSERT INTO adc_readings (sensor_id, sensor_type, adc_value, timestamp) VALUES
 ('5', 'ldr', 258, '2026-04-25 00:00:00'),
 ('5', 'ldr', 160, '2026-04-25 01:00:00'),
 ('5', 'ldr', 435, '2026-04-25 02:00:00'),
-('5', 'ldr', 697, '2026-04-25 03:00:00')
+('5', 'ldr', 697, '2026-04-25 03:00:00');
 """
 
 
@@ -2472,9 +2472,19 @@ def create_database():
 
         cursor = connection.cursor()
 
+        # Execute main database schema and seed data
         queries = SQL_SCRIPT.split(";")
 
         for query in queries:
+            query = query.strip()
+
+            if query:
+                cursor.execute(query)
+
+        # Execute City Council report seed data
+        cc_queries = CC_REPORT_DATA_SCRIPT.split(";")
+
+        for query in cc_queries:
             query = query.strip()
 
             if query:
