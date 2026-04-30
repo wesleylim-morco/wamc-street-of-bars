@@ -1,6 +1,8 @@
+import io
 import tkinter as tk
 import customtkinter as ctk
 from Views.BaseView import BaseView
+from PIL import Image, ImageTk
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -24,16 +26,12 @@ class BarOwnerView(BaseView):
 
     def _setup_scroll(self):
         """Replace main_container content area with a scrollable canvas."""
-        # Destroy old scroll widgets if they exist
         if self._scroll_canvas:
             self._scroll_canvas.destroy()
         if self._scrollbar:
             self._scrollbar.destroy()
 
-        # Create canvas + scrollbar inside main_container's parent
         container = self.main_container.master
-
-        # Hide the original main_container
         self.main_container.pack_forget()
 
         self._scrollbar = tk.Scrollbar(container, orient="vertical", cursor="arrow")
@@ -54,13 +52,11 @@ class BarOwnerView(BaseView):
             (0, 0), window=self._scroll_frame, anchor="nw"
         )
 
-        # Update scroll region when content changes size
         def on_frame_configure(event):
             self._scroll_canvas.configure(
                 scrollregion=self._scroll_canvas.bbox("all")
             )
 
-        # Stretch inner frame to canvas width
         def on_canvas_configure(event):
             self._scroll_canvas.itemconfig(
                 self._canvas_window, width=event.width
@@ -69,14 +65,10 @@ class BarOwnerView(BaseView):
         self._scroll_frame.bind("<Configure>", on_frame_configure)
         self._scroll_canvas.bind("<Configure>", on_canvas_configure)
 
-        # Mouse wheel scrolling (Mac + Windows/Linux)
-        def on_mousewheel(event):
-            self._scroll_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        self._scroll_canvas.bind_all("<MouseWheel>", lambda e: self._scroll_canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
+        self._scroll_canvas.bind_all("<Button-4>", lambda e: self._scroll_canvas.yview_scroll(-1, "units"))
+        self._scroll_canvas.bind_all("<Button-5>", lambda e: self._scroll_canvas.yview_scroll(1, "units"))
 
-        def on_mousewheel_mac(event):
-            self._scroll_canvas.yview_scroll(int(-1 * event.delta), "units")
-
-        # Point main_container to the scrollable frame so build_dashboard() works unchanged
         self.main_container = self._scroll_frame
 
     def on_show(self):
@@ -123,6 +115,7 @@ class BarOwnerView(BaseView):
             capacity = bar.get("capacity") or 160
             occupancy = sensor_data.get("occupancy", "empty")
             people_count = sensor_data.get("people_count", 0)
+            image_blob = sensor_data.get("image_blob", None)  # ← NEW
 
             bar_header = tk.Frame(self.main_container, bg="#f0f4f8")
             bar_header.pack(fill="x", pady=(0, 8))
@@ -151,7 +144,7 @@ class BarOwnerView(BaseView):
 
             self.build_light_card(grid, lux_value)
             self.build_air_card(grid, aqi_value)
-            self.build_crowd_card(grid, people_count, capacity, occupancy)
+            self.build_crowd_card(grid, people_count, capacity, occupancy, image_blob, bar["name"])  # ← NEW
 
             tk.Frame(
                 self.main_container,
@@ -305,7 +298,8 @@ class BarOwnerView(BaseView):
         tk.Frame(card, bg="white", height=8).pack()
 
     def build_crowd_card(self, parent, people_count: int = 0,
-                         capacity: int = 160, occupancy: str = "empty"):
+                         capacity: int = 160, occupancy: str = "empty",
+                         image_blob: bytes = None, bar_name: str = ""):  # ← NEW params
         card = ctk.CTkFrame(
             parent,
             fg_color="white",
@@ -380,12 +374,114 @@ class BarOwnerView(BaseView):
                  fg="#718096", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=16, pady=(0, 8))
 
-        cam_frame = tk.Frame(card, bg="#f0f4f8", height=80)
+        # Clickable camera feed area ← CHANGED from static placeholder
+        cam_frame = tk.Frame(card, bg="#edf2f7", height=80, cursor="hand2")
         cam_frame.pack(fill="x", padx=16, pady=(4, 16))
         cam_frame.pack_propagate(False)
-        tk.Label(cam_frame, text="📷  Camera feed loading...",
-                 fg="#a0aec0", bg="#f0f4f8",
-                 font=("Helvetica", 11)).place(relx=0.5, rely=0.5, anchor="center")
+
+        cam_label = tk.Label(
+            cam_frame,
+            text="🎥  Click to view camera feed",
+            fg="#378ADD", bg="#edf2f7",
+            font=("Helvetica", 11)
+        )
+        cam_label.place(relx=0.5, rely=0.5, anchor="center")
+
+        cam_frame.bind("<Button-1>", lambda e: self.open_camera_modal(bar_name, image_blob, people_count, occupancy))
+        cam_label.bind("<Button-1>", lambda e: self.open_camera_modal(bar_name, image_blob, people_count, occupancy))
+
+    def open_camera_modal(self, bar_name: str, image_blob: bytes, people_count: int, occupancy: str):
+        modal = tk.Toplevel(self)
+        modal.title(f"{bar_name} — Camera Feed")
+        modal.geometry("520x420")
+        modal.resizable(False, False)
+        modal.configure(bg="white")
+        modal.grab_set()
+
+        # Header
+        header = tk.Frame(modal, bg="white")
+        header.pack(fill="x", padx=20, pady=(16, 0))
+
+        tk.Label(
+            header,
+            text=f"{bar_name} — Camera Feed",
+            fg="#2d3748", bg="white",
+            font=("Helvetica", 13, "bold")
+        ).pack(side="left")
+
+        tk.Button(
+            header,
+            text="✕",
+            fg="#718096", bg="white",
+            font=("Helvetica", 12),
+            bd=0, cursor="hand2",
+            command=modal.destroy
+        ).pack(side="right")
+
+        tk.Label(
+            modal,
+            text="Outdoor seating area",
+            fg="#a0aec0", bg="white",
+            font=("Helvetica", 10)
+        ).pack(anchor="w", padx=20, pady=(2, 12))
+
+        # Image area
+        img_frame = tk.Frame(modal, bg="#f0f4f8", width=480, height=260)
+        img_frame.pack(padx=20)
+        img_frame.pack_propagate(False)
+
+        if image_blob:
+            try:
+                img = Image.open(io.BytesIO(image_blob))
+                img.thumbnail((480, 260))
+                photo = ImageTk.PhotoImage(img)
+                lbl = tk.Label(img_frame, image=photo, bg="#f0f4f8")
+                lbl.image = photo  # keep reference so it doesn't get garbage collected
+                lbl.place(relx=0.5, rely=0.5, anchor="center")
+            except Exception as e:
+                print(f"Error loading image blob: {e}")
+                tk.Label(
+                    img_frame,
+                    text="⚠️  Could not load image",
+                    fg="#a0aec0", bg="#f0f4f8",
+                    font=("Helvetica", 11)
+                ).place(relx=0.5, rely=0.5, anchor="center")
+        else:
+            tk.Label(
+                img_frame,
+                text="📷  No camera image available",
+                fg="#a0aec0", bg="#f0f4f8",
+                font=("Helvetica", 11)
+            ).place(relx=0.5, rely=0.5, anchor="center")
+
+        # Footer
+        footer = tk.Frame(modal, bg="white")
+        footer.pack(fill="x", padx=20, pady=(12, 16))
+
+        dot_canvas = tk.Canvas(footer, width=8, height=8, bg="white", highlightthickness=0)
+        dot_canvas.pack(side="left", padx=(0, 6))
+        dot_canvas.create_oval(1, 1, 7, 7, fill="#639922", outline="")
+
+        tk.Label(footer, text="Feed active",
+                 fg="#718096", bg="white",
+                 font=("Helvetica", 10)).pack(side="left")
+
+        occupancy_colors = {
+            "empty": ("#27500A", "#EAF3DE"),
+            "quiet": ("#27500A", "#EAF3DE"),
+            "moderate": ("#633806", "#FAEEDA"),
+            "busy": ("#791F1F", "#FCEBEB"),
+            "packed": ("#791F1F", "#FCEBEB"),
+        }
+        badge_fg, badge_bg = occupancy_colors.get(occupancy, ("#718096", "#f0f4f8"))
+
+        tk.Label(
+            footer,
+            text=f"{people_count} people · {occupancy.title()}",
+            fg=badge_fg, bg=badge_bg,
+            font=("Helvetica", 11, "bold"),
+            padx=8, pady=3
+        ).pack(side="right")
 
     def build_info_card(self):
         card = ctk.CTkFrame(
