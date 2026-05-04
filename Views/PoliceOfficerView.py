@@ -1,5 +1,6 @@
 import tkinter as tk
 import customtkinter as ctk
+import os
 from Views.BaseView import BaseView
 
 
@@ -12,7 +13,7 @@ class PoliceOfficerView(BaseView):
         self.sub_role_label.config(text="Smart City")
         self.role_label.config(text="Police Surveillance")
         self.subtitle_label.config(
-            text="Camera frame inventory, alert triage, and quick actions for Street of Bars"
+            text="Camera frame inventory, recent captures, and quick actions for Street of Bars"
         )
 
     def on_show(self):
@@ -31,6 +32,7 @@ class PoliceOfficerView(BaseView):
             self.build_assignment_warning()
             return
 
+        self.police_cameras = self.controller.get_police_cameras()
         self.build_stats_row()
         self.build_content_row()
 
@@ -54,7 +56,7 @@ class PoliceOfficerView(BaseView):
 
         tk.Label(
             warning_card,
-            text="Camera frames, alerts, and bar details are hidden until this officer is assigned to a station district.",
+            text="Camera frames, recent captures, and bar details are hidden until this officer is assigned to a station district.",
             fg="#718096",
             bg="white",
             font=("Helvetica", 11),
@@ -66,15 +68,31 @@ class PoliceOfficerView(BaseView):
         stats_row = tk.Frame(self.dashboard_wrap, bg="#f0f4f8")
         stats_row.pack(fill="x", pady=(0, 20))
 
-        stats = self.controller.get_police_stats()
-
         self.create_stat_card(
-            stats_row, "Active Cameras", str(stats.get("active_cameras", 0))
+            stats_row, "Active Cameras", str(self.count_active_cameras())
         ).pack(side="left", fill="x", expand=True, padx=(0, 10))
 
         self.create_stat_card(
-            stats_row, "Open Alerts", "0"
+            stats_row, "Recent Captures", str(len(self.get_recent_captures()))
         ).pack(side="left", fill="x", expand=True, padx=10)
+
+    def count_active_cameras(self):
+        return sum(
+            1 for camera in getattr(self, "police_cameras", [])
+            if (camera.get("status") or "").lower() == "live"
+        )
+
+    def get_recent_captures(self):
+        captures = [
+            camera for camera in getattr(self, "police_cameras", [])
+            if camera.get("image_ref")
+        ]
+
+        return sorted(
+            captures,
+            key=lambda camera: str(camera.get("timestamp") or ""),
+            reverse=True
+        )
 
     def create_stat_card(self, parent, title, value):
         card = ctk.CTkFrame(
@@ -115,7 +133,7 @@ class PoliceOfficerView(BaseView):
         right_side.pack_propagate(False)
 
         self.build_camera_section(left_side)
-        self.build_alerts_section(right_side)
+        self.build_recent_captures_section(right_side)
 
     def build_camera_section(self, parent):
         camera_card = ctk.CTkFrame(
@@ -135,7 +153,6 @@ class PoliceOfficerView(BaseView):
             font=("Helvetica", 14, "bold")
         ).pack(anchor="w", padx=15, pady=(15, 10))
 
-        self.police_cameras = self.controller.get_police_cameras()
         self.selected_camera_bar = tk.StringVar(value="All Bars")
 
         if not self.police_cameras:
@@ -466,33 +483,70 @@ class PoliceOfficerView(BaseView):
             justify="left"
         ).pack(side="left", fill="x", expand=True)
 
-    def build_alerts_section(self, parent):
-        alerts_card = ctk.CTkFrame(
+    def build_recent_captures_section(self, parent):
+        captures_card = ctk.CTkFrame(
             parent,
             fg_color="white",
             corner_radius=12,
             border_width=1,
             border_color="#e2e8f0"
         )
-        alerts_card.pack(fill="both", expand=True)
+        captures_card.pack(fill="both", expand=True)
 
         tk.Label(
-            alerts_card,
-            text="Active Alerts",
+            captures_card,
+            text="Recent Captures",
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 14, "bold")
         ).pack(anchor="w", padx=15, pady=(15, 10))
 
-        tk.Label(
-            alerts_card,
-            text="No active alerts",
-            fg="#718096",
-            bg="white",
-            font=("Helvetica", 11)
-        ).pack(anchor="w", padx=15, pady=10)
+        captures = self.get_recent_captures()
+        if not captures:
+            tk.Label(
+                captures_card,
+                text="No recent captures",
+                fg="#718096",
+                bg="white",
+                font=("Helvetica", 11)
+            ).pack(anchor="w", padx=15, pady=10)
+            return
 
-    def create_alert_item(self, parent, title, source):
+        scroll_wrap = tk.Frame(captures_card, bg="white")
+        scroll_wrap.pack(fill="both", expand=True, padx=15, pady=(0, 15))
+
+        self.capture_canvas = tk.Canvas(scroll_wrap, bg="white", highlightthickness=0)
+        self.capture_canvas.pack(side="left", fill="both", expand=True)
+
+        self.capture_scrollbar = tk.Scrollbar(
+            scroll_wrap,
+            orient="vertical",
+            command=self.capture_canvas.yview
+        )
+        self.capture_scrollbar.pack(side="right", fill="y")
+
+        self.capture_canvas.configure(yscrollcommand=self.capture_scrollbar.set)
+
+        self.capture_list_frame = tk.Frame(self.capture_canvas, bg="white")
+        self.capture_window = self.capture_canvas.create_window(
+            (0, 0),
+            window=self.capture_list_frame,
+            anchor="nw"
+        )
+
+        self.capture_list_frame.bind("<Configure>", self._on_capture_frame_configure)
+        self.capture_canvas.bind("<Configure>", self._on_capture_canvas_configure)
+
+        for camera in captures:
+            self.create_capture_item(self.capture_list_frame, camera)
+
+    def _on_capture_frame_configure(self, _event):
+        self.capture_canvas.configure(scrollregion=self.capture_canvas.bbox("all"))
+
+    def _on_capture_canvas_configure(self, event):
+        self.capture_canvas.itemconfig(self.capture_window, width=event.width)
+
+    def create_capture_item(self, parent, camera):
         item = ctk.CTkFrame(
             parent,
             fg_color="#f7fafc",
@@ -500,20 +554,187 @@ class PoliceOfficerView(BaseView):
             border_width=1,
             border_color="#e2e8f0"
         )
-        item.pack(fill="x", padx=15, pady=6)
+        item.pack(fill="x", pady=(0, 10))
+        item.bind("<Button-1>", lambda _event, cam=camera: self.open_capture_preview(cam))
 
-        tk.Label(
+        title_label = tk.Label(
             item,
-            text=title,
+            text=camera.get("bar_name") or "Unknown bar",
             fg="#2d3748",
             bg="#f7fafc",
-            font=("Helvetica", 11, "bold")
-        ).pack(anchor="w", padx=10, pady=(10, 2))
+            font=("Helvetica", 11, "bold"),
+            cursor="hand2"
+        )
+        title_label.pack(anchor="w", padx=10, pady=(10, 2))
+        title_label.bind("<Button-1>", lambda _event, cam=camera: self.open_capture_preview(cam))
 
-        tk.Label(
+        district = camera.get("district") or "Unknown district"
+        location = camera.get("location") or "No camera location"
+        image_ref = camera.get("image_ref") or "No image reference"
+
+        meta_label = tk.Label(
             item,
-            text=source,
+            text=f"{district} • {camera.get('name') or 'Camera'} • {location}",
             fg="#718096",
             bg="#f7fafc",
-            font=("Helvetica", 10)
-        ).pack(anchor="w", padx=10, pady=(0, 10))
+            font=("Helvetica", 10),
+            cursor="hand2"
+        )
+        meta_label.pack(anchor="w", padx=10, pady=(0, 4))
+        meta_label.bind("<Button-1>", lambda _event, cam=camera: self.open_capture_preview(cam))
+
+        image_label = tk.Label(
+            item,
+            text=image_ref,
+            fg="#2d3748",
+            bg="#f7fafc",
+            font=("Helvetica", 10, "bold"),
+            wraplength=250,
+            justify="left",
+            cursor="hand2"
+        )
+        image_label.pack(anchor="w", padx=10, pady=(0, 4))
+        image_label.bind("<Button-1>", lambda _event, cam=camera: self.open_capture_preview(cam))
+
+        timestamp = camera.get("timestamp")
+        if timestamp:
+            timestamp_label = tk.Label(
+                item,
+                text=f"Captured: {timestamp}",
+                fg="#718096",
+                bg="#f7fafc",
+                font=("Helvetica", 10),
+                cursor="hand2"
+            )
+            timestamp_label.pack(anchor="w", padx=10, pady=(0, 8))
+            timestamp_label.bind("<Button-1>", lambda _event, cam=camera: self.open_capture_preview(cam))
+
+        ctk.CTkButton(
+            item,
+            text="Preview",
+            command=lambda cam=camera: self.open_capture_preview(cam),
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            width=90,
+            height=28
+        ).pack(anchor="e", padx=10, pady=(0, 10))
+
+    def resolve_capture_image_path(self, image_ref):
+        if not image_ref:
+            return None
+
+        candidates = [
+            image_ref,
+            os.path.join(os.getcwd(), image_ref),
+            os.path.join(os.getcwd(), "Images", image_ref),
+            os.path.join(os.getcwd(), "tmp", image_ref),
+        ]
+
+        for candidate in candidates:
+            if os.path.isfile(candidate):
+                return candidate
+
+        return None
+
+    def open_capture_preview(self, camera):
+        image_ref = camera.get("image_ref") or "No image reference"
+        title = camera.get("bar_name") or "Capture Preview"
+        district = camera.get("district") or "Unknown district"
+        location = camera.get("location") or "No camera location"
+        timestamp = camera.get("timestamp")
+
+        preview_window = ctk.CTkToplevel(self)
+        preview_window.title(f"{title} Capture")
+        preview_window.geometry("640x560")
+        preview_window.configure(fg_color="#f0f4f8")
+        preview_window.transient(self.winfo_toplevel())
+        preview_window.grab_set()
+
+        card = ctk.CTkFrame(
+            preview_window,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0"
+        )
+        card.pack(fill="both", expand=True, padx=18, pady=18)
+
+        tk.Label(
+            card,
+            text=title,
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 18, "bold")
+        ).pack(anchor="w", padx=18, pady=(18, 2))
+
+        details = f"{district} • {camera.get('name') or 'Camera'} • {location}"
+        tk.Label(
+            card,
+            text=details,
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 11)
+        ).pack(anchor="w", padx=18, pady=(0, 4))
+
+        if timestamp:
+            tk.Label(
+                card,
+                text=f"Captured: {timestamp}",
+                fg="#718096",
+                bg="white",
+                font=("Helvetica", 10)
+            ).pack(anchor="w", padx=18, pady=(0, 12))
+
+        preview_frame = tk.Frame(card, bg="#0f172a", height=360)
+        preview_frame.pack(fill="both", expand=True, padx=18, pady=(0, 12))
+        preview_frame.pack_propagate(False)
+
+        image_path = self.resolve_capture_image_path(image_ref)
+        if image_path:
+            try:
+                from PIL import Image, ImageTk
+
+                image = Image.open(image_path)
+                image.thumbnail((560, 340))
+                preview_window.capture_photo = ImageTk.PhotoImage(image)
+
+                tk.Label(
+                    preview_frame,
+                    image=preview_window.capture_photo,
+                    bg="#0f172a"
+                ).pack(expand=True)
+            except Exception:
+                self.show_missing_capture(preview_frame, image_ref)
+        else:
+            self.show_missing_capture(preview_frame, image_ref)
+
+        tk.Label(
+            card,
+            text=image_ref,
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 10, "bold"),
+            wraplength=560,
+            justify="left"
+        ).pack(anchor="w", padx=18, pady=(0, 12))
+
+        ctk.CTkButton(
+            card,
+            text="Close",
+            command=preview_window.destroy,
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            width=120,
+            height=36
+        ).pack(anchor="e", padx=18, pady=(0, 18))
+
+    def show_missing_capture(self, parent, image_ref):
+        tk.Label(
+            parent,
+            text=f"Image file not found\n{image_ref}",
+            fg="white",
+            bg="#0f172a",
+            font=("Helvetica", 16, "bold"),
+            justify="center",
+            wraplength=420
+        ).pack(expand=True)
