@@ -5,24 +5,33 @@ import cv2
 import numpy as np
 from PIL import Image, ImageTk
 import threading
+import mysql.connector
 
 
 class ESP32CamViewer:
     def __init__(self, root):
         self.root = root
-        self.root.title("ESP32-CAM Live Viewer")
-        self.root.geometry("850x650")
+        self.root.title("ESP32-CAM Live Viewer + Sensor Data")
+        self.root.geometry("900x760")
 
         self.running = False
         self.thread = None
         self.latest_frame = None
+
+        # MySQL settings
+        self.db_config = {
+            "host": "localhost",
+            "port": 3307,
+            "user": "root",
+            "password": "",
+            "database": "esp32_database"
+        }
 
         tk.Label(root, text="ESP32-CAM Stream URL:").pack(pady=5)
 
         self.url_entry = tk.Entry(root, width=70)
         self.url_entry.pack(pady=5)
 
-        # Use your ESP32-CAM IP here
         self.url_entry.insert(0, "http://192.168.68.168:81/stream")
 
         button_frame = tk.Frame(root)
@@ -50,7 +59,56 @@ class ESP32CamViewer:
         self.status_label = tk.Label(root, text="Status: Not connected")
         self.status_label.pack(pady=5)
 
+        # Sensor data section
+        sensor_frame = tk.LabelFrame(
+            root,
+            text="Latest ESP32 Sensor Data",
+            padx=12,
+            pady=12
+        )
+        sensor_frame.pack(fill="x", padx=10, pady=10)
+
+        self.pot_label = tk.Label(
+            sensor_frame,
+            text="Potentiometer: -- %",
+            font=("Helvetica", 12)
+        )
+        self.pot_label.grid(row=0, column=0, padx=20, pady=5, sticky="w")
+
+        self.light_label = tk.Label(
+            sensor_frame,
+            text="Light: -- %",
+            font=("Helvetica", 12)
+        )
+        self.light_label.grid(row=0, column=1, padx=20, pady=5, sticky="w")
+
+        self.distance_label = tk.Label(
+            sensor_frame,
+            text="Distance: -- cm",
+            font=("Helvetica", 12)
+        )
+        self.distance_label.grid(row=0, column=2, padx=20, pady=5, sticky="w")
+
+        self.time_label = tk.Label(
+            sensor_frame,
+            text="Last update: --",
+            font=("Helvetica", 10),
+            fg="gray"
+        )
+        self.time_label.grid(row=1, column=0, columnspan=3, padx=20, pady=5, sticky="w")
+
+        self.db_status_label = tk.Label(
+            sensor_frame,
+            text="Database: Not loaded",
+            font=("Helvetica", 10),
+            fg="gray"
+        )
+        self.db_status_label.grid(row=2, column=0, columnspan=3, padx=20, pady=5, sticky="w")
+
         self.root.protocol("WM_DELETE_WINDOW", self.close_app)
+
+        # Start loading sensor data automatically
+        self.load_sensor_data()
 
     def start_stream(self):
         if self.running:
@@ -110,7 +168,7 @@ class ESP32CamViewer:
                         self.latest_frame = frame
 
         except requests.exceptions.RequestException as e:
-            self.status_label.config(text=f"Status: Connection failed")
+            self.status_label.config(text="Status: Connection failed")
             print("Stream error:", e)
             self.running = False
 
@@ -127,8 +185,63 @@ class ESP32CamViewer:
         if self.running:
             self.root.after(30, self.update_gui)
 
+    def load_sensor_data(self):
+        try:
+            conn = mysql.connector.connect(**self.db_config)
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT sensor_value, light_value, distance_cm, created_at
+                FROM sensor_data
+                ORDER BY created_at DESC
+                LIMIT 1
+            """)
+
+            row = cursor.fetchone()
+
+            cursor.close()
+            conn.close()
+
+            if row:
+                self.pot_label.config(
+                    text=f"Potentiometer: {row['sensor_value']} %"
+                )
+
+                self.light_label.config(
+                    text=f"Light: {row['light_value']} %"
+                )
+
+                self.distance_label.config(
+                    text=f"Distance: {row['distance_cm']} cm"
+                )
+
+                self.time_label.config(
+                    text=f"Last update: {row['created_at']}"
+                )
+
+                self.db_status_label.config(
+                    text="Database: Connected",
+                    fg="green"
+                )
+            else:
+                self.db_status_label.config(
+                    text="Database: Connected, but no sensor data found",
+                    fg="orange"
+                )
+
+        except mysql.connector.Error as e:
+            self.db_status_label.config(
+                text="Database: Connection failed",
+                fg="red"
+            )
+            print("Database error:", e)
+
+        # Reload sensor data every 5 seconds
+        self.root.after(5000, self.load_sensor_data)
+
     def stop_stream(self):
         self.running = False
+        self.latest_frame = None
         self.video_label.config(image="")
         self.status_label.config(text="Status: Stopped")
 
