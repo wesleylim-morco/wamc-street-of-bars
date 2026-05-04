@@ -3,6 +3,10 @@ import tkinter as tk
 import customtkinter as ctk
 from Views.BaseView import BaseView
 from PIL import Image, ImageTk
+import threading
+import requests
+import cv2
+import numpy as np
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -398,6 +402,12 @@ class BarOwnerView(BaseView):
         modal.configure(bg="white")
         modal.grab_set()
 
+        # Change this to your ESP32-CAM stream URL
+        stream_url = "http://192.168.68.168:81/stream"
+
+        running = {"active": True}
+        latest_frame = {"frame": None}
+
         # Header
         header = tk.Frame(modal, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 0))
@@ -409,13 +419,17 @@ class BarOwnerView(BaseView):
             font=("Helvetica", 13, "bold")
         ).pack(side="left")
 
+        def close_modal():
+            running["active"] = False
+            modal.destroy()
+
         tk.Button(
             header,
             text="✕",
             fg="#718096", bg="white",
             font=("Helvetica", 12),
             bd=0, cursor="hand2",
-            command=modal.destroy
+            command=close_modal
         ).pack(side="right")
 
         tk.Label(
@@ -425,34 +439,74 @@ class BarOwnerView(BaseView):
             font=("Helvetica", 10)
         ).pack(anchor="w", padx=20, pady=(2, 12))
 
-        # Image area
+        # Live stream area
         img_frame = tk.Frame(modal, bg="#f0f4f8", width=480, height=260)
         img_frame.pack(padx=20)
         img_frame.pack_propagate(False)
 
-        if image_blob:
+        stream_label = tk.Label(
+            img_frame,
+            text="Connecting to camera...",
+            fg="#a0aec0",
+            bg="#f0f4f8",
+            font=("Helvetica", 11)
+        )
+        stream_label.place(relx=0.5, rely=0.5, anchor="center")
+
+        def read_stream():
             try:
-                img = Image.open(io.BytesIO(image_blob))
-                img.thumbnail((480, 260))
-                photo = ImageTk.PhotoImage(img)
-                lbl = tk.Label(img_frame, image=photo, bg="#f0f4f8")
-                lbl.image = photo  # keep reference so it doesn't get garbage collected
-                lbl.place(relx=0.5, rely=0.5, anchor="center")
+                response = requests.get(stream_url, stream=True, timeout=10)
+
+                if response.status_code != 200:
+                    print(f"Camera stream HTTP error: {response.status_code}")
+                    running["active"] = False
+                    return
+
+                bytes_data = b""
+
+                for chunk in response.iter_content(chunk_size=1024):
+                    if not running["active"]:
+                        break
+
+                    bytes_data += chunk
+
+                    start = bytes_data.find(b"\xff\xd8")
+                    end = bytes_data.find(b"\xff\xd9")
+
+                    if start != -1 and end != -1:
+                        jpg = bytes_data[start:end + 2]
+                        bytes_data = bytes_data[end + 2:]
+
+                        img_array = np.frombuffer(jpg, dtype=np.uint8)
+                        frame = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+
+                        if frame is not None:
+                            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                            latest_frame["frame"] = frame
+
             except Exception as e:
-                print(f"Error loading image blob: {e}")
-                tk.Label(
-                    img_frame,
-                    text="⚠️  Could not load image",
-                    fg="#a0aec0", bg="#f0f4f8",
-                    font=("Helvetica", 11)
-                ).place(relx=0.5, rely=0.5, anchor="center")
-        else:
-            tk.Label(
-                img_frame,
-                text="📷  No camera image available",
-                fg="#a0aec0", bg="#f0f4f8",
-                font=("Helvetica", 11)
-            ).place(relx=0.5, rely=0.5, anchor="center")
+                print(f"Camera stream error: {e}")
+                running["active"] = False
+
+        def update_stream_image():
+            if not running["active"]:
+                return
+
+            frame = latest_frame["frame"]
+
+            if frame is not None:
+                frame = cv2.resize(frame, (480, 260))
+                img = Image.fromarray(frame)
+                photo = ImageTk.PhotoImage(img)
+
+                stream_label.config(image=photo, text="")
+                stream_label.image = photo
+
+            modal.after(30, update_stream_image)
+
+        thread = threading.Thread(target=read_stream, daemon=True)
+        thread.start()
+        update_stream_image()
 
         # Footer
         footer = tk.Frame(modal, bg="white")
@@ -462,9 +516,12 @@ class BarOwnerView(BaseView):
         dot_canvas.pack(side="left", padx=(0, 6))
         dot_canvas.create_oval(1, 1, 7, 7, fill="#639922", outline="")
 
-        tk.Label(footer, text="Feed active",
-                 fg="#718096", bg="white",
-                 font=("Helvetica", 10)).pack(side="left")
+        tk.Label(
+            footer,
+            text="Feed active",
+            fg="#718096", bg="white",
+            font=("Helvetica", 10)
+        ).pack(side="left")
 
         occupancy_colors = {
             "empty": ("#27500A", "#EAF3DE"),
@@ -473,7 +530,11 @@ class BarOwnerView(BaseView):
             "busy": ("#791F1F", "#FCEBEB"),
             "packed": ("#791F1F", "#FCEBEB"),
         }
-        badge_fg, badge_bg = occupancy_colors.get(occupancy, ("#718096", "#f0f4f8"))
+
+        badge_fg, badge_bg = occupancy_colors.get(
+            occupancy,
+            ("#718096", "#f0f4f8")
+        )
 
         tk.Label(
             footer,
@@ -482,6 +543,8 @@ class BarOwnerView(BaseView):
             font=("Helvetica", 11, "bold"),
             padx=8, pady=3
         ).pack(side="right")
+
+        modal.protocol("WM_DELETE_WINDOW", close_modal)
 
     def build_info_card(self):
         card = ctk.CTkFrame(
