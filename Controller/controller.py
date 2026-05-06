@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from Model.model import Model
+from Model.police_model import PoliceModel
 
 from Views.LoginView import LoginView
 from Views.RegisterView import RegisterView
@@ -137,6 +138,7 @@ class Controller:
         self.root = root
         self.container = container
         self.model = Model()
+        self.police_model = PoliceModel()
 
         self.nav = NavigationController(self)
         self.auth = AuthController(self)
@@ -467,10 +469,13 @@ class Controller:
     # Police
     # --------------------------------------------------
     def get_police_stats(self) -> dict:
-        return self.model.get_police_stats()
+        return self.police_model.get_stats()
 
-    def get_police_cameras(self) -> list[dict]:
-        return self.model.get_police_cameras()
+    def get_police_bars_by_district(self) -> list[dict]:
+        return self.police_model.get_bars_by_district()
 
     def get_active_alerts(self) -> list[dict]:
         return self.model.get_active_alerts()
+
+    def get_police_cameras(self) -> list[dict]:
+        return self.model.get_police_cameras()
