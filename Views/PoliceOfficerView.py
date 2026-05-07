@@ -1,5 +1,7 @@
+import io
 import tkinter as tk
 import customtkinter as ctk
+from tkinter import messagebox
 from Views.BaseView import BaseView
 from PIL import Image, ImageTk
 
@@ -13,15 +15,21 @@ class PoliceOfficerView(BaseView):
 
         print("Police Officer Loaded")
 
-        self.sub_role_label.config(text="District Monitoring Unit")
-        self.role_label.config(text="Police Officer")
+        self.sub_role_label.config(text="Smart City · Downtown, Old Town")
+        self.role_label.config(text="Police Surveillance")
         self.subtitle_label.config(
-            text="🔒 Live monitoring feed — read only. Data refreshes automatically."
+            text="Camera frame inventory, recent captures, and quick actions for Street of Bars"
         )
 
         self._scroll_canvas = None
         self._scroll_frame = None
         self._scrollbar = None
+
+        # State
+        self._all_cameras = []
+        self._filter_var = tk.StringVar(value="All Bars")
+        self._camera_list_frame = None
+        self._captures_list_frame = None
 
     def _setup_scroll(self):
         if self._scroll_canvas:
@@ -42,7 +50,6 @@ class PoliceOfficerView(BaseView):
             yscrollcommand=self._scrollbar.set
         )
         self._scroll_canvas.pack(side="left", fill="both", expand=True)
-
         self._scrollbar.config(command=self._scroll_canvas.yview)
 
         self._scroll_frame = tk.Frame(self._scroll_canvas, bg="#f0f4f8")
@@ -51,18 +58,13 @@ class PoliceOfficerView(BaseView):
         )
 
         def on_frame_configure(event):
-            self._scroll_canvas.configure(
-                scrollregion=self._scroll_canvas.bbox("all")
-            )
+            self._scroll_canvas.configure(scrollregion=self._scroll_canvas.bbox("all"))
 
         def on_canvas_configure(event):
-            self._scroll_canvas.itemconfig(
-                self._canvas_window, width=event.width
-            )
+            self._scroll_canvas.itemconfig(self._canvas_window, width=event.width)
 
         self._scroll_frame.bind("<Configure>", on_frame_configure)
         self._scroll_canvas.bind("<Configure>", on_canvas_configure)
-
         self._scroll_canvas.bind_all("<MouseWheel>", lambda e: self._scroll_canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
         self._scroll_canvas.bind_all("<Button-4>", lambda e: self._scroll_canvas.yview_scroll(-1, "units"))
         self._scroll_canvas.bind_all("<Button-5>", lambda e: self._scroll_canvas.yview_scroll(1, "units"))
@@ -71,37 +73,33 @@ class PoliceOfficerView(BaseView):
 
     def on_show(self):
         super().on_show()
+        self.update_district_badge()
 
         if self._scroll_canvas is None:
             self._setup_scroll()
 
         self.clear_main()
+        self._all_cameras = self.controller.get_police_all_cameras()
         self.build_dashboard()
 
     def build_dashboard(self):
-        self.build_stats_row()
-        self.build_districts()
+        self._build_stats_row()
+        self._build_two_panel()
 
-    def build_stats_row(self):
+    def _build_stats_row(self):
         stats = self.controller.get_police_stats()
 
         row = tk.Frame(self.main_container, bg="#f0f4f8")
-        row.pack(fill="x", pady=(0, 16))
-        for i in range(4):
-            row.columnconfigure(i, weight=1)
+        row.pack(fill="x", pady=(0, 14))
+        row.columnconfigure(0, weight=1)
+        row.columnconfigure(1, weight=1)
 
         cards = [
-            ("Active cameras",    stats.get("active_cameras", 0),      "#378ADD"),
-            ("Open alerts",       stats.get("open_alerts", 0),         "#E24B4A"),
-            ("Districts monitored", stats.get("districts_monitored", 0), "#378ADD"),
-            ("Total bars",        stats.get("total_bars", 0),          "#378ADD"),
+            ("Active Cameras", stats.get("active_cameras", 0), "#378ADD"),
+            ("Recent Captures", stats.get("recent_captures", 0), "#378ADD"),
         ]
 
-        for i, (label, value, accent_color) in enumerate(cards):
-            padx_left  = 0 if i == 0 else 5
-            padx_right = 0 if i == 3 else 5
-
-            # Outer white rounded card
+        for i, (label, value, _) in enumerate(cards):
             card = ctk.CTkFrame(
                 row,
                 fg_color="white",
@@ -109,245 +107,389 @@ class PoliceOfficerView(BaseView):
                 border_width=1,
                 border_color="#e2e8f0"
             )
-            card.grid(row=0, column=i, padx=(padx_left, padx_right), sticky="nsew")
+            card.grid(row=0, column=i, padx=(0 if i == 0 else 6, 0 if i == 1 else 6), sticky="nsew")
 
             inner = tk.Frame(card, bg="white")
-            inner.pack(fill="both", expand=True, padx=(0, 12), pady=12)
+            inner.pack(fill="both", expand=True, padx=16, pady=14)
 
-            # Colored left accent stripe
-            stripe = tk.Frame(inner, bg=accent_color, width=4)
-            stripe.pack(side="left", fill="y", padx=(10, 12))
-            stripe.pack_propagate(False)
+            tk.Label(inner, text=label, fg="#718096", bg="white",
+                     font=("Helvetica", 11)).pack(anchor="w")
+            tk.Label(inner, text=str(value), fg="#2d3748", bg="white",
+                     font=("Helvetica", 22, "bold")).pack(anchor="w")
 
-            text_block = tk.Frame(inner, bg="white")
-            text_block.pack(side="left", fill="both", expand=True)
+    def _build_two_panel(self):
+        panels = tk.Frame(self.main_container, bg="#f0f4f8")
+        panels.pack(fill="both", expand=True)
+        panels.columnconfigure(0, weight=3)
+        panels.columnconfigure(1, weight=2)
 
-            tk.Label(
-                text_block,
-                text=label,
-                fg="#718096", bg="white",
-                font=("Helvetica", 11)
-            ).pack(anchor="w")
+        # Left: Camera Frames
+        left = ctk.CTkFrame(panels, fg_color="white", corner_radius=12,
+                             border_width=1, border_color="#e2e8f0")
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
 
-            value_color = "#E24B4A" if accent_color == "#E24B4A" else "#2d3748"
-            tk.Label(
-                text_block,
-                text=str(value),
-                fg=value_color, bg="white",
-                font=("Helvetica", 22, "bold")
-            ).pack(anchor="w")
+        self._build_camera_panel(left)
 
-    def build_districts(self):
-        districts = self.controller.get_police_bars_by_district()
+        # Right: Recent Captures
+        right = ctk.CTkFrame(panels, fg_color="white", corner_radius=12,
+                              border_width=1, border_color="#e2e8f0")
+        right.grid(row=0, column=1, sticky="nsew")
 
-        if not districts:
-            tk.Label(
-                self.main_container,
-                text="No district data available.",
-                fg="#718096", bg="#f0f4f8",
-                font=("Helvetica", 13)
-            ).pack(anchor="w", pady=20)
+        self._build_captures_panel(right)
+
+    def _build_camera_panel(self, parent):
+        # Header
+        header = tk.Frame(parent, bg="white")
+        header.pack(fill="x", padx=16, pady=(14, 10))
+
+        tk.Label(header, text="Camera Frames", fg="#2d3748", bg="white",
+                 font=("Helvetica", 13, "bold")).pack(side="left")
+
+        # Filter row
+        filter_row = tk.Frame(parent, bg="white")
+        filter_row.pack(fill="x", padx=16, pady=(0, 10))
+
+        tk.Label(filter_row, text="Filter by bar", fg="#4a5568", bg="white",
+                 font=("Helvetica", 10)).pack(side="left", padx=(0, 8))
+
+        # Build bar options
+        bar_names = ["All Bars"] + sorted(set(c["bar_name"] for c in self._all_cameras))
+        self._filter_var.set("All Bars")
+
+        dropdown = ctk.CTkOptionMenu(
+            filter_row,
+            variable=self._filter_var,
+            values=bar_names,
+            fg_color="white",
+            button_color="#e2e8f0",
+            button_hover_color="#cbd5e0",
+            text_color="#2d3748",
+            dropdown_fg_color="white",
+            dropdown_text_color="#2d3748",
+            dropdown_hover_color="#f0f4f8",
+            corner_radius=8,
+            width=180,
+            command=self._on_filter_change
+        )
+        dropdown.pack(side="left")
+
+        view_btn = ctk.CTkButton(
+            filter_row,
+            text="View Details",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=32,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=self._on_view_details
+        )
+        view_btn.pack(side="left", padx=(8, 0))
+
+        tk.Frame(parent, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 6))
+
+        # Scrollable camera list
+        self._camera_list_frame = tk.Frame(parent, bg="white")
+        self._camera_list_frame.pack(fill="both", expand=True, padx=16, pady=(0, 14))
+
+        self._render_camera_list()
+
+    def _on_filter_change(self, value):
+        self._render_camera_list()
+
+    def _render_camera_list(self):
+        for w in self._camera_list_frame.winfo_children():
+            w.destroy()
+
+        selected = self._filter_var.get()
+        cameras = self._all_cameras if selected == "All Bars" else [
+            c for c in self._all_cameras if c["bar_name"] == selected
+        ]
+
+        if not cameras:
+            tk.Label(self._camera_list_frame, text="No cameras found.",
+                     fg="#a0aec0", bg="white", font=("Helvetica", 11)).pack(pady=20)
             return
 
-        for district_data in districts:
-            self.build_district_section(district_data)
+        for cam in cameras:
+            self._build_camera_card(self._camera_list_frame, cam)
 
-    def build_district_section(self, district_data: dict):
-        district_name = district_data["district_name"]
-        bars = district_data["bars"]
+    def _build_camera_card(self, parent, cam: dict):
+        card = tk.Frame(parent, bg="white")
+        card.pack(fill="x", pady=(0, 14))
 
-        section = ctk.CTkFrame(
-            self.main_container,
-            fg_color="white",
-            corner_radius=14,
-            border_width=1,
-            border_color="#e2e8f0"
+        feed_bg = "#1a1a2e"
+        is_active = cam.get("is_active", False)
+        image_blob = cam.get("image_blob")
+
+        feed_frame = tk.Frame(
+            card, bg=feed_bg, height=120,
+            cursor="hand2" if is_active else "arrow"
         )
-        section.pack(fill="x", pady=(0, 12))
+        feed_frame.pack(fill="x")
+        feed_frame.pack_propagate(False)
 
-        # District header
-        header = tk.Frame(section, bg="white")
-        header.pack(fill="x", padx=16, pady=(14, 12))
-
-        tk.Label(
-            header,
-            text=district_name,
-            fg="#2d3748", bg="white",
-            font=("Helvetica", 13, "bold")
-        ).pack(side="left")
-
-        bar_count = len(bars)
-        alert_count = sum(1 for b in bars if b["alerts"])
-
-        tk.Label(
-            header,
-            text=f"{bar_count} bar{'s' if bar_count != 1 else ''}",
-            fg="#a0aec0", bg="white",
-            font=("Helvetica", 11)
-        ).pack(side="left", padx=(10, 0))
-
-        if alert_count > 0:
-            tk.Label(
-                header,
-                text=f"⚠ {alert_count} alert{'s' if alert_count != 1 else ''}",
-                fg="#791F1F", bg="#FCEBEB",
-                font=("Helvetica", 10, "bold"),
-                padx=8, pady=3
-            ).pack(side="right")
-
-        tk.Frame(section, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 12))
-
-        # Bar cards grid
-        grid = tk.Frame(section, bg="white")
-        grid.pack(fill="x", padx=16, pady=(0, 16))
-
-        cols = 3
-        for i in range(cols):
-            grid.columnconfigure(i, weight=1)
-
-        for idx, bar in enumerate(bars):
-            col = idx % cols
-            row_num = idx // cols
-            self.build_bar_card(grid, bar, row_num, col, cols, idx, len(bars))
-
-    def build_bar_card(self, parent, bar: dict, row_num: int, col: int, cols: int, idx: int, total: int):
-        occupancy = bar.get("occupancy", "empty")
-        aqi = bar.get("aqi", 0)
-        alerts = bar.get("alerts", [])
-
-        has_crowd = "Crowd alert" in alerts
-        has_air = aqi > 100
-
-        if has_crowd or has_air:
-            if occupancy in ("busy", "packed"):
-                border_color = "#F09595"
-                bg_color = "#FCEBEB"
-                name_color = "#791F1F"
-                addr_color = "#A32D2D"
-                cam_bg = "#f7d8d8"
-                cam_text_color = "#A32D2D"
-            else:
-                border_color = "#FAC775"
-                bg_color = "#FAEEDA"
-                name_color = "#633806"
-                addr_color = "#854F0B"
-                cam_bg = "#f5e6c8"
-                cam_text_color = "#854F0B"
+        if image_blob:
+            try:
+                img = Image.open(io.BytesIO(image_blob))
+                img.thumbnail((600, 120))
+                photo = ImageTk.PhotoImage(img)
+                img_lbl = tk.Label(feed_frame, image=photo, bg=feed_bg)
+                img_lbl.image = photo
+                img_lbl.place(relx=0.5, rely=0.5, anchor="center")
+            except Exception as e:
+                print(f"Error loading camera image: {e}")
+                self._feed_placeholder(feed_frame, cam.get("image_ref", ""))
         else:
-            border_color = "#e2e8f0"
-            bg_color = "white"
-            name_color = "#2d3748"
-            addr_color = "#a0aec0"
-            cam_bg = "#edf2f7"
-            cam_text_color = "#378ADD"
+            self._feed_placeholder(feed_frame, cam.get("image_ref", ""))
 
-        padx_left = 0 if col == 0 else 4
-        padx_right = 0 if col == cols - 1 else 4
-        last_row_start = (total // cols) * cols
-        is_last_row = idx >= last_row_start
-        pady_bottom = 0 if is_last_row else 8
-
-        card = tk.Frame(
-            parent,
-            bg=bg_color,
-            highlightbackground=border_color,
-            highlightthickness=1
-        )
-        card.grid(
-            row=row_num, column=col,
-            padx=(padx_left, padx_right),
-            pady=(0, pady_bottom),
-            sticky="nsew"
-        )
-
-        # Bar name + address
-        tk.Label(card, text=bar["name"],
-                 fg=name_color, bg=bg_color,
-                 font=("Helvetica", 12, "bold")).pack(anchor="w", padx=12, pady=(12, 0))
-        tk.Label(card, text=bar.get("address", ""),
-                 fg=addr_color, bg=bg_color,
-                 font=("Helvetica", 10)).pack(anchor="w", padx=12, pady=(0, 8))
-
-        tk.Frame(card, bg=border_color, height=1).pack(fill="x", padx=12, pady=(0, 8))
-
-        # Occupancy badge
-        occ_row = tk.Frame(card, bg=bg_color)
-        occ_row.pack(fill="x", padx=12, pady=(0, 4))
-        tk.Label(occ_row, text="👥  Occupancy:",
-                 fg="#4a5568", bg=bg_color,
-                 font=("Helvetica", 10)).pack(side="left")
-
-        occ_colors = {
-            "empty":    ("#27500A", "#EAF3DE"),
-            "quiet":    ("#27500A", "#EAF3DE"),
-            "moderate": ("#633806", "#FAEEDA"),
-            "busy":     ("#791F1F", "#FCEBEB"),
-            "packed":   ("#791F1F", "#FCEBEB"),
-        }
-        occ_fg, occ_bg = occ_colors.get(occupancy, ("#718096", "#f0f4f8"))
-        tk.Label(occ_row, text=occupancy.title(),
-                 fg=occ_fg, bg=occ_bg,
-                 font=("Helvetica", 10, "bold"),
-                 padx=6, pady=2).pack(side="right")
-
-        # AQI badge
-        aqi_row = tk.Frame(card, bg=bg_color)
-        aqi_row.pack(fill="x", padx=12, pady=(0, 8))
-        tk.Label(aqi_row, text="🌿  AQI:",
-                 fg="#4a5568", bg=bg_color,
-                 font=("Helvetica", 10)).pack(side="left")
-
-        if aqi <= 50:
-            aqi_fg, aqi_bg, aqi_label = "#27500A", "#EAF3DE", f"{aqi} — Good"
-        elif aqi <= 100:
-            aqi_fg, aqi_bg, aqi_label = "#633806", "#FAEEDA", f"{aqi} — Moderate"
-        else:
-            aqi_fg, aqi_bg, aqi_label = "#791F1F", "#FCEBEB", f"{aqi} — Poor"
-
-        tk.Label(aqi_row, text=aqi_label,
-                 fg=aqi_fg, bg=aqi_bg,
-                 font=("Helvetica", 10, "bold"),
-                 padx=6, pady=2).pack(side="right")
-
-        # Alert tags
-        if alerts:
-            alert_row = tk.Frame(card, bg=bg_color)
-            alert_row.pack(fill="x", padx=12, pady=(0, 8))
-            for alert_text in alerts:
-                tk.Label(alert_row, text=f"⚠ {alert_text}",
-                         fg="#791F1F", bg="#F7C1C1",
-                         font=("Helvetica", 9, "bold"),
-                         padx=5, pady=2).pack(side="left", padx=(0, 4))
-
-        # Camera feed area
-        camera_active = bar.get("camera_active", False)
-
-        cam_frame = tk.Frame(card, bg=cam_bg, height=64,
-                             cursor="hand2" if camera_active else "arrow")
-        cam_frame.pack(fill="x", padx=12, pady=(0, 12))
-        cam_frame.pack_propagate(False)
-
-        if camera_active:
-            cam_label = tk.Label(
-                cam_frame,
+        # "Click to view" hover label — only for active cameras
+        if is_active:
+            hover_lbl = tk.Label(
+                feed_frame,
                 text="🎥  Click to view camera feed",
-                fg=cam_text_color, bg=cam_bg,
-                font=("Helvetica", 10)
+                fg="white", bg="#378ADD",
+                font=("Helvetica", 10),
+                padx=10, pady=4
             )
-            cam_label.place(relx=0.5, rely=0.5, anchor="center")
-            cam_frame.bind("<Button-1>", lambda e, b=bar: self.open_camera_modal(
-                b["name"], b.get("image_blob"), b.get("occupancy", "empty")))
-            cam_label.bind("<Button-1>", lambda e, b=bar: self.open_camera_modal(
-                b["name"], b.get("image_blob"), b.get("occupancy", "empty")))
-        else:
-            tk.Label(
-                cam_frame,
-                text="📷  Camera offline",
-                fg="#a0aec0", bg=cam_bg,
-                font=("Helvetica", 10)
-            ).place(relx=0.5, rely=0.5, anchor="center")
 
-    def open_camera_modal(self, bar_name: str, image_blob: bytes, occupancy: str):
+            def on_enter(e):
+                hover_lbl.place(relx=0.5, rely=1.0, anchor="s", y=-8)
+
+            def on_leave(e):
+                hover_lbl.place_forget()
+
+            def on_click(e, c=cam):
+                self.open_camera_modal(c["bar_name"], c.get("image_blob"), c.get("occupancy", "—"))
+
+            feed_frame.bind("<Enter>", on_enter)
+            feed_frame.bind("<Leave>", on_leave)
+            feed_frame.bind("<Button-1>", on_click)
+            for child in feed_frame.winfo_children():
+                child.bind("<Enter>", on_enter)
+                child.bind("<Leave>", on_leave)
+                child.bind("<Button-1>", on_click)
+
+        info_row = tk.Frame(card, bg="white")
+        info_row.pack(fill="x", pady=(8, 0))
+
+        left = tk.Frame(info_row, bg="white")
+        left.pack(side="left", fill="both", expand=True)
+
+        tk.Label(left, text=f"{cam['bar_name']} • {cam['district_name']}",
+                 fg="#2d3748", bg="white",
+                 font=("Helvetica", 11, "bold")).pack(anchor="w")
+
+        status_text = "Status: Live" if is_active else "Status: Offline"
+        status_color = "#48bb78" if is_active else "#e53e3e"
+        detail_row = tk.Frame(left, bg="white")
+        detail_row.pack(anchor="w")
+        tk.Label(detail_row,
+                 text=f"Camera {cam['sensor_id']} • {cam.get('location', '')} • ",
+                 fg="#48bb78", bg="white",
+                 font=("Helvetica", 10)).pack(side="left")
+        tk.Label(detail_row, text=status_text, fg=status_color, bg="white",
+                 font=("Helvetica", 10)).pack(side="left")
+
+        tk.Label(left, text=f"Latest frame: {cam.get('latest_frame', '')}",
+                 fg="#a0aec0", bg="white", font=("Helvetica", 9)).pack(anchor="w")
+
+        # Take Picture button — greyed out if offline
+        take_btn = ctk.CTkButton(
+            info_row,
+            text="Take Picture",
+            fg_color="#378ADD" if is_active else "#a0aec0",
+            hover_color="#2b6cb0" if is_active else "#a0aec0",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            font=("Helvetica", 11),
+            state="normal" if is_active else "disabled",
+            command=lambda c=cam: self._on_take_picture(c)
+        )
+        take_btn.pack(side="right", padx=(8, 0))
+
+        tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", pady=(10, 0))
+
+    def _feed_placeholder(self, parent, image_ref: str):
+        label_text = image_ref if image_ref else "No frame available"
+        tk.Label(parent, text=label_text, fg="white", bg="#1a1a2e",
+                 font=("Helvetica", 11, "bold")).place(relx=0.5, rely=0.5, anchor="center")
+
+    def _on_take_picture(self, cam: dict):
+        result = self.controller.police_take_picture(cam["sensor_id"])
+        if result.get("ok"):
+            messagebox.showinfo("Picture Captured", result["message"])
+            # Refresh data
+            self._all_cameras = self.controller.get_police_all_cameras()
+            self._render_camera_list()
+            self._render_captures_list()
+        else:
+            messagebox.showerror("Error", result["message"])
+
+    def _on_view_details(self):
+        selected = self._filter_var.get()
+        if selected == "All Bars":
+            messagebox.showinfo(
+                "Select a bar",
+                "Please filter by a specific bar first, then click View Details."
+            )
+            return
+        cameras = [c for c in self._all_cameras if c["bar_name"] == selected]
+        if not cameras:
+            messagebox.showinfo("No Camera", "No camera found for that bar.")
+            return
+        self._open_detail_modal(cameras[0])
+
+    def _build_captures_panel(self, parent):
+        header = tk.Frame(parent, bg="white")
+        header.pack(fill="x", padx=16, pady=(14, 10))
+
+        tk.Label(header, text="Recent Captures", fg="#2d3748", bg="white",
+                 font=("Helvetica", 13, "bold")).pack(side="left")
+
+        tk.Frame(parent, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 6))
+
+        self._captures_list_frame = tk.Frame(parent, bg="white")
+        self._captures_list_frame.pack(fill="both", expand=True, padx=16, pady=(0, 14))
+
+        self._render_captures_list()
+
+    def _render_captures_list(self):
+        if not self._captures_list_frame:
+            return
+        for w in self._captures_list_frame.winfo_children():
+            w.destroy()
+
+        captures = self.controller.get_police_recent_captures()
+
+        if not captures:
+            tk.Label(self._captures_list_frame, text="No recent captures.",
+                     fg="#a0aec0", bg="white", font=("Helvetica", 11)).pack(pady=20)
+            return
+
+        for cap in captures:
+            self._build_capture_row(self._captures_list_frame, cap)
+
+    def _build_capture_row(self, parent, cap: dict):
+        row = ctk.CTkFrame(parent, fg_color="#f8fafc", corner_radius=10,
+                           border_width=1, border_color="#e2e8f0")
+        row.pack(fill="x", pady=(0, 8))
+
+        inner = tk.Frame(row, bg="#f8fafc")
+        inner.pack(fill="x", padx=12, pady=10)
+
+        # Bar name (bold)
+        tk.Label(inner, text=cap["bar_name"], fg="#2d3748", bg="#f8fafc",
+                 font=("Helvetica", 11, "bold")).pack(anchor="w")
+
+        # District • sensor • location
+        meta = f"{cap['district_name']} • Camera {cap['sensor_id']} • {cap.get('location', '')}"
+        tk.Label(inner, text=meta, fg="#718096", bg="#f8fafc",
+                 font=("Helvetica", 9)).pack(anchor="w")
+
+        # image_ref filename
+        tk.Label(inner, text=cap.get("image_ref", ""), fg="#4a5568", bg="#f8fafc",
+                 font=("Helvetica", 10)).pack(anchor="w", pady=(2, 0))
+
+        # Timestamp
+        tk.Label(inner, text=f"Captured: {cap.get('timestamp', '')}", fg="#a0aec0", bg="#f8fafc",
+                 font=("Helvetica", 9)).pack(anchor="w")
+
+        # Preview button
+        preview_btn = ctk.CTkButton(
+            inner,
+            text="Preview",
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=28,
+            font=("Helvetica", 10),
+            command=lambda c=cap: self.open_camera_modal(
+                c["bar_name"], c.get("image_blob"), "—"
+            )
+        )
+        preview_btn.pack(anchor="e", pady=(6, 0))
+
+    def _open_detail_modal(self, cam: dict):
+        modal = tk.Toplevel(self)
+        modal.title(f"{cam['bar_name']} — Camera Details")
+        modal.geometry("480x340")
+        modal.resizable(False, False)
+        modal.configure(bg="white")
+        modal.grab_set()
+
+        header = tk.Frame(modal, bg="white")
+        header.pack(fill="x", padx=20, pady=(16, 0))
+
+        tk.Label(header, text=f"{cam['bar_name']} — Camera Details",
+                 fg="#2d3748", bg="white",
+                 font=("Helvetica", 13, "bold")).pack(side="left")
+        tk.Button(header, text="✕", fg="#718096", bg="white",
+                  font=("Helvetica", 12), bd=0, cursor="hand2",
+                  command=modal.destroy).pack(side="right")
+
+        tk.Frame(modal, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(12, 12))
+
+        info = tk.Frame(modal, bg="white")
+        info.pack(fill="x", padx=20)
+
+        fields = [
+            ("Bar", cam["bar_name"]),
+            ("District", cam["district_name"]),
+            ("Camera ID", cam["sensor_id"]),
+            ("Location", cam.get("location", "")),
+            ("Status", "Live ✓" if cam.get("is_active") else "Offline ✗"),
+            ("Latest Frame", cam.get("latest_frame", "No frames yet")),
+            ("Last Image Ref", cam.get("image_ref", "—")),
+        ]
+
+        for label, value in fields:
+            field_row = tk.Frame(info, bg="white")
+            field_row.pack(fill="x", pady=3)
+            tk.Label(field_row, text=f"{label}:", fg="#718096", bg="white",
+                     font=("Helvetica", 10), width=14, anchor="w").pack(side="left")
+            status_color = "#48bb78" if (label == "Status" and cam.get("is_active")) else "#2d3748"
+            tk.Label(field_row, text=value, fg=status_color, bg="white",
+                     font=("Helvetica", 10, "bold")).pack(side="left")
+
+        tk.Frame(modal, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(14, 12))
+
+        footer = tk.Frame(modal, bg="white")
+        footer.pack(fill="x", padx=20, pady=(0, 16))
+
+        ctk.CTkButton(
+            footer,
+            text="Take Picture Now",
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=36,
+            font=("Helvetica", 12),
+            command=lambda: [modal.destroy(), self._on_take_picture(cam)]
+        ).pack(side="right")
+
+        ctk.CTkButton(
+            footer,
+            text="Preview Latest",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=36,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 12),
+            command=lambda: self.open_camera_modal(
+                cam["bar_name"], cam.get("image_blob"), "—"
+            )
+        ).pack(side="right", padx=(0, 8))
+
+    def open_camera_modal(self, bar_name: str, image_blob, occupancy: str):
         modal = tk.Toplevel(self)
         modal.title(f"{bar_name} — Camera Feed")
         modal.geometry("520x400")
@@ -357,31 +499,17 @@ class PoliceOfficerView(BaseView):
 
         header = tk.Frame(modal, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 0))
+        tk.Label(header, text=f"{bar_name} — Camera Feed",
+                 fg="#2d3748", bg="white",
+                 font=("Helvetica", 13, "bold")).pack(side="left")
+        tk.Button(header, text="✕", fg="#718096", bg="white",
+                  font=("Helvetica", 12), bd=0, cursor="hand2",
+                  command=modal.destroy).pack(side="right")
 
-        tk.Label(
-            header,
-            text=f"{bar_name} — Camera Feed",
-            fg="#2d3748", bg="white",
-            font=("Helvetica", 13, "bold")
-        ).pack(side="left")
+        tk.Label(modal, text="Camera feed preview", fg="#a0aec0", bg="white",
+                 font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(2, 12))
 
-        tk.Button(
-            header,
-            text="✕",
-            fg="#718096", bg="white",
-            font=("Helvetica", 12),
-            bd=0, cursor="hand2",
-            command=modal.destroy
-        ).pack(side="right")
-
-        tk.Label(
-            modal,
-            text="Outdoor seating area",
-            fg="#a0aec0", bg="white",
-            font=("Helvetica", 10)
-        ).pack(anchor="w", padx=20, pady=(2, 12))
-
-        img_frame = tk.Frame(modal, bg="#f0f4f8", width=480, height=240)
+        img_frame = tk.Frame(modal, bg="#1a1a2e", width=480, height=240)
         img_frame.pack(padx=20)
         img_frame.pack_propagate(False)
 
@@ -390,49 +518,38 @@ class PoliceOfficerView(BaseView):
                 img = Image.open(io.BytesIO(image_blob))
                 img.thumbnail((480, 240))
                 photo = ImageTk.PhotoImage(img)
-                lbl = tk.Label(img_frame, image=photo, bg="#f0f4f8")
+                lbl = tk.Label(img_frame, image=photo, bg="#1a1a2e")
                 lbl.image = photo
                 lbl.place(relx=0.5, rely=0.5, anchor="center")
             except Exception as e:
                 print(f"Error loading image blob: {e}")
-                tk.Label(
-                    img_frame,
-                    text="⚠️  Could not load image",
-                    fg="#a0aec0", bg="#f0f4f8",
-                    font=("Helvetica", 11)
-                ).place(relx=0.5, rely=0.5, anchor="center")
+                tk.Label(img_frame, text="⚠️  Could not load image",
+                         fg="#a0aec0", bg="#1a1a2e",
+                         font=("Helvetica", 11)).place(relx=0.5, rely=0.5, anchor="center")
         else:
-            tk.Label(
-                img_frame,
-                text="📷  No camera image available",
-                fg="#a0aec0", bg="#f0f4f8",
-                font=("Helvetica", 11)
-            ).place(relx=0.5, rely=0.5, anchor="center")
+            tk.Label(img_frame, text="📷  No image available",
+                     fg="#a0aec0", bg="#1a1a2e",
+                     font=("Helvetica", 11)).place(relx=0.5, rely=0.5, anchor="center")
 
         footer = tk.Frame(modal, bg="white")
         footer.pack(fill="x", padx=20, pady=(12, 16))
 
-        dot_canvas = tk.Canvas(footer, width=8, height=8, bg="white", highlightthickness=0)
-        dot_canvas.pack(side="left", padx=(0, 6))
-        dot_canvas.create_oval(1, 1, 7, 7, fill="#639922", outline="")
-
-        tk.Label(footer, text="Feed active",
-                 fg="#718096", bg="white",
+        dot = tk.Canvas(footer, width=8, height=8, bg="white", highlightthickness=0)
+        dot.pack(side="left", padx=(0, 6))
+        dot.create_oval(1, 1, 7, 7, fill="#48bb78", outline="")
+        tk.Label(footer, text="Feed active", fg="#718096", bg="white",
                  font=("Helvetica", 10)).pack(side="left")
 
-        occ_colors = {
-            "empty":    ("#27500A", "#EAF3DE"),
-            "quiet":    ("#27500A", "#EAF3DE"),
-            "moderate": ("#633806", "#FAEEDA"),
-            "busy":     ("#791F1F", "#FCEBEB"),
-            "packed":   ("#791F1F", "#FCEBEB"),
-        }
-        occ_fg, occ_bg = occ_colors.get(occupancy, ("#718096", "#f0f4f8"))
-
-        tk.Label(
-            footer,
-            text=occupancy.title(),
-            fg=occ_fg, bg=occ_bg,
-            font=("Helvetica", 11, "bold"),
-            padx=8, pady=3
-        ).pack(side="right")
+        if occupancy and occupancy != "—":
+            occ_colors = {
+                "empty": ("#27500A", "#EAF3DE"),
+                "quiet": ("#27500A", "#EAF3DE"),
+                "moderate": ("#633806", "#FAEEDA"),
+                "busy": ("#791F1F", "#FCEBEB"),
+                "packed": ("#791F1F", "#FCEBEB"),
+            }
+            occ_fg, occ_bg = occ_colors.get(occupancy, ("#718096", "#f0f4f8"))
+            tk.Label(footer, text=occupancy.title(),
+                     fg=occ_fg, bg=occ_bg,
+                     font=("Helvetica", 11, "bold"),
+                     padx=8, pady=3).pack(side="right")
