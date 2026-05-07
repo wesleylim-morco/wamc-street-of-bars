@@ -5,7 +5,7 @@ from mysql.connector import Error
 from Model.db import Database
 
 
-# ADC → AQI look-up table (linear interpolation between breakpoints).
+# ADC to AQI conversion table 
 # Based on standard AQI breakpoints mapped to typical ADC sensor range 0-1023.
 ADC_TO_AQI_TABLE = [
     (0,    0),    # ADC 0   → AQI 0   (Good)
@@ -29,9 +29,8 @@ AQI_CATEGORY_TABLE = [
 # Operating hours: bars are considered open 18:00–03:00 (next day).
 BAR_OPEN_HOURS = set(range(18, 24)) | {0, 1, 2, 3}
 
-
+#Convert raw ADC reading to AQI via the breakpoint table.
 def adc_to_aqi(adc_value) -> int:
-    """Convert raw ADC reading to AQI via the breakpoint table."""
     if adc_value is None:
         return 0
     v = int(adc_value)
@@ -50,7 +49,6 @@ def adc_to_aqi(adc_value) -> int:
 
 
 def aqi_category(aqi: int) -> tuple[str, str]:
-    """Return (label, colour) for an AQI value."""
     for threshold, label, colour in AQI_CATEGORY_TABLE:
         if aqi <= threshold:
             return label, colour
