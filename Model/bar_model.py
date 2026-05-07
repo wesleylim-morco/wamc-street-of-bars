@@ -149,6 +149,27 @@ class BarModel:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
+            district_input = (district or "").strip()
+            if not district_input:
+                return []
+
+            # Accept both "Downtown" and "Downtown District" style labels.
+            district_key = district_input.lower().replace(" district", "").strip()
+            cursor.execute(
+                """
+                SELECT district_id
+                FROM districts
+                WHERE REPLACE(LOWER(name), ' district', '') = %s
+                LIMIT 1
+                """,
+                (district_key,),
+            )
+            district_row = cursor.fetchone()
+            if not district_row:
+                return []
+
+            district_id = district_row["district_id"]
+
             base_query = """
                     SELECT
                         b.bar_id,
@@ -157,16 +178,15 @@ class BarModel:
                         dr.timestamp AS timestamp,
                         dr.occupancy AS occupancy_label,
                         (
-                            SELECT ar.adc_value
-                            FROM adc_readings ar
+                            SELECT aq.adc_value
+                            FROM aqi_readings aq
                             JOIN sensors s_air
-                                ON s_air.sensor_id = ar.sensor_id
+                                ON s_air.sensor_id = aq.sensor_id
                                AND s_air.bar_id = b.bar_id
-                               AND s_air.sensor_type = 'air quality'
+                               AND s_air.sensor_type IN ('air quality', 'air_quality')
                                AND s_air.is_active = 1
-                            WHERE ar.sensor_type = 'air_quality'
-                              AND ar.timestamp <= dr.timestamp
-                            ORDER BY ar.timestamp DESC
+                            WHERE aq.timestamp <= dr.timestamp
+                            ORDER BY aq.timestamp DESC
                             LIMIT 1
                         ) AS air_quality
                     FROM bars b
@@ -178,21 +198,31 @@ class BarModel:
                        AND s_dist.is_active = 1
                     JOIN distance_readings dr
                         ON dr.sensor_id = s_dist.sensor_id
-                    WHERE d.name = %s
+                    WHERE b.district_id = %s
             """
 
             if days == 0:
                 query = base_query + " ORDER BY b.name, dr.timestamp"
-                cursor.execute(query, (district,))
+                cursor.execute(query, (district_id,))
             else:
-                # Use DATE_SUB with curdate() so "last 7 days" is date-anchored,
-                # not relative to the current second, preventing the all-time
-                # bleed-through when the interval boundary falls mid-day.
+                # Anchor the rolling window to the newest reading available in DB.
+                # This keeps "last 7 days" meaningful for seeded/static datasets.
                 query = base_query + """
-                      AND dr.timestamp >= DATE_SUB(CURDATE(), INTERVAL %s DAY)
+                      AND dr.timestamp >= DATE_SUB(
+                          (
+                              SELECT MAX(dr2.timestamp)
+                              FROM distance_readings dr2
+                              JOIN sensors s2
+                                ON s2.sensor_id = dr2.sensor_id
+                               AND s2.bar_id = b.bar_id
+                               AND s2.sensor_type = 'distance'
+                               AND s2.is_active = 1
+                          ),
+                          INTERVAL %s DAY
+                      )
                     ORDER BY b.name, dr.timestamp
                 """
-                cursor.execute(query, (district, days))
+                cursor.execute(query, (district_id, days))
 
             rows = cursor.fetchall()
 
@@ -286,22 +316,20 @@ class BarModel:
             cursor = conn.cursor(dictionary=True)
 
             cursor.execute("""
-                SELECT ar.adc_value
-                FROM adc_readings ar
-                JOIN sensors s ON ar.sensor_id = s.sensor_id
+                SELECT lr.adc_value
+                FROM ldr_readings lr
+                JOIN sensors s ON lr.sensor_id = s.sensor_id
                 WHERE s.bar_id = %s AND s.sensor_type = 'ldr'
-                  AND ar.sensor_type = 'ldr'
-                ORDER BY ar.timestamp DESC LIMIT 1
+                ORDER BY lr.timestamp DESC LIMIT 1
             """, (bar_id,))
             ldr_row = cursor.fetchone()
 
             cursor.execute("""
-                SELECT ar.adc_value
-                FROM adc_readings ar
-                JOIN sensors s ON ar.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND s.sensor_type = 'air quality'
-                  AND ar.sensor_type = 'air_quality'
-                ORDER BY ar.timestamp DESC LIMIT 1
+                SELECT aq.adc_value
+                FROM aqi_readings aq
+                JOIN sensors s ON aq.sensor_id = s.sensor_id
+                WHERE s.bar_id = %s AND s.sensor_type IN ('air quality', 'air_quality')
+                ORDER BY aq.timestamp DESC LIMIT 1
             """, (bar_id,))
             air_row = cursor.fetchone()
 
@@ -385,13 +413,12 @@ class BarModel:
                           AND s1.sensor_type = 'distance'
                         ORDER BY dr.timestamp DESC
                         LIMIT 1) AS occupancy,
-                       (SELECT ar.adc_value
-                        FROM adc_readings ar
-                        JOIN sensors s2 ON ar.sensor_id = s2.sensor_id
+                       (SELECT aq.adc_value
+                        FROM aqi_readings aq
+                        JOIN sensors s2 ON aq.sensor_id = s2.sensor_id
                         WHERE s2.bar_id = b.bar_id
-                          AND s2.sensor_type = 'air quality'
-                          AND ar.sensor_type = 'air_quality'
-                        ORDER BY ar.timestamp DESC
+                          AND s2.sensor_type IN ('air quality', 'air_quality')
+                        ORDER BY aq.timestamp DESC
                         LIMIT 1) AS air_value
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
@@ -530,13 +557,12 @@ class BarModel:
                 SELECT COUNT(*) AS air_alerts
                 FROM (
                     SELECT b.bar_id,
-                           (SELECT ar.adc_value
-                            FROM adc_readings ar
-                            JOIN sensors s ON ar.sensor_id = s.sensor_id
+                           (SELECT aq.adc_value
+                            FROM aqi_readings aq
+                            JOIN sensors s ON aq.sensor_id = s.sensor_id
                             WHERE s.bar_id = b.bar_id
-                              AND s.sensor_type = 'air quality'
-                              AND ar.sensor_type = 'air_quality'
-                            ORDER BY ar.timestamp DESC
+                              AND s.sensor_type IN ('air quality', 'air_quality')
+                            ORDER BY aq.timestamp DESC
                             LIMIT 1) AS air_value
                     FROM bars b
                 ) latest_air
