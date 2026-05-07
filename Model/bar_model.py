@@ -136,10 +136,6 @@ class BarModel:
                 conn.close()
 
     def get_report_rows(self, district: str, days: int) -> list[dict]:
-        """
-        days = 0  -> all time
-        days > 0  -> last X days
-        """
         conn = None
         cursor = None
 
@@ -188,8 +184,7 @@ class BarModel:
                             LIMIT 1
                         ) AS air_quality
                     FROM bars b
-                    JOIN districts d
-                        ON b.district_id = d.district_id
+                    JOIN districts d ON b.district_id = d.district_id
                     JOIN sensors s_dist
                         ON s_dist.bar_id = b.bar_id
                        AND s_dist.sensor_type = 'distance'
@@ -340,8 +335,9 @@ class BarModel:
             """, (bar_id,))
             dist_row = cursor.fetchone()
 
+            # Fetch image_blob directly — no file path needed
             cursor.execute("""
-                SELECT cr.image_ref
+                SELECT cr.image_blob
                 FROM camera_readings cr
                 JOIN sensors s ON cr.sensor_id = s.sensor_id
                 WHERE s.bar_id = %s AND s.sensor_type = 'camera'
@@ -373,7 +369,7 @@ class BarModel:
                 "occupancy_pct": round(pct * 100),
                 "people_count": people_count,
                 "capacity": capacity,
-                "image_ref": cam_row.get("image_ref") if cam_row else None,
+                "image_blob": cam_row.get("image_blob") if cam_row else None,
             }
 
         except Error as e:
@@ -384,7 +380,7 @@ class BarModel:
                 "distance_cm": 100.0,
                 "occupancy": "empty",
                 "people_count": 0,
-                "image_ref": None,
+                "image_blob": None,
             }
 
         finally:
@@ -426,7 +422,6 @@ class BarModel:
             rows = cursor.fetchall()
 
             alerts = []
-
             for row in rows:
                 bar_name = (row.get("bar_name") or "").strip()
                 district = (row.get("district") or "").strip()
@@ -529,8 +524,7 @@ class BarModel:
             cursor.execute("""
                 SELECT COUNT(*) AS total_cameras
                 FROM sensors
-                WHERE sensor_type = 'camera'
-                  AND is_active = 1
+                WHERE sensor_type = 'camera' AND is_active = 1
             """)
             camera_row = cursor.fetchone()
 
@@ -541,10 +535,8 @@ class BarModel:
                            (SELECT dr.occupancy
                             FROM distance_readings dr
                             JOIN sensors s ON dr.sensor_id = s.sensor_id
-                            WHERE s.bar_id = b.bar_id
-                              AND s.sensor_type = 'distance'
-                            ORDER BY dr.timestamp DESC
-                            LIMIT 1) AS occupancy
+                            WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
+                            ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy
                     FROM bars b
                 ) latest_distance
                 WHERE occupancy IN ('busy', 'packed')
@@ -619,7 +611,6 @@ class BarModel:
             rows = cursor.fetchall()
 
             cameras = []
-
             for row in rows:
                 sensor_id = row.get("sensor_id")
                 bar_name = (row.get("bar_name") or "").strip()
