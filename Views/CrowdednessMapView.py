@@ -69,20 +69,22 @@ CARD_W    = 114
 CARD_H    = 84
 SIDEBAR_W = 295
 REFRESH_MS = 30_000
- 
-# Item 3 — semantic zoom threshold
+
 ZOOM_LABEL_THRESHOLD = 0.72
+# The full world coordinate space.  District tiles must cover this exactly.
+WORLD_MIN_X, WORLD_MAX_X = 0, 100
+WORLD_MIN_Y, WORLD_MAX_Y = 0, 100
 
 """
 Helpers
 """
 
 def _rrect(canvas, x1, y1, x2, y2, r=8, **kw):
-    r = min(r, abs(x2-x1)/2.1, abs(y2-y1)/2.1)
+    r = min(r, abs(x2 - x1) / 2.1, abs(y2 - y1) / 2.1)
     pts = [
-        x1+r,y1, x2-r,y1, x2,y1, x2,y1+r,
-        x2,y2-r, x2,y2, x2-r,y2, x1+r,y2,
-        x1,y2, x1,y2-r, x1,y1+r, x1,y1,
+        x1+r, y1,  x2-r, y1,  x2, y1,    x2, y1+r,
+        x2,   y2-r, x2,  y2,  x2-r, y2,  x1+r, y2,
+        x1,   y2,  x1,   y2-r, x1, y1+r, x1,   y1,
     ]
     return canvas.create_polygon(pts, smooth=True, **kw)
  
@@ -90,35 +92,41 @@ def _rrect(canvas, x1, y1, x2, y2, r=8, **kw):
 def _blend(c1: str, c2: str, t: float) -> str:
     def p(c):
         c = c.lstrip("#")
-        return int(c[:2],16), int(c[2:4],16), int(c[4:],16)
-    r1,g1,b1 = p(c1); r2,g2,b2 = p(c2)
-    return f"#{int(r1+(r2-r1)*t):02x}{int(g1+(g2-g1)*t):02x}{int(b1+(b2-b1)*t):02x}"
- 
- 
+        return int(c[:2], 16), int(c[2:4], 16), int(c[4:], 16)
+    r1, g1, b1 = p(c1)
+    r2, g2, b2 = p(c2)
+    return (f"#{int(r1+(r2-r1)*t):02x}"
+            f"{int(g1+(g2-g1)*t):02x}"
+            f"{int(b1+(b2-b1)*t):02x}")
+
+
 def _extract_streets(bars):
     streets: dict[str, list] = {}
     for bar in bars:
         addr = (bar.get("address") or "").strip()
-        if not addr: continue
+        if not addr:
+            continue
         parts = addr.split()
         name = " ".join(parts[1:]) if parts and parts[0].isdigit() else addr
-        if not name: continue
+        if not name:
+            continue
         streets.setdefault(name, []).append(int(bar.get("map_y") or 50))
-    result = [{"name": k, "avg_y": sum(v)/len(v)} for k,v in streets.items()]
+    result = [{"name": k, "avg_y": sum(v) / len(v)} for k, v in streets.items()]
     result.sort(key=lambda x: x["avg_y"])
     return result
- 
- 
-def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y, zoom, pan_x, pan_y):
-    span_x = max(max_x-min_x, 1)
-    span_y = max(max_y-min_y, 1)
-    pad_x, pad_y = cw*0.10, ch*0.10
-    sx = pad_x + ((wx-min_x)/span_x) * (cw-2*pad_x)
-    sy = pad_y + ((wy-min_y)/span_y) * (ch-2*pad_y)
-    cx, cy = cw/2, ch/2
-    return cx+(sx-cx)*zoom+pan_x, cy+(sy-cy)*zoom+pan_y
- 
- 
+
+
+def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y,
+                     zoom, pan_x, pan_y):
+    span_x = max(max_x - min_x, 1)
+    span_y = max(max_y - min_y, 1)
+    pad_x, pad_y = cw * 0.08, ch * 0.08
+    sx = pad_x + ((wx - min_x) / span_x) * (cw - 2 * pad_x)
+    sy = pad_y + ((wy - min_y) / span_y) * (ch - 2 * pad_y)
+    cx, cy = cw / 2, ch / 2
+    return cx + (sx - cx) * zoom + pan_x, cy + (sy - cy) * zoom + pan_y
+
+
 def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
     if not bars or cw < 1 or ch < 1:
         return []
@@ -129,52 +137,52 @@ def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
             int(bar.get("map_x") or 0), int(bar.get("map_y") or 0),
             cw, ch, min_x, max_x, min_y, max_y, zoom, pan_x, pan_y)
         result.append({**bar, "_cx": sx, "_cy": sy})
- 
-    sep_w, sep_h = CARD_W+22, CARD_H+22
+
+    sep_w, sep_h = CARD_W + 22, CARD_H + 22
     for _ in range(200):
         moved = False
         for i in range(len(result)):
-            for j in range(i+1, len(result)):
+            for j in range(i + 1, len(result)):
                 a, b = result[i], result[j]
-                dx, dy = b["_cx"]-a["_cx"], b["_cy"]-a["_cy"]
-                ox, oy = sep_w-abs(dx), sep_h-abs(dy)
+                dx, dy = b["_cx"] - a["_cx"], b["_cy"] - a["_cy"]
+                ox, oy = sep_w - abs(dx), sep_h - abs(dy)
                 if ox > 0 and oy > 0:
                     if ox <= oy:
-                        push, sign = ox/2+1, (1 if dx>=0 else -1)
-                        a["_cx"] -= sign*push; b["_cx"] += sign*push
+                        push, sign = ox / 2 + 1, (1 if dx >= 0 else -1)
+                        a["_cx"] -= sign * push
+                        b["_cx"] += sign * push
                     else:
-                        push, sign = oy/2+1, (1 if dy>=0 else -1)
-                        a["_cy"] -= sign*push; b["_cy"] += sign*push
+                        push, sign = oy / 2 + 1, (1 if dy >= 0 else -1)
+                        a["_cy"] -= sign * push
+                        b["_cy"] += sign * push
                     moved = True
-        if not moved: break
- 
-    hw, hh = CARD_W/2+8, CARD_H/2+8
+        if not moved:
+            break
+
+    hw, hh = CARD_W / 2 + 8, CARD_H / 2 + 8
     for b in result:
-        b["_cx"] = max(hw, min(cw-hw, b["_cx"]))
-        b["_cy"] = max(hh, min(ch-hh, b["_cy"]))
+        b["_cx"] = max(hw, min(cw - hw, b["_cx"]))
+        b["_cy"] = max(hh, min(ch - hh, b["_cy"]))
     return result
 
-"""
-VIEW 
-"""
+
+# ---------------------------------------------------------------------------
+# VIEW
+# ---------------------------------------------------------------------------
+
 class CrowdednessMapView(BaseView):
     PULSE_MS = 60
- 
+
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
- 
 
-        self.hide_subtitle() #hide baseview strip thingy
- 
+        self.hide_subtitle()
         self._rebuild_base_header()
- 
-        # Instead of padx=40 from BaseView, set to BG_MAP.
+
         self.main_container.config(bg=BG_MAP)
         self.main_container.pack_configure(padx=0, pady=0)
- 
-        # Also patch main_frame bg so there's no grey peek-through
         self.main_frame.config(bg=BG_MAP)
- 
+
         # State
         self._bars: list[dict] = []
         self._districts_meta: dict[str, dict] = {}
@@ -193,30 +201,31 @@ class CrowdednessMapView(BaseView):
         self._canvas_h = 0
         self._laid_out: list[dict] = []
         self._countdown = REFRESH_MS // 1000
-        # Item 1 — global coord range cached at load time
-        self._global_coord_range = (0, 100, 0, 100)
- 
+        # Always use the full world space so tiles fill the canvas at zoom=1
+        self._global_coord_range = (WORLD_MIN_X, WORLD_MAX_X,
+                                    WORLD_MIN_Y, WORLD_MAX_Y)
+
         self._build_body()
         self._do_pulse()
         self.after(300, self._do_countdown)
 
-    def _rebuild_base_header(self): #Take BaseView but remove self.inner and add map title, clock, refresh countdown and back button.
+    # ------------------------------------------------------------------
+    # Header
+    # ------------------------------------------------------------------
+
+    def _rebuild_base_header(self):
         for widget in self.inner.winfo_children():
             widget.destroy()
- 
-        # Title: "Live Bar Map"
+
         tk.Label(
-            self.inner,
-            text="Live Bar Map",
+            self.inner, text="Live Bar Map",
             font=("Helvetica", 14, "bold"),
             bg="#4da6ff", fg="#ffffff",
         ).pack(side=tk.LEFT, padx=(0, 20))
- 
-        # Buttons on the right
+
         right = tk.Frame(self.inner, bg="#4da6ff")
         right.pack(side=tk.RIGHT)
-        
-        # Back button
+
         tk.Button(
             right, text="← Back",
             font=("Helvetica", 9),
@@ -225,49 +234,46 @@ class CrowdednessMapView(BaseView):
             relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
             command=self.on_back_clicked,
         ).pack(side=tk.RIGHT, padx=(8, 0))
- 
-        # Refresh Countdown 
+
         self._hdr_arc = tk.Canvas(right, width=34, height=34,
-                                  bg="#4da6ff", 
-                                  highlightthickness=0)
+                                  bg="#4da6ff", highlightthickness=0)
         self._hdr_arc.pack(side=tk.RIGHT, padx=6)
         self._arc_item = self._hdr_arc.create_arc(
-            3, 3, 31, 31, 
-            start=90, 
-            extent=360,
-            style="arc", 
-            outline="#ffffff", 
-            width=2)
+            3, 3, 31, 31, start=90, extent=360,
+            style="arc", outline="#ffffff", width=2)
         self._countdown_lbl = tk.Label(
-            self._hdr_arc, text=str(REFRESH_MS//1000),
+            self._hdr_arc, text=str(REFRESH_MS // 1000),
             font=("Helvetica", 6, "bold"),
             bg="#4da6ff", fg="#dbeafe")
         self._countdown_lbl.place(relx=0.5, rely=0.5, anchor="center")
- 
+
         self._clock_lbl = tk.Label(
             right, text="—", font=("Helvetica", 8),
             bg="#4da6ff", fg="#dbeafe")
         self._clock_lbl.pack(side=tk.RIGHT, padx=4)
- 
-    """
-    Body = map canvas left + sidebar right in main_container 
-    """
+
+    # ------------------------------------------------------------------
+    # Body layout
+    # ------------------------------------------------------------------
+
     def _build_body(self):
         body = tk.Frame(self.main_container, bg=BG_MAP)
         body.pack(fill=tk.BOTH, expand=True)
         body.columnconfigure(0, weight=1)
         body.columnconfigure(1, minsize=SIDEBAR_W, weight=0)
         body.rowconfigure(0, weight=1)
- 
+
         self._build_map_area(body)
         self._build_sidebar(body)
         self._build_tooltip()
         self._build_legend()
- 
+
     def _build_map_area(self, parent):
         wrap = tk.Frame(parent, bg=BG_MAP)
         wrap.grid(row=0, column=0, sticky="nsew")
-        self._canvas = tk.Canvas(wrap, bg=BG_MAP, highlightthickness=0, cursor="fleur")
+        # White canvas so any out-of-world-bounds area shows as plain white+grid
+        self._canvas = tk.Canvas(wrap, bg="#ffffff",
+                                 highlightthickness=0, cursor="fleur")
         self._canvas.pack(fill=tk.BOTH, expand=True)
         self._canvas.bind("<Configure>",       self._on_resize)
         self._canvas.bind("<Motion>",          self._on_motion)
@@ -275,42 +281,42 @@ class CrowdednessMapView(BaseView):
         self._canvas.bind("<ButtonPress-1>",   self._on_drag_start)
         self._canvas.bind("<B1-Motion>",       self._on_drag)
         self._canvas.bind("<ButtonRelease-1>", self._on_drag_end)
- 
+
     def _build_sidebar(self, parent):
         sb = tk.Frame(parent, bg=BG_PANEL, width=SIDEBAR_W,
                       highlightbackground=COL_BORDER, highlightthickness=1)
         sb.grid(row=0, column=1, sticky="nsew")
         sb.grid_propagate(False)
         self._sb = sb
- 
+
         ctrl = tk.Frame(sb, bg=BG_PANEL, pady=12)
         ctrl.pack(fill=tk.X, padx=14)
- 
 
         tk.Label(ctrl, text="DISTRICT FILTER",
                  font=("Helvetica", 8, "bold"),
                  bg=BG_PANEL, fg=COL_TXT3).pack(anchor="w")
         self._chip_frame = tk.Frame(ctrl, bg=BG_PANEL)
         self._chip_frame.pack(fill=tk.X, pady=(6, 0))
- 
+
         tk.Frame(sb, bg=COL_BORDER, height=1).pack(fill=tk.X)
- 
+
         sort_bar = tk.Frame(sb, bg="#f7fafc", pady=8)
         sort_bar.pack(fill=tk.X)
         tk.Label(sort_bar, text="Sort by",
                  font=("Helvetica", 8), bg="#f7fafc", fg=COL_TXT3
                  ).pack(side=tk.LEFT, padx=(14, 8))
         self._sort_btns: dict[str, tk.Button] = {}
-        for mode, lbl in [("district","District"),("crowded","Busiest"),("alpha","A–Z")]:
+        for mode, lbl in [("district", "District"), ("crowded", "Busiest"),
+                          ("alpha", "A–Z")]:
             b = tk.Button(sort_bar, text=lbl, font=("Helvetica", 8),
                           relief="flat", bd=0, padx=9, pady=4, cursor="hand2",
                           command=lambda m=mode: self._set_sort(m))
             b.pack(side=tk.LEFT, padx=2)
             self._sort_btns[mode] = b
         self._refresh_sort_styles()
- 
+
         tk.Frame(sb, bg=COL_BORDER, height=1).pack(fill=tk.X)
- 
+
         lf = tk.Frame(sb, bg=BG_PANEL)
         lf.pack(fill=tk.BOTH, expand=True)
         vsb = tk.Scrollbar(lf, orient="vertical", bg=BG_PANEL,
@@ -321,28 +327,31 @@ class CrowdednessMapView(BaseView):
         self._list_cv.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
         vsb.config(command=self._list_cv.yview)
         self._li = tk.Frame(self._list_cv, bg=BG_PANEL)
-        self._li_win = self._list_cv.create_window((0,0), window=self._li, anchor="nw")
+        self._li_win = self._list_cv.create_window(
+            (0, 0), window=self._li, anchor="nw")
         self._li.bind("<Configure>", lambda e: self._list_cv.configure(
             scrollregion=self._list_cv.bbox("all")))
         self._list_cv.bind("<Configure>", lambda e: self._list_cv.itemconfig(
             self._li_win, width=e.width))
         for w in (self._li, self._list_cv):
             w.bind("<MouseWheel>", lambda e: self._list_cv.yview_scroll(
-                int(-1*(e.delta/120)), "units"))
- 
+                int(-1 * (e.delta / 120)), "units"))
+
     def _refresh_sort_styles(self):
         for mode, btn in self._sort_btns.items():
-            btn.config(bg=COL_ACCENT if mode==self._sort_mode else COL_BORDER,
-                       fg="#ffffff"  if mode==self._sort_mode else COL_TXT2)
- 
+            btn.config(
+                bg=COL_ACCENT if mode == self._sort_mode else COL_BORDER,
+                fg="#ffffff"  if mode == self._sort_mode else COL_TXT2)
+
     def _set_sort(self, mode):
         self._sort_mode = mode
         self._refresh_sort_styles()
         self._populate_sidebar()
 
-    """
-    MAP FILTERS
-    """
+    # ------------------------------------------------------------------
+    # District filter chips
+    # ------------------------------------------------------------------
+
     def _rebuild_chips(self):
         for w in self._chip_frame.winfo_children():
             w.destroy()
@@ -350,7 +359,7 @@ class CrowdednessMapView(BaseView):
         for d in self._dist_order:
             self._make_chip(d, d)
         self._chip_frame.update_idletasks()
- 
+
     def _make_chip(self, label, district):
         active = (self._active_filter == district)
         meta = self._districts_meta.get(district or "", {})
@@ -365,394 +374,483 @@ class CrowdednessMapView(BaseView):
             relief="flat", bd=0, padx=8, pady=4, cursor="hand2",
             command=lambda d=district: self._set_filter(d),
         ).pack(side=tk.LEFT, padx=2, pady=2)
- 
+
     def _set_filter(self, district):
         self._active_filter = district
         self._rebuild_chips()
- 
+
         if district is None:
-            self._zoom = 1.0; self._pan_x = 0.0; self._pan_y = 0.0
-            self._relayout(); self._draw_map()
+            self._zoom = 1.0
+            self._pan_x = 0.0
+            self._pan_y = 0.0
+            self._relayout()
+            self._draw_map()
         elif district in self._districts_meta:
             meta = self._districts_meta[district]
-            wx = (meta["min_x"]+meta["max_x"])/2
-            wy = (meta["min_y"]+meta["max_y"])/2
-            sx, sy = _world_to_screen(wx, wy, self._canvas_w, self._canvas_h,
-                                      *self._global_coord_range, 1.0, 0, 0)
+            wx = (meta["min_x"] + meta["max_x"]) / 2
+            wy = (meta["min_y"] + meta["max_y"]) / 2
+            sx, sy = _world_to_screen(
+                wx, wy, self._canvas_w, self._canvas_h,
+                *self._global_coord_range, 1.0, 0, 0)
             self._animated_pan_to(sx, sy, zoom=1.7)
- 
+
         self._populate_sidebar()
 
-    """
-    GET BAR DATA, DISTRICTS, ADDRESSES FROM WAMC DB
-    """
+    # ------------------------------------------------------------------
+    # Data loading
+    # ------------------------------------------------------------------
+
     def _load_data(self):
         self._bars = self.controller.load_bars_for_map()
- 
+
         raw = self._fetch_district_thresholds()
+
         seen, order = set(), []
-        for b in sorted(self._bars, key=lambda x: x.get("district","")):
-            d = b.get("district","")
+        for b in sorted(self._bars, key=lambda x: x.get("district", "")):
+            d = b.get("district", "")
             if d and d not in seen:
-                seen.add(d); order.append(d)
+                seen.add(d)
+                order.append(d)
         self._dist_order = order
- 
+
         self._districts_meta = {}
         for i, name in enumerate(order):
             fill, lbl_col, border = DIST_PALETTE[i % len(DIST_PALETTE)]
-            meta = {"fill":fill,"label":lbl_col,"border":border,
-                    "min_x":0,"max_x":100,"min_y":0,"max_y":100}
+            meta = {
+                "fill": fill, "label": lbl_col, "border": border,
+                "min_x": 0, "max_x": 100, "min_y": 0, "max_y": 100,
+            }
             if name in raw:
                 meta.update(raw[name])
             else:
-                db = [b for b in self._bars if b.get("district")==name]
+                # Fallback: derive rough bounds from bar positions
+                db = [b for b in self._bars if b.get("district") == name]
                 if db:
                     xs = [int(b.get("map_x") or 0) for b in db]
                     ys = [int(b.get("map_y") or 0) for b in db]
-                    meta.update({"min_x":max(0,min(xs)-10),"max_x":min(100,max(xs)+10),
-                                 "min_y":max(0,min(ys)-10),"max_y":min(100,max(ys)+10)})
+                    meta.update({
+                        "min_x": max(0,   min(xs) - 10),
+                        "max_x": min(100, max(xs) + 10),
+                        "min_y": max(0,   min(ys) - 10),
+                        "max_y": min(100, max(ys) + 10),
+                    })
             self._districts_meta[name] = meta
- 
-        # Item 1 — cache global coord range from ALL bars
-        if self._bars:
-            xs = [int(b.get("map_x") or 0) for b in self._bars]
-            ys = [int(b.get("map_y") or 0) for b in self._bars]
-            self._global_coord_range = (min(xs), max(xs), min(ys), max(ys))
-        else:
-            self._global_coord_range = (0, 100, 0, 100)
- 
+
+        # Always use the full world space — district tiles cover 0-100 × 0-100
+        self._global_coord_range = (WORLD_MIN_X, WORLD_MAX_X,
+                                    WORLD_MIN_Y, WORLD_MAX_Y)
+
         self._streets = _extract_streets(self._bars)
         self._relayout()
- 
+
     def _fetch_district_thresholds(self):
         try:
             from Model.db import Database
             conn = Database.get_connection()
             cur  = conn.cursor(dictionary=True)
-            cur.execute("SELECT name,min_x,max_x,min_y,max_y FROM districts WHERE min_x IS NOT NULL")
-            rows = cur.fetchall(); cur.close(); conn.close()
-            return {r["name"]:{k:r[k] for k in ("min_x","max_x","min_y","max_y")} for r in rows}
+            cur.execute(
+                "SELECT name, min_x, max_x, min_y, max_y "
+                "FROM districts WHERE min_x IS NOT NULL")
+            rows = cur.fetchall()
+            cur.close()
+            conn.close()
+            return {
+                r["name"]: {k: r[k] for k in ("min_x", "max_x", "min_y", "max_y")}
+                for r in rows
+            }
         except Exception as e:
-            print(f"[CrowdMap] threshold fetch: {e}"); return {}
- 
+            print(f"[CrowdMap] threshold fetch: {e}")
+            return {}
+
     def _coord_range(self):
-        # Items 1+2 — always global, so grid + district zoom are consistent
         return self._global_coord_range
- 
+
     def _visible_bars(self):
         if self._active_filter:
-            return [b for b in self._bars if b.get("district")==self._active_filter]
+            return [b for b in self._bars
+                    if b.get("district") == self._active_filter]
         return self._bars
- 
+
     def _relayout(self):
-        if self._canvas_w < 1 or self._canvas_h < 1: return
+        if self._canvas_w < 1 or self._canvas_h < 1:
+            return
         self._laid_out = _assign_positions(
             self._visible_bars(), self._canvas_w, self._canvas_h,
             self._coord_range(), self._zoom, self._pan_x, self._pan_y)
- 
+
     def _full_refresh(self):
         self._load_data()
         self._rebuild_chips()
         self._draw_map()
         self._populate_sidebar()
         self._clock_lbl.config(text=datetime.now().strftime("%H:%M:%S"))
- 
-    # Drawing map nd elements for when data loaded and zooming + movingaround map
+
+    # ------------------------------------------------------------------
+    # Map drawing — order: grid, district tiles, streets, cards
+    # ------------------------------------------------------------------
+
     def _draw_map(self):
         c = self._canvas
-        c.delete("all"); self._hit_boxes.clear()
+        c.delete("all")
+        self._hit_boxes.clear()
         w, h = self._canvas_w, self._canvas_h
-        if w < 1 or h < 1: return
- 
+        if w < 1 or h < 1:
+            return
+
+        # 1. Plain grid over the whole canvas (shows through outside tiles)
         self._draw_grid(c, w, h)
-        self._draw_streets_bands(c, w, h)
+
+        # 2. Solid colour tiles for every district — drawn OVER the grid
         self._draw_district_regions(c, w, h)
- 
+
+        # 3. Street bands on top of tiles
+        self._draw_streets_bands(c, w, h)
+
         if not self._laid_out:
-            c.create_text(w/2, h/2, text="No bars to display",
-                          font=("Helvetica",13), fill=COL_TXT3)
-            self._reposition_legend(); return
- 
+            c.create_text(w / 2, h / 2, text="No bars to display",
+                          font=("Helvetica", 13), fill=COL_TXT3)
+            self._reposition_legend()
+            return
+
+        # 4. Bar cards
         for bar in self._laid_out:
             self._draw_card(c, bar)
- 
+
+        # 5. Zoom-out district summary badges
         if self._zoom < ZOOM_LABEL_THRESHOLD:
             self._draw_district_summaries(c, w, h)
- 
+
         self._reposition_legend()
- 
+
     def _draw_grid(self, c, w, h):
-        gs = max(32, int(55*self._zoom))
-        ox, oy = self._pan_x % gs, self._pan_y % gs
-        for gx in range(int(ox), w+gs, gs):
+        """Uniform grid across the whole canvas — visible only outside tiles."""
+        gs = max(32, int(55 * self._zoom))
+        ox = self._pan_x % gs
+        oy = self._pan_y % gs
+        for gx in range(int(ox), w + gs, gs):
             c.create_line(gx, 0, gx, h, fill=COL_GRID, width=1)
-        for gy in range(int(oy), h+gs, gs):
+        for gy in range(int(oy), h + gs, gs):
             c.create_line(0, gy, w, gy, fill=COL_GRID, width=1)
- 
-    def _draw_streets_bands(self, c, w, h):
-        if not self._streets or self._zoom < 0.5: return
-        cr = self._coord_range()
-        bh = max(10, int(14*self._zoom)) // 2
-        for st in self._streets:
-            _, sy = _world_to_screen((cr[0]+cr[1])/2, st["avg_y"],
-                                     w, h, cr[0], cr[1], cr[2], cr[3],
-                                     self._zoom, self._pan_x, self._pan_y)
-            c.create_rectangle(0, sy-bh, w, sy+bh, fill="#edf2f7", outline="#e2e8f0")
-            c.create_text(14, sy, text=st["name"].upper(),
-                          font=("Helvetica", max(6, int(7*self._zoom))),
-                          fill=COL_TXT3, anchor="w")
- 
-    def _dist_meta(self, dist):
-        return self._districts_meta.get(dist, {
-            "fill":"#dbeafe","label":"#2563eb","border":"#bfdbfe",
-            "min_x":0,"max_x":100,"min_y":0,"max_y":100})
- 
+
+    #Districts regions 3x2 layout
     def _draw_district_regions(self, c, w, h):
         cr = self._coord_range()
-        dists = [self._active_filter] if self._active_filter else self._dist_order
+        dists = ([self._active_filter]
+                 if self._active_filter
+                 else self._dist_order)
+
         for dist in dists:
             meta = self._dist_meta(dist)
-            sx1,sy1 = _world_to_screen(meta["min_x"],meta["min_y"],w,h,
-                                       cr[0],cr[1],cr[2],cr[3],self._zoom,self._pan_x,self._pan_y)
-            sx2,sy2 = _world_to_screen(meta["max_x"],meta["max_y"],w,h,
-                                       cr[0],cr[1],cr[2],cr[3],self._zoom,self._pan_x,self._pan_y)
-            sx1,sy1 = max(-10,sx1), max(-10,sy1)
-            sx2,sy2 = min(w+10,sx2), min(h+10,sy2)
-            if sx2<=sx1 or sy2<=sy1: continue
-            is_active = (self._active_filter==dist)
-            _rrect(c, sx1,sy1,sx2,sy2, r=14,
-                   fill=meta["fill"],
-                   outline=meta["label"] if is_active else meta["border"],
-                   width=2 if is_active else 1)
-            fs = max(7, int(9*self._zoom))
-            c.create_text((sx1+sx2)/2, sy1+max(12,15*self._zoom),
-                          text=dist.upper(),
-                          font=("Helvetica",fs,"bold"), fill=meta["label"])
- 
+            sx1, sy1 = _world_to_screen(
+                meta["min_x"], meta["min_y"], w, h,
+                cr[0], cr[1], cr[2], cr[3],
+                self._zoom, self._pan_x, self._pan_y)
+            sx2, sy2 = _world_to_screen(
+                meta["max_x"], meta["max_y"], w, h,
+                cr[0], cr[1], cr[2], cr[3],
+                self._zoom, self._pan_x, self._pan_y)
+
+            # Clamp strictly — no overflow bleed
+            sx1, sy1 = max(0.0, sx1), max(0.0, sy1)
+            sx2, sy2 = min(float(w), sx2), min(float(h), sy2)
+
+            if sx2 <= sx1 or sy2 <= sy1:
+                continue
+
+            is_active = (self._active_filter == dist)
+
+            # Solid rectangle — tiles butt up against each other seamlessly
+            c.create_rectangle(
+                sx1, sy1, sx2, sy2,
+                fill=meta["fill"],
+                outline=meta["label"] if is_active else meta["border"],
+                width=2 if is_active else 1,
+            )
+
+            # District name label — top-centre of the tile
+            fs = max(7, int(9 * self._zoom))
+            label_y = sy1 + max(12, 16 * self._zoom)
+            # Keep label inside visible tile area
+            label_y = min(label_y, sy2 - 6)
+            c.create_text(
+                (sx1 + sx2) / 2, label_y,
+                text=dist.upper(),
+                font=("Helvetica", fs, "bold"),
+                fill=meta["label"],
+            )
+
+    def _draw_streets_bands(self, c, w, h):
+        if not self._streets or self._zoom < 0.5:
+            return
+        cr = self._coord_range()
+        bh = max(10, int(14 * self._zoom)) // 2
+        for st in self._streets:
+            _, sy = _world_to_screen(
+                (cr[0] + cr[1]) / 2, st["avg_y"],
+                w, h, cr[0], cr[1], cr[2], cr[3],
+                self._zoom, self._pan_x, self._pan_y)
+            c.create_rectangle(0, sy - bh, w, sy + bh,
+                                fill="#edf2f7", outline="#e2e8f0")
+            c.create_text(
+                14, sy,
+                text=st["name"].upper(),
+                font=("Helvetica", max(6, int(7 * self._zoom))),
+                fill=COL_TXT3, anchor="w")
+
+    def _dist_meta(self, dist):
+        return self._districts_meta.get(dist, {
+            "fill":  "#dbeafe", "label": "#2563eb", "border": "#bfdbfe",
+            "min_x": 0, "max_x": 100, "min_y": 0,  "max_y": 100,
+        })
+
     def _draw_district_summaries(self, c, w, h):
         cr = self._coord_range()
         for dist in self._dist_order:
-            db = [b for b in self._bars if b.get("district")==dist]
-            if not db: continue
-            avg = round(sum(b.get("occupancy_pct",0) for b in db)/len(db))
+            db = [b for b in self._bars if b.get("district") == dist]
+            if not db:
+                continue
+            avg = round(sum(b.get("occupancy_pct", 0) for b in db) / len(db))
             meta = self._dist_meta(dist)
-            sx,sy = _world_to_screen((meta["min_x"]+meta["max_x"])/2,
-                                     (meta["min_y"]+meta["max_y"])/2,
-                                     w,h,cr[0],cr[1],cr[2],cr[3],
-                                     self._zoom,self._pan_x,self._pan_y)
-            _rrect(c, sx-45,sy-14,sx+45,sy+14, r=14,
+            sx, sy = _world_to_screen(
+                (meta["min_x"] + meta["max_x"]) / 2,
+                (meta["min_y"] + meta["max_y"]) / 2,
+                w, h, cr[0], cr[1], cr[2], cr[3],
+                self._zoom, self._pan_x, self._pan_y)
+            _rrect(c, sx - 45, sy - 14, sx + 45, sy + 14, r=14,
                    fill="#ffffff", outline=meta["border"], width=1)
-            c.create_text(sx, sy, text=f"{len(db)} bars · {avg}% avg",
-                          font=("Helvetica",7,"bold"), fill=COL_TXT2)
- 
- # Bar cards
+            c.create_text(sx, sy,
+                          text=f"{len(db)} bars · {avg}% avg",
+                          font=("Helvetica", 7, "bold"), fill=COL_TXT2)
+
+    # ------------------------------------------------------------------
+    # Bar cards
+    # ------------------------------------------------------------------
+
     def _draw_card(self, c, bar):
-        occ = bar.get("occupancy","empty")
+        occ = bar.get("occupancy", "empty")
         col = OCC_COLOR.get(occ, COL_GREEN)
         pct = bar.get("occupancy_pct", 0)
         s   = self._zoom
-        cw  = CARD_W*s; ch = CARD_H*s
-        sx,sy = bar["_cx"], bar["_cy"]
-        x1,y1 = sx-cw/2, sy-ch/2
-        x2,y2 = sx+cw/2, sy+ch/2
+        cw  = CARD_W * s
+        ch  = CARD_H * s
+        sx, sy = bar["_cx"], bar["_cy"]
+        x1, y1 = sx - cw / 2, sy - ch / 2
+        x2, y2 = sx + cw / 2, sy + ch / 2
         is_hover = (self._hover_bar_id == bar.get("bar_id"))
- 
-        self._hit_boxes.append((x1,y1,x2,y2,bar))
- 
+
+        self._hit_boxes.append((x1, y1, x2, y2, bar))
+
         # Drop shadow
-        sh = max(2, int(3*s))
-        _rrect(c, x1+sh,y1+sh,x2+sh,y2+sh, r=10*s,
-               fill=_blend(BG_MAP,"#94a3b8",0.22), outline="")
- 
-        _rrect(c, x1,y1,x2,y2, r=10*s,
+        sh = max(2, int(3 * s))
+        _rrect(c, x1 + sh, y1 + sh, x2 + sh, y2 + sh, r=10 * s,
+               fill=_blend("#f0f4f8", "#94a3b8", 0.22), outline="")
+
+        _rrect(c, x1, y1, x2, y2, r=10 * s,
                fill=BG_CARD,
                outline=col if is_hover else COL_BORDER,
                width=2 if is_hover else 1)
- 
-        strip = max(4, int(5*s))
-        _rrect(c, x1+1,y1+1,x2-1,y1+strip+1, r=8*s, fill=col, outline="")
 
-        dot_r = max(6, int(8*s))
-        dot_y = sy - max(3,5*s)
-        c.create_oval(sx-dot_r,dot_y-dot_r,sx+dot_r,dot_y+dot_r,
-                      fill=col, outline="#ffffff", width=max(1,int(1.5*s)))
- 
+        strip = max(4, int(5 * s))
+        _rrect(c, x1 + 1, y1 + 1, x2 - 1, y1 + strip + 1,
+               r=8 * s, fill=col, outline="")
+
+        dot_r = max(6, int(8 * s))
+        dot_y = sy - max(3, 5 * s)
+        c.create_oval(sx - dot_r, dot_y - dot_r, sx + dot_r, dot_y + dot_r,
+                      fill=col, outline="#ffffff", width=max(1, int(1.5 * s)))
+
         if self._zoom >= ZOOM_LABEL_THRESHOLD:
-            fs_name = max(7, int(8*s))
-            fs_pct  = max(8, int(10*s))
-            fs_pill = max(5, int(6*s))
- 
-            c.create_text(sx, y1+strip+max(11,14*s),
-                          text=bar.get("name",""),
-                          font=("Helvetica",fs_name,"bold"),
-                          fill=COL_TXT, width=int(cw-12))
- 
-            c.create_text(sx, sy+max(4,6*s),
+            fs_name = max(7, int(8 * s))
+            fs_pct  = max(8, int(10 * s))
+            fs_pill = max(5, int(6 * s))
+
+            c.create_text(sx, y1 + strip + max(11, 14 * s),
+                          text=bar.get("name", ""),
+                          font=("Helvetica", fs_name, "bold"),
+                          fill=COL_TXT, width=int(cw - 12))
+
+            c.create_text(sx, sy + max(4, 6 * s),
                           text=f"{pct}%",
-                          font=("Helvetica",fs_pct,"bold"), fill=col)
- 
-            # Normal/Warning/Alert badge
-            badge_lbl,_ = BADGE_STYLE.get(occ,("Normal",col))
-            pill_y = y2-max(12,15*s)
-            pill_w = max(42,int(50*s)); pill_h = max(11,int(14*s))
-            _rrect(c, sx-pill_w/2,pill_y-pill_h/2,
-                      sx+pill_w/2,pill_y+pill_h/2,
-                   r=pill_h/2,
-                   fill=_blend("#ffffff",col,0.18), outline=col, width=1)
+                          font=("Helvetica", fs_pct, "bold"), fill=col)
+
+            badge_lbl, _ = BADGE_STYLE.get(occ, ("Normal", col))
+            pill_y = y2 - max(12, 15 * s)
+            pill_w = max(42, int(50 * s))
+            pill_h = max(11, int(14 * s))
+            _rrect(c,
+                   sx - pill_w / 2, pill_y - pill_h / 2,
+                   sx + pill_w / 2, pill_y + pill_h / 2,
+                   r=pill_h / 2,
+                   fill=_blend("#ffffff", col, 0.18), outline=col, width=1)
             c.create_text(sx, pill_y, text=badge_lbl.upper(),
-                          font=("Helvetica",fs_pill,"bold"), fill=col)
- 
+                          font=("Helvetica", fs_pill, "bold"), fill=col)
+
         # Progress bar (always visible)
-        pb_y  = y2-max(4,5*s); pb_h = max(2,int(3*s))
-        pad_x = max(8,10*s)
-        bx1,bx2 = x1+pad_x, x2-pad_x
-        fill_x = bx1+(bx2-bx1)*pct/100
-        c.create_rectangle(bx1,pb_y,bx2,pb_y+pb_h, fill=COL_BORDER, outline="")
+        pb_y  = y2 - max(4, 5 * s)
+        pb_h  = max(2, int(3 * s))
+        pad_x = max(8, 10 * s)
+        bx1, bx2 = x1 + pad_x, x2 - pad_x
+        fill_x = bx1 + (bx2 - bx1) * pct / 100
+        c.create_rectangle(bx1, pb_y, bx2, pb_y + pb_h,
+                           fill=COL_BORDER, outline="")
         if fill_x > bx1:
-            c.create_rectangle(bx1,pb_y,fill_x,pb_y+pb_h, fill=col, outline="")
- 
-    """
-    Sidebar list
-    """
+            c.create_rectangle(bx1, pb_y, fill_x, pb_y + pb_h,
+                               fill=col, outline="")
+
+    # ------------------------------------------------------------------
+    # Sidebar list
+    # ------------------------------------------------------------------
+
     def _sorted_bars(self):
         bars = list(self._visible_bars())
         if self._sort_mode == "crowded":
-            bars.sort(key=lambda b: b.get("occupancy_pct",0), reverse=True)
+            bars.sort(key=lambda b: b.get("occupancy_pct", 0), reverse=True)
         elif self._sort_mode == "alpha":
-            bars.sort(key=lambda b: b.get("name","").lower())
+            bars.sort(key=lambda b: b.get("name", "").lower())
         else:
-            bars.sort(key=lambda b: (b.get("district",""), b.get("name","").lower()))
+            bars.sort(key=lambda b: (b.get("district", ""),
+                                     b.get("name", "").lower()))
         return bars
- 
+
     def _populate_sidebar(self):
-        for w in self._li.winfo_children(): w.destroy()
+        for w in self._li.winfo_children():
+            w.destroy()
         bars = self._sorted_bars()
         if not bars:
             tk.Label(self._li, text="No bars found",
-                     font=("Helvetica",10), bg=BG_PANEL, fg=COL_TXT3, pady=24).pack()
+                     font=("Helvetica", 10), bg=BG_PANEL,
+                     fg=COL_TXT3, pady=24).pack()
             return
         cur_dist = None
         for bar in bars:
-            dist = bar.get("district","")
+            dist = bar.get("district", "")
             if self._sort_mode == "district" and dist != cur_dist:
-                cur_dist = dist; self._make_dist_header(dist)
+                cur_dist = dist
+                self._make_dist_header(dist)
             self._make_bar_row(bar)
         self._li.update_idletasks()
         self._list_cv.configure(scrollregion=self._list_cv.bbox("all"))
- 
+
     def _make_dist_header(self, dist):
         meta = self._dist_meta(dist)
         col, bg = meta["label"], meta["fill"]
         hdr = tk.Frame(self._li, bg=bg, pady=5)
-        hdr.pack(fill=tk.X, pady=(10,0))
+        hdr.pack(fill=tk.X, pady=(10, 0))
         tk.Label(hdr, text=f"  {dist.upper()}",
-                 font=("Helvetica",8,"bold"), bg=bg, fg=col).pack(side=tk.LEFT)
-        tk.Button(hdr, text="⊕ Zoom", font=("Helvetica",7), bg=bg, fg=col,
-                  relief="flat", bd=0, cursor="hand2",
+                 font=("Helvetica", 8, "bold"),
+                 bg=bg, fg=col).pack(side=tk.LEFT)
+        tk.Button(hdr, text="⊕ Zoom", font=("Helvetica", 7),
+                  bg=bg, fg=col, relief="flat", bd=0, cursor="hand2",
                   command=lambda d=dist: self._set_filter(d)
                   ).pack(side=tk.RIGHT, padx=10)
- 
+
     def _make_bar_row(self, bar):
-        occ = bar.get("occupancy","empty")
+        occ = bar.get("occupancy", "empty")
         col = OCC_COLOR.get(occ, COL_GREEN)
         pct = bar.get("occupancy_pct", 0)
         badge_lbl, badge_col = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
- 
+
         outer = tk.Frame(self._li, bg=BG_PANEL, pady=3)
         outer.pack(fill=tk.X, padx=10)
- 
+
         card = tk.Frame(outer, bg=BG_CARD, padx=10, pady=8,
                         highlightbackground=COL_BORDER, highlightthickness=1)
         card.pack(fill=tk.X)
- 
+
         stripe = tk.Frame(card, bg=col, width=4)
-        stripe.pack(side=tk.LEFT, fill=tk.Y, padx=(0,10))
- 
+        stripe.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 10))
+
         body = tk.Frame(card, bg=BG_CARD)
         body.pack(fill=tk.BOTH, expand=True)
- 
-        r1 = tk.Frame(body, bg=BG_CARD); r1.pack(fill=tk.X)
 
-        tk.Label(r1, text=bar.get("name",""),
-                 font=("Helvetica",11,"bold"),
+        r1 = tk.Frame(body, bg=BG_CARD)
+        r1.pack(fill=tk.X)
+        tk.Label(r1, text=bar.get("name", ""),
+                 font=("Helvetica", 11, "bold"),
                  bg=BG_CARD, fg=COL_TXT, anchor="w").pack(side=tk.LEFT)
-        # Item 10 — badge pill
         badge = tk.Label(r1, text=f"  {badge_lbl}  ",
-                         font=("Helvetica",7,"bold"),
-                         bg=_blend("#ffffff",badge_col,0.18),
+                         font=("Helvetica", 7, "bold"),
+                         bg=_blend("#ffffff", badge_col, 0.18),
                          fg=badge_col, relief="flat", bd=0, padx=2, pady=1)
         badge.pack(side=tk.RIGHT)
- 
-        r2 = tk.Frame(body, bg=BG_CARD); r2.pack(fill=tk.X, pady=(3,5))
-        people = bar.get("people_count","—"); cap = bar.get("capacity","—")
-        trend  = "▲" if pct>=70 else ("▼" if pct<=20 else "─")
-        tc     = COL_RED if pct>=70 else (COL_GREEN if pct<=20 else COL_YELLOW)
- 
 
-        tk.Label(r2, text=STATUS_STR.get(occ, OCC_LABEL.get(occ,occ)),
-                 font=("Helvetica",9), bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
+        r2 = tk.Frame(body, bg=BG_CARD)
+        r2.pack(fill=tk.X, pady=(3, 5))
+        people = bar.get("people_count", "—")
+        cap    = bar.get("capacity", "—")
+        trend  = "▲" if pct >= 70 else ("▼" if pct <= 20 else "─")
+        tc     = COL_RED if pct >= 70 else (COL_GREEN if pct <= 20 else COL_YELLOW)
+
+        tk.Label(r2, text=STATUS_STR.get(occ, OCC_LABEL.get(occ, occ)),
+                 font=("Helvetica", 9), bg=BG_CARD,
+                 fg=COL_TXT2).pack(side=tk.LEFT)
         tk.Label(r2, text=f"{people}/{cap}",
-                 font=("Helvetica",9), bg=BG_CARD, fg=COL_TXT3).pack(side=tk.LEFT, padx=8)
+                 font=("Helvetica", 9), bg=BG_CARD,
+                 fg=COL_TXT3).pack(side=tk.LEFT, padx=8)
         tk.Label(r2, text=f"{pct}% {trend}",
-                 font=("Helvetica",9,"bold"), bg=BG_CARD, fg=tc).pack(side=tk.RIGHT)
- 
-        pb = tk.Canvas(body, height=5, bg=COL_BORDER, highlightthickness=0, bd=0)
+                 font=("Helvetica", 9, "bold"), bg=BG_CARD,
+                 fg=tc).pack(side=tk.RIGHT)
+
+        pb = tk.Canvas(body, height=5, bg=COL_BORDER,
+                       highlightthickness=0, bd=0)
         pb.pack(fill=tk.X)
- 
+
         def _draw_pb(e, cv=pb, p=pct, cl=col):
             cv.delete("all")
-            cv.create_rectangle(0,0,e.width,e.height, fill=COL_BORDER, outline="")
-            cv.create_rectangle(0,0,max(1,int(e.width*p/100)),e.height, fill=cl, outline="")
+            cv.create_rectangle(0, 0, e.width, e.height,
+                                fill=COL_BORDER, outline="")
+            cv.create_rectangle(0, 0, max(1, int(e.width * p / 100)), e.height,
+                                fill=cl, outline="")
         pb.bind("<Configure>", _draw_pb)
- 
+
         def _hi(e, f=card, cl=col): f.config(highlightbackground=cl)
         def _ho(e, f=card):         f.config(highlightbackground=COL_BORDER)
-        for w in (outer,card,stripe,body,r1,r2,pb,badge):
-            w.bind("<Button-1>", lambda e,b=bar: self._jump_to_bar(b))
-            w.bind("<Enter>", _hi); w.bind("<Leave>", _ho)
+        for w in (outer, card, stripe, body, r1, r2, pb, badge):
+            w.bind("<Button-1>", lambda e, b=bar: self._jump_to_bar(b))
+            w.bind("<Enter>", _hi)
+            w.bind("<Leave>", _ho)
 
-    """
-    Lifecycle
-    """
+    # Lifecycle
     def on_show(self):
         self._full_refresh()
- 
+
     def on_back_clicked(self):
         self.controller.nav.go_back(fallback="Customer")
 
-    """
-    Map Key/Reference Guide 
-    """
+    # Legend
     def _build_legend(self):
         leg = tk.Frame(self._canvas, bg=BG_CARD, padx=10, pady=8,
                        highlightbackground=COL_BORDER, highlightthickness=1)
         tk.Label(leg, text="OCCUPANCY", font=("Helvetica", 7, "bold"),
-                 bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0,4))
+                 bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0, 4))
         for occ, col in OCC_COLOR.items():
-            row = tk.Frame(leg, bg=BG_CARD); row.pack(fill=tk.X, pady=2)
-            dot = tk.Canvas(row, width=12, height=12, bg=BG_CARD, highlightthickness=0)
-            dot.create_oval(1,1,11,11, fill=col, outline="#ffffff", width=1.5)
-            dot.pack(side=tk.LEFT, padx=(0,7))
+            row = tk.Frame(leg, bg=BG_CARD)
+            row.pack(fill=tk.X, pady=2)
+            dot = tk.Canvas(row, width=12, height=12,
+                            bg=BG_CARD, highlightthickness=0)
+            dot.create_oval(1, 1, 11, 11, fill=col,
+                            outline="#ffffff", width=1.5)
+            dot.pack(side=tk.LEFT, padx=(0, 7))
             tk.Label(row, text=OCC_LABEL[occ], font=("Helvetica", 8),
                      bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
         self._legend = leg
         leg.place(x=12, y=300)
- 
+
     def _reposition_legend(self):
         if hasattr(self, "_legend") and self._canvas_h > 0:
-            self._legend.place(x=12, y=self._canvas_h - self._legend.winfo_reqheight() - 16)
+            self._legend.place(
+                x=12,
+                y=self._canvas_h - self._legend.winfo_reqheight() - 16)
 
-    """
-    Tooltip for bar details on hover
-    """
+    # Tooltip
     def _build_tooltip(self):
         self._tt = tk.Frame(self._canvas, bg="#ffffff", padx=12, pady=10,
                             highlightbackground=COL_BORDER, highlightthickness=1)
         self._tt_name = tk.Label(self._tt, bg="#ffffff", fg=COL_TXT,
                                  font=("Helvetica", 10, "bold"), anchor="w")
         self._tt_name.pack(fill=tk.X)
-        self._tt_occ  = tk.Label(self._tt, bg="#ffffff", fg=COL_ACCENT,
-                                 font=("Helvetica", 9), anchor="w")
+        self._tt_occ = tk.Label(self._tt, bg="#ffffff", fg=COL_ACCENT,
+                                font=("Helvetica", 9), anchor="w")
         self._tt_occ.pack(fill=tk.X)
         self._tt_addr = tk.Label(self._tt, bg="#ffffff", fg=COL_TXT3,
                                  font=("Helvetica", 8), anchor="w")
@@ -761,67 +859,111 @@ class CrowdednessMapView(BaseView):
                                  font=("Helvetica", 8), anchor="w")
         self._tt_dist.pack(fill=tk.X)
 
-    """
-    Canvas Events for resizing, zooming, dragging, hovering
-    """
+    # Canvas events
     def _on_resize(self, e):
-        self._canvas_w = e.width; self._canvas_h = e.height
-        self._relayout(); self._draw_map(); self._reposition_legend()
- 
+        self._canvas_w = e.width
+        self._canvas_h = e.height
+        self._relayout()
+        self._draw_map()
+        self._reposition_legend()
+
     def _on_scroll(self, e):
-        self._zoom = max(0.3, min(5.0, self._zoom * (1.12 if e.delta>0 else 0.88)))
-        self._relayout(); self._draw_map()
- 
+        self._zoom = max(0.3, min(5.0,
+                         self._zoom * (1.12 if e.delta > 0 else 0.88)))
+        self._relayout()
+        self._draw_map()
+
     def _on_drag_start(self, e):
         self._drag_start = (e.x, e.y, self._pan_x, self._pan_y)
- 
+
     def _on_drag(self, e):
         if self._drag_start:
-            sx,sy,px,py = self._drag_start
-            self._pan_x = px+(e.x-sx); self._pan_y = py+(e.y-sy)
-            self._relayout(); self._draw_map()
- 
+            sx, sy, px, py = self._drag_start
+            self._pan_x = px + (e.x - sx)
+            self._pan_y = py + (e.y - sy)
+            self._relayout()
+            self._draw_map()
+
     def _on_drag_end(self, e):
         self._drag_start = None
- 
+
     def _on_motion(self, e):
-        hit = next((bar for x1,y1,x2,y2,bar in self._hit_boxes
-                    if x1<=e.x<=x2 and y1<=e.y<=y2), None)
+        hit = next(
+            (bar for x1, y1, x2, y2, bar in self._hit_boxes
+             if x1 <= e.x <= x2 and y1 <= e.y <= y2),
+            None)
         if hit:
             self._hover_bar_id = hit.get("bar_id")
-            occ = hit.get("occupancy","empty")
+            occ = hit.get("occupancy", "empty")
             col = OCC_COLOR.get(occ, COL_GREEN)
-            badge_lbl,_ = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
-            self._tt_name.config(text=hit.get("name",""))
+            badge_lbl, _ = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
+            self._tt_name.config(text=hit.get("name", ""))
             self._tt_occ.config(
-                text=f"{badge_lbl}  ·  {hit.get('occupancy_pct',0)}%  ·  {STATUS_STR.get(occ,'')}",
+                text=(f"{badge_lbl}  ·  {hit.get('occupancy_pct', 0)}%"
+                      f"  ·  {STATUS_STR.get(occ, '')}"),
                 fg=col)
-            self._tt_addr.config(text=hit.get("address",""))
-            self._tt_dist.config(text=hit.get("district",""))
-            tx = min(e.x+16, self._canvas_w-220)
-            ty = min(e.y+16, self._canvas_h-90)
-            self._tt.place(x=tx, y=ty); self._tt.lift()
+            self._tt_addr.config(text=hit.get("address", ""))
+            self._tt_dist.config(text=hit.get("district", ""))
+            tx = min(e.x + 16, self._canvas_w - 220)
+            ty = min(e.y + 16, self._canvas_h - 90)
+            self._tt.place(x=tx, y=ty)
+            self._tt.lift()
         else:
             self._hover_bar_id = None
             self._tt.place_forget()
 
-    """
-    Animations
-    """
+    # Animations
     def _do_pulse(self):
-        self._pulse = (self._pulse+0.020) % 1.0
+        self._pulse = (self._pulse + 0.020) % 1.0
         try:
-            if self.winfo_ismapped(): self._draw_map()
-        except Exception: pass
+            if self.winfo_ismapped():
+                self._draw_map()
+        except Exception:
+            pass
         self.after(self.PULSE_MS, self._do_pulse)
- 
+
     def _do_countdown(self):
-        total = REFRESH_MS//1000
-        frac  = max(0.0, self._countdown/total)
-        self._hdr_arc.itemconfig(self._arc_item, extent=max(1, int(360*frac)))
-        self._countdown_lbl.config(text=str(max(0,self._countdown)))
+        total = REFRESH_MS // 1000
+        frac  = max(0.0, self._countdown / total)
+        self._hdr_arc.itemconfig(self._arc_item,
+                                 extent=max(1, int(360 * frac)))
+        self._countdown_lbl.config(text=str(max(0, self._countdown)))
         if self._countdown <= 0:
-            self._full_refresh(); self._countdown = total
+            self._full_refresh()
+            self._countdown = total
         else:
             self._countdown -= 1
         self.after(1000, self._do_countdown)
+
+    # Animated pan helper
+    def _animated_pan_to(self, target_x, target_y, zoom=1.7,
+                         steps=18, delay=16):
+        """Smoothly pan + zoom to a target screen coordinate."""
+        start_x, start_y = self._pan_x, self._pan_y
+        start_z = self._zoom
+        dx = target_x - self._canvas_w / 2
+        dy = target_y - self._canvas_h / 2
+
+        def _step(i):
+            t = i / steps
+            t = t * t * (3 - 2 * t)  # smoothstep
+            self._zoom  = start_z + (zoom  - start_z) * t
+            self._pan_x = start_x + (-dx * t)
+            self._pan_y = start_y + (-dy * t)
+            self._relayout()
+            self._draw_map()
+            if i < steps:
+                self.after(delay, lambda: _step(i + 1))
+
+        _step(1)
+
+    # Jump-to-bar from sidebar click
+    def _jump_to_bar(self, bar):
+        wx = int(bar.get("map_x") or 0)
+        wy = int(bar.get("map_y") or 0)
+        cr = self._coord_range()
+        sx, sy = _world_to_screen(
+            wx, wy, self._canvas_w, self._canvas_h,
+            cr[0], cr[1], cr[2], cr[3], 1.0, 0, 0)
+        self._animated_pan_to(sx, sy, zoom=2.5)
+        self._hover_bar_id = bar.get("bar_id")

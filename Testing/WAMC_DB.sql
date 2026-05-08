@@ -437,3 +437,153 @@ UPDATE districts SET min_x=0,  max_x=45, min_y=0,  max_y=45 WHERE district_id=1;
 UPDATE districts SET min_x=55, max_x=100,min_y=0,  max_y=45 WHERE district_id=2; -- Financial
 UPDATE districts SET min_x=0,  max_x=45, min_y=55, max_y=85 WHERE district_id=3; -- Riverside
 UPDATE districts SET min_x=45, max_x=55, min_y=45, max_y=55 WHERE district_id=4; -- Old Town
+
+-- ============================================================
+-- 1. COMPLETE DISTRICT BOUNDING BOXES
+--    (Districts 1-4 already exist; add 5 & 6 which were missing)
+-- ============================================================
+ 
+UPDATE districts SET min_x=0,   max_x=45,  min_y=0,   max_y=45  WHERE district_id=1; -- Downtown      (top-left)
+UPDATE districts SET min_x=55,  max_x=100, min_y=0,   max_y=45  WHERE district_id=2; -- Financial     (top-right)
+UPDATE districts SET min_x=0,   max_x=45,  min_y=55,  max_y=85  WHERE district_id=3; -- Riverside     (middle-left)
+UPDATE districts SET min_x=42,  max_x=58,  min_y=42,  max_y=58  WHERE district_id=4; -- Old Town      (center)
+UPDATE districts SET min_x=10,  max_x=35,  min_y=82,  max_y=100 WHERE district_id=5; -- University    (bottom-left)
+UPDATE districts SET min_x=72,  max_x=100, min_y=75,  max_y=100 WHERE district_id=6; -- Tech Park     (bottom-right)
+ 
+ 
+-- ============================================================
+-- 2. MAP STREETS TABLE
+--    Each street has a fixed axis value (x for vertical streets,
+--    y for horizontal streets) and belongs to a district.
+-- ============================================================
+ 
+CREATE TABLE IF NOT EXISTS map_streets (
+    street_id   INT AUTO_INCREMENT PRIMARY KEY,
+    district_id INT          NOT NULL,
+    name        VARCHAR(100) NOT NULL,
+    orientation ENUM('horizontal','vertical') NOT NULL DEFAULT 'horizontal',
+    -- For horizontal streets: fixed y value (0-100).
+    -- For vertical   streets: fixed x value (0-100).
+    axis_value  DECIMAL(5,2) NOT NULL,
+    FOREIGN KEY (district_id) REFERENCES districts(district_id)
+);
+ 
+INSERT INTO map_streets (district_id, name, orientation, axis_value) VALUES
+-- District 1 – Downtown
+(1, 'Main St',     'horizontal', 15.0),
+(1, 'King St',     'horizontal', 25.0),
+-- District 2 – Financial
+(2, 'Market St',   'horizontal', 15.0),
+(2, 'Finance Ave', 'horizontal', 30.0),
+-- District 3 – Riverside
+(3, 'Water Rd',    'horizontal', 60.0),
+(3, 'Birch Street','horizontal', 75.0),
+-- District 4 – Old Town
+(4, 'Old St',      'horizontal', 50.0),
+-- District 5 – University
+(5, 'College Ave', 'horizontal', 90.0),
+-- District 6 – Tech Park
+(6, 'Innovation Dr','horizontal',85.0);
+ 
+ 
+-- ============================================================
+-- 3. COORDINATE-VALIDATION TRIGGER
+--    Prevents inserting or updating a bar with map_x / map_y
+--    outside its district's bounding box (with 5-unit padding).
+-- ============================================================
+ 
+DELIMITER $$
+ 
+DROP TRIGGER IF EXISTS trg_bar_coords_insert$$
+CREATE TRIGGER trg_bar_coords_insert
+BEFORE INSERT ON bars
+FOR EACH ROW
+BEGIN
+    DECLARE d_min_x INT; DECLARE d_max_x INT;
+    DECLARE d_min_y INT; DECLARE d_max_y INT;
+    DECLARE pad INT DEFAULT 5;
+ 
+    SELECT min_x, max_x, min_y, max_y
+      INTO d_min_x, d_max_x, d_min_y, d_max_y
+      FROM districts
+     WHERE district_id = NEW.district_id;
+ 
+    -- Only validate when the district has bounds defined
+    IF d_min_x IS NOT NULL THEN
+        IF NEW.map_x < (d_min_x + pad) OR NEW.map_x > (d_max_x - pad)
+        OR NEW.map_y < (d_min_y + pad) OR NEW.map_y > (d_max_y - pad) THEN
+            SIGNAL SQLSTATE '45000'
+                SET MESSAGE_TEXT = 'Bar map_x/map_y is outside its district bounding box (5-unit padding enforced).';
+        END IF;
+    END IF;
+END$$
+ 
+DROP TRIGGER IF EXISTS trg_bar_coords_update$$
+CREATE TRIGGER trg_bar_coords_update
+BEFORE UPDATE ON bars
+FOR EACH ROW
+BEGIN
+    DECLARE d_min_x INT; DECLARE d_max_x INT;
+    DECLARE d_min_y INT; DECLARE d_max_y INT;
+    DECLARE pad INT DEFAULT 5;
+ 
+    -- Only fire when coordinates actually changed
+    IF NEW.map_x <> OLD.map_x OR NEW.map_y <> OLD.map_y THEN
+        SELECT min_x, max_x, min_y, max_y
+          INTO d_min_x, d_max_x, d_min_y, d_max_y
+          FROM districts
+         WHERE district_id = NEW.district_id;
+ 
+        IF d_min_x IS NOT NULL THEN
+            IF NEW.map_x < (d_min_x + pad) OR NEW.map_x > (d_max_x - pad)
+            OR NEW.map_y < (d_min_y + pad) OR NEW.map_y > (d_max_y - pad) THEN
+                SIGNAL SQLSTATE '45000'
+                    SET MESSAGE_TEXT = 'Bar map_x/map_y is outside its district bounding box (5-unit padding enforced).';
+            END IF;
+        END IF;
+    END IF;
+END$$
+ 
+DELIMITER ;
+ 
+ 
+-- ============================================================
+-- 4. FIX BAR COORDINATES TO RESPECT NEW PADDED BOUNDS
+--    (Some existing bars sat too close to district edges;
+--     nudge them inside the 5-unit safe zone before the
+--     trigger is active so the DB stays consistent.)
+-- ============================================================
+ 
+-- District 1 – Downtown  (safe zone: x 5-40, y 5-40)
+UPDATE bars SET map_x=15, map_y=15 WHERE bar_id=1; -- Neon Nights
+UPDATE bars SET map_x=35, map_y=25 WHERE bar_id=2; -- Pulse Club
+ 
+-- District 2 – Financial (safe zone: x 60-95, y 5-40)
+UPDATE bars SET map_x=65, map_y=15 WHERE bar_id=3; -- Sky Lounge
+UPDATE bars SET map_x=85, map_y=30 WHERE bar_id=4; -- Elite Club
+ 
+-- District 3 – Riverside (safe zone: x 5-40, y 60-80)
+UPDATE bars SET map_x=15, map_y=62 WHERE bar_id=5; -- River Bar
+UPDATE bars SET map_x=30, map_y=75 WHERE bar_id=6; -- Panda Bar
+ 
+-- District 4 – Old Town  (safe zone: x 47-53, y 47-53)
+UPDATE bars SET map_x=50, map_y=50 WHERE bar_id=7; -- Vintage Pub
+ 
+-- District 5 – University (safe zone: x 15-30, y 87-95)
+UPDATE bars SET map_x=20, map_y=90 WHERE bar_id=8; -- Campus Bar
+ 
+-- District 6 – Tech Park  (safe zone: x 77-95, y 80-95)
+UPDATE bars SET map_x=85, map_y=85 WHERE bar_id=9; -- Tech Brew
+ 
+-- ====================================================================================
+-- DISTRICT BORDER THRESHOLDS FOR CROWDEDNESS MAP
+-- ====================================================================================
+-- ROW 1 (top): Downtown | Financial | Old Town
+UPDATE districts SET min_x=0,  max_x=33, min_y=0,  max_y=50 WHERE district_id=1; -- Downtown
+UPDATE districts SET min_x=34, max_x=66, min_y=0,  max_y=50 WHERE district_id=2; -- Financial
+UPDATE districts SET min_x=67, max_x=100,min_y=0,  max_y=50 WHERE district_id=4; -- Old Town
+
+-- ROW 2 (bottom): Riverside | University | Tech Park
+UPDATE districts SET min_x=0,  max_x=33, min_y=51, max_y=100 WHERE district_id=3; -- Riverside
+UPDATE districts SET min_x=34, max_x=66, min_y=51, max_y=100 WHERE district_id=5; -- University
+UPDATE districts SET min_x=67, max_x=100,min_y=51, max_y=100 WHERE district_id=6; -- Tech Park
