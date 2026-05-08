@@ -127,6 +127,11 @@ def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y,
     return cx + (sx - cx) * zoom + pan_x, cy + (sy - cy) * zoom + pan_y
 
 
+def _card_scale(zoom: float) -> float:
+    """Keep card size stable so map zoom does not cause card pile-ups."""
+    return max(0.75, min(1.0, zoom))
+
+
 def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
     if not bars or cw < 1 or ch < 1:
         return []
@@ -138,7 +143,19 @@ def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
             cw, ch, min_x, max_x, min_y, max_y, zoom, pan_x, pan_y)
         result.append({**bar, "_cx": sx, "_cy": sy})
 
-    sep_w, sep_h = CARD_W + 22, CARD_H + 22
+    # Keep collision bounds aligned with the actual rendered card size.
+    cs = _card_scale(zoom)
+    sep_w = CARD_W * cs + 22
+    sep_h = CARD_H * cs + 22
+    hw, hh = (CARD_W * cs) / 2 + 8, (CARD_H * cs) / 2 + 8
+
+    def _clamp_point(p):
+        p["_cx"] = max(hw, min(cw - hw, p["_cx"]))
+        p["_cy"] = max(hh, min(ch - hh, p["_cy"]))
+
+    for b in result:
+        _clamp_point(b)
+
     for _ in range(200):
         moved = False
         for i in range(len(result)):
@@ -155,14 +172,14 @@ def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
                         push, sign = oy / 2 + 1, (1 if dy >= 0 else -1)
                         a["_cy"] -= sign * push
                         b["_cy"] += sign * push
+                    _clamp_point(a)
+                    _clamp_point(b)
                     moved = True
         if not moved:
             break
 
-    hw, hh = CARD_W / 2 + 8, CARD_H / 2 + 8
     for b in result:
-        b["_cx"] = max(hw, min(cw - hw, b["_cx"]))
-        b["_cy"] = max(hh, min(ch - hh, b["_cy"]))
+        _clamp_point(b)
     return result
 
 
@@ -630,7 +647,7 @@ class CrowdednessMapView(BaseView):
         occ = bar.get("occupancy", "empty")
         col = OCC_COLOR.get(occ, COL_GREEN)
         pct = bar.get("occupancy_pct", 0)
-        s   = self._zoom
+        s   = _card_scale(self._zoom)
         cw  = CARD_W * s
         ch  = CARD_H * s
         sx, sy = bar["_cx"], bar["_cy"]
