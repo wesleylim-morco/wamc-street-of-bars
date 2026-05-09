@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from Model.model import Model
+from Model.chatbot_model import ChatbotModel
 
 from Views.LoginView import LoginView
 from Views.RegisterView import RegisterView
@@ -137,6 +138,7 @@ class Controller:
         self.root = root
         self.container = container
         self.model = Model()
+        self.chatbot_model = ChatbotModel(self)
 
         self.nav = NavigationController(self)
         self.auth = AuthController(self)
@@ -474,3 +476,6 @@ class Controller:
 
     def get_active_alerts(self) -> list[dict]:
         return self.model.get_active_alerts()
+    
+    def chatbot_send_message(self, history: list, user_message: str) -> str:
+        return self.chatbot_model.send_message(history, user_message)

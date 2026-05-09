@@ -69,6 +69,9 @@ class BarOwnerView(BaseView):
         self._scroll_canvas.bind_all("<Button-4>", lambda e: self._scroll_canvas.yview_scroll(-1, "units"))
         self._scroll_canvas.bind_all("<Button-5>", lambda e: self._scroll_canvas.yview_scroll(1, "units"))
 
+        if hasattr(self, "chat_btn"):
+            self.chat_btn.lift()
+
         self.main_container = self._scroll_frame
 
     def on_show(self):
