@@ -1,5 +1,6 @@
 import tkinter as tk
 import customtkinter as ctk
+from Views.chatbot_view import ChatbotView
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -14,6 +15,8 @@ class BaseView(tk.Frame):
         self.build_header()
         self.build_subtitle()
         self.build_main_info_area()
+        self._chatbot_window = None
+        self._add_chatbot_button()
 
     def build_main_frame(self):
         self.main_frame = tk.Frame(self, bg="#f0f4f8")
@@ -47,8 +50,6 @@ class BaseView(tk.Frame):
         )
         self.welcome_text.pack(anchor="w")
 
-        # sub_role_label is where district gets appended inline:
-        # e.g.  "Smart Venue Dashboard · District A"
         self.sub_role_label = tk.Label(
             left,
             text="",
@@ -112,6 +113,28 @@ class BaseView(tk.Frame):
         )
         self.map_button.pack(side="right")
 
+    def _add_chatbot_button(self):
+        self.chat_btn = ctk.CTkButton(
+            self.main_frame,
+            text="WAMC Assistant",
+            width=130,
+            height=38,
+            corner_radius=10,
+            fg_color="#4da6ff",
+            hover_color="#1e88e5",
+            font=("Helvetica", 12, "bold"),
+            command=self._toggle_chatbot,
+        )
+        self.chat_btn.place(relx=1.0, rely=1.0, x=-36, y=-20, anchor="se")
+    def _toggle_chatbot(self):
+        if self._chatbot_window is None or not self._chatbot_window.winfo_exists():
+            self._chatbot_window = ChatbotView(self, self.controller)
+        elif self._chatbot_window.winfo_viewable():
+            self._chatbot_window.withdraw()
+        else:
+            self._chatbot_window.deiconify()
+            self._chatbot_window.lift()
+
     def build_subtitle(self):
         self.subtitle_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.subtitle_wrap.pack(fill="x", padx=40, pady=(16, 0))
@@ -143,21 +166,8 @@ class BaseView(tk.Frame):
         self.subtitle_wrap.pack_forget()
 
     def update_district_badge(self):
-        """
-        Appends the logged-in user's district inline to sub_role_label,
-        showing for e.g "Smart Venue Dashboard · District A"
-
-        Call this from on_show() in every role-specific view EXCEPT CustomerView.
-        If the user has no district the label is left unchanged (no · appended).
-
-        The base text (e.g. "Smart Venue Dashboard") must already be set on
-        self.sub_role_label before this is called because
-        __init__ runs first and on_show() runs after.
-        """
         district = self.controller.get_current_user_district()
 
-        # Read the base text that was set in __init__
-        # Strip any previously appended district so repeated calls are safe
         base = self.sub_role_label.cget("text")
         if " · " in base:
             base = base.split(" · ")[0]
@@ -196,5 +206,10 @@ class BaseView(tk.Frame):
             self.welcome_text.config(text=self.controller.get_current_user())
 
     def logout(self):
+        if self._chatbot_window and self._chatbot_window.winfo_exists():
+            self._chatbot_window.withdraw()
+            self._chatbot_window.conversation_history = []
+            for widget in self._chatbot_window.scroll_frame.winfo_children():
+                widget.destroy()
         self.controller.model.user_model.current_user = None
         self.controller.nav.route("Login")
