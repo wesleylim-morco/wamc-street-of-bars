@@ -1,5 +1,8 @@
+from dotenv import load_dotenv
+load_dotenv()
 import tkinter as tk
 from Controller.controller import Controller
+
 
 root = tk.Tk()
 root.title("WAMC")

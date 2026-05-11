@@ -1,0 +1,321 @@
+from datetime import datetime
+from mysql.connector import Error
+from Model.db import Database
+
+
+class PoliceModel:
+
+    def get_stats(self) -> dict:
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT COUNT(*) AS total
+                FROM sensors
+                WHERE sensor_type = 'camera' AND is_active = 1
+            """)
+            cameras = cursor.fetchone()
+
+            cursor.execute("""
+                SELECT COUNT(*) AS total FROM (
+                    SELECT b.bar_id,
+                        (SELECT dr.occupancy
+                         FROM distance_readings dr
+                         JOIN sensors s ON dr.sensor_id = s.sensor_id
+                         WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
+                         ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy,
+                        (SELECT ar.adc_value
+                         FROM adc_readings ar
+                         JOIN sensors s ON ar.sensor_id = s.sensor_id
+                         WHERE s.bar_id = b.bar_id AND s.sensor_type = 'air quality'
+                           AND ar.sensor_type = 'air_quality'
+                         ORDER BY ar.timestamp DESC LIMIT 1) AS aqi
+                    FROM bars b
+                ) latest
+                WHERE occupancy IN ('busy', 'packed') OR aqi > 100
+            """)
+            alerts = cursor.fetchone()
+
+            cursor.execute("SELECT COUNT(DISTINCT district_id) AS total FROM bars")
+            districts = cursor.fetchone()
+
+            cursor.execute("SELECT COUNT(*) AS total FROM bars")
+            total_bars = cursor.fetchone()
+
+            # Recent captures count
+            cursor.execute("""
+                SELECT COUNT(*) AS total FROM camera_readings
+                WHERE image_blob IS NOT NULL
+            """)
+            recent = cursor.fetchone()
+
+            return {
+                "active_cameras": cameras["total"] if cameras else 0,
+                "open_alerts": alerts["total"] if alerts else 0,
+                "districts_monitored": districts["total"] if districts else 0,
+                "total_bars": total_bars["total"] if total_bars else 0,
+                "recent_captures": recent["total"] if recent else 0,
+            }
+
+        except Error as e:
+            print(f"Police model error (get_stats): {e}")
+            return {
+                "active_cameras": 0,
+                "open_alerts": 0,
+                "districts_monitored": 0,
+                "total_bars": 0,
+                "recent_captures": 0,
+            }
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_all_cameras(self) -> list[dict]:
+        """
+        Returns all camera sensors with their bar info and latest frame.
+        Used to populate the Camera Frames panel.
+        """
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT
+                    s.sensor_id,
+                    s.location,
+                    s.is_active,
+                    b.bar_id,
+                    b.name AS bar_name,
+                    d.name AS district_name,
+                    (SELECT cr.image_blob
+                     FROM camera_readings cr
+                     WHERE cr.sensor_id = s.sensor_id
+                     ORDER BY cr.timestamp DESC LIMIT 1) AS image_blob,
+                    (SELECT cr.image_ref
+                     FROM camera_readings cr
+                     WHERE cr.sensor_id = s.sensor_id
+                     ORDER BY cr.timestamp DESC LIMIT 1) AS image_ref,
+                    (SELECT cr.timestamp
+                     FROM camera_readings cr
+                     WHERE cr.sensor_id = s.sensor_id
+                     ORDER BY cr.timestamp DESC LIMIT 1) AS latest_frame
+                FROM sensors s
+                JOIN bars b ON s.bar_id = b.bar_id
+                JOIN districts d ON b.district_id = d.district_id
+                WHERE s.sensor_type = 'camera'
+                ORDER BY b.name
+            """)
+            rows = cursor.fetchall()
+
+            result = []
+            for row in rows:
+                latest = row.get("latest_frame")
+                result.append({
+                    "sensor_id": row["sensor_id"],
+                    "bar_id": row["bar_id"],
+                    "bar_name": row["bar_name"],
+                    "district_name": row["district_name"],
+                    "location": row.get("location") or "",
+                    "is_active": bool(row.get("is_active")),
+                    "image_blob": row.get("image_blob"),
+                    "image_ref": row.get("image_ref") or "",
+                    "latest_frame": latest.strftime("%Y-%m-%d %H:%M:%S") if latest else "No frames yet",
+                })
+            return result
+
+        except Error as e:
+            print(f"Police model error (get_all_cameras): {e}")
+            return []
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_recent_captures(self, limit: int = 10) -> list[dict]:
+        """
+        Returns the most recent camera_readings that have an image_blob,
+        with bar and sensor info. Used for the Recent Captures panel.
+        """
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT
+                    cr.reading_id,
+                    cr.sensor_id,
+                    cr.image_blob,
+                    cr.image_ref,
+                    cr.timestamp,
+                    b.name AS bar_name,
+                    d.name AS district_name,
+                    s.location
+                FROM camera_readings cr
+                JOIN sensors s ON cr.sensor_id = s.sensor_id
+                JOIN bars b ON s.bar_id = b.bar_id
+                JOIN districts d ON b.district_id = d.district_id
+                ORDER BY cr.timestamp DESC
+                LIMIT %s
+            """, (limit,))
+            rows = cursor.fetchall()
+
+            result = []
+            for row in rows:
+                ts = row.get("timestamp")
+                result.append({
+                    "reading_id": row["reading_id"],
+                    "sensor_id": row["sensor_id"],
+                    "bar_name": row["bar_name"],
+                    "district_name": row["district_name"],
+                    "location": row.get("location") or "",
+                    "image_ref": row.get("image_ref") or "",
+                    "image_blob": row.get("image_blob"),
+                    "timestamp": ts.strftime("%Y-%m-%d %H:%M:%S") if ts else "",
+                })
+            return result
+
+        except Error as e:
+            print(f"Police model error (get_recent_captures): {e}")
+            return []
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def take_picture(self, sensor_id: str) -> dict:
+        """
+        Inserts a new camera_reading row for the given sensor.
+        In a real system this would trigger the IoT camera.
+        For now it creates a placeholder row with a generated image_ref
+        and NULL blob (blob would be filled by the IoT device).
+        Returns: {"ok": True/False, "reading_id": int or None, "message": str}
+        """
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            now = datetime.now()
+            image_ref = f"capture_{sensor_id}_{now.strftime('%Y%m%d_%H%M%S')}.jpg"
+
+            cursor.execute("""
+                INSERT INTO camera_readings (sensor_id, image_blob, image_ref, timestamp)
+                VALUES (%s, NULL, %s, %s)
+            """, (sensor_id, image_ref, now))
+            conn.commit()
+
+            reading_id = cursor.lastrowid
+            return {
+                "ok": True,
+                "reading_id": reading_id,
+                "message": f"Picture captured: {image_ref}",
+            }
+
+        except Error as e:
+            print(f"Police model error (take_picture): {e}")
+            return {
+                "ok": False,
+                "reading_id": None,
+                "message": f"Failed to capture: {e}",
+            }
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_bars_by_district(self) -> list[dict]:
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute("""
+                SELECT
+                    d.district_id,
+                    d.name AS district_name,
+                    b.bar_id,
+                    b.name AS bar_name,
+                    b.address,
+                    b.capacity,
+                    (SELECT dr.occupancy
+                     FROM distance_readings dr
+                     JOIN sensors s ON dr.sensor_id = s.sensor_id
+                     WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
+                     ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy,
+                    (SELECT ar.adc_value
+                     FROM adc_readings ar
+                     JOIN sensors s ON ar.sensor_id = s.sensor_id
+                     WHERE s.bar_id = b.bar_id AND s.sensor_type = 'air quality'
+                       AND ar.sensor_type = 'air_quality'
+                     ORDER BY ar.timestamp DESC LIMIT 1) AS aqi,
+                    (SELECT s.is_active
+                     FROM sensors s
+                     WHERE s.bar_id = b.bar_id AND s.sensor_type = 'camera'
+                     LIMIT 1) AS camera_active,
+                    (SELECT cr.image_blob
+                     FROM camera_readings cr
+                     JOIN sensors s ON cr.sensor_id = s.sensor_id
+                     WHERE s.bar_id = b.bar_id AND s.sensor_type = 'camera'
+                     ORDER BY cr.timestamp DESC LIMIT 1) AS image_blob
+                FROM districts d
+                JOIN bars b ON b.district_id = d.district_id
+                ORDER BY d.name, b.name
+            """)
+            rows = cursor.fetchall()
+
+            districts = {}
+            for row in rows:
+                district_id = row["district_id"]
+                district_name = row["district_name"]
+                occupancy = row.get("occupancy") or "empty"
+                aqi = row.get("aqi") or 0
+
+                alerts = []
+                if occupancy in ("busy", "packed"):
+                    alerts.append("Crowd alert")
+                if aqi > 100:
+                    alerts.append(f"AQI {aqi} — Poor")
+
+                bar = {
+                    "bar_id": row["bar_id"],
+                    "name": row["bar_name"],
+                    "address": row.get("address") or "",
+                    "capacity": row.get("capacity") or 160,
+                    "occupancy": occupancy,
+                    "aqi": int(aqi),
+                    "camera_active": bool(row.get("camera_active")),
+                    "image_blob": row.get("image_blob"),
+                    "alerts": alerts,
+                }
+
+                if district_id not in districts:
+                    districts[district_id] = {
+                        "district_name": district_name,
+                        "bars": [],
+                    }
+                districts[district_id]["bars"].append(bar)
+
+            return list(districts.values())
+
+        except Error as e:
+            print(f"Police model error (get_bars_by_district): {e}")
+            return []
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
