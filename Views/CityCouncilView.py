@@ -18,18 +18,11 @@ def _occupancy_color(pct: int) -> str:
     return "#ef4444"
 
 
-def _light_color(lux: int) -> str:
-    if lux < 40:
-        return "#fecaca"
-    if lux <= 70:
-        return "#fef08a"
-    return "#bbf7d0"
 
-
-def _bar_status(occupancy: int, light: int) -> str:
-    if occupancy >= 80 or light < 40:
+def _bar_status(occupancy: int, aqi: int) -> str:
+    if occupancy >= 80 or aqi > 150:
         return "alert"
-    if occupancy >= 60 or light < 70:
+    if occupancy >= 60 or aqi > 100:
         return "warning"
     return "normal"
 
@@ -205,23 +198,23 @@ class CityCouncilView(BaseView):
 
             tk.Frame(occ_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
 
-        ll_wrap = tk.Frame(self.info_box, bg="white")
-        ll_wrap.pack(fill="x", padx=20, pady=(10, 4))
+        aq_wrap = tk.Frame(self.info_box, bg="white")
+        aq_wrap.pack(fill="x", padx=20, pady=(10, 4))
 
         tk.Label(
-            ll_wrap,
-            text="💡  Light Level",
+            aq_wrap,
+            text="🌿  Air Quality (AQI)",
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 11, "bold")
         ).pack(anchor="w", pady=(0, 4))
 
         for color, label, rng in [
-            ("#fecaca", "Low", "<40"),
-            ("#fef08a", "Medium", "40–70"),
-            ("#bbf7d0", "High", ">70"),
+            ("#bbf7d0", "Good",     "≤ 50"),
+            ("#fef08a", "Moderate", "51–100"),
+            ("#fecaca", "Poor",     "> 100"),
         ]:
-            row = tk.Frame(ll_wrap, bg="white")
+            row = tk.Frame(aq_wrap, bg="white")
             row.pack(fill="x", pady=1)
 
             dot = tk.Canvas(row, width=10, height=10, bg="white", highlightthickness=0)
@@ -243,7 +236,7 @@ class CityCouncilView(BaseView):
                 font=("Helvetica", 10)
             ).pack(side="right")
 
-            tk.Frame(ll_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
+            tk.Frame(aq_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
 
         tk.Frame(self.info_box, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(12, 0))
 
@@ -333,15 +326,23 @@ class CityCouncilView(BaseView):
         else:
             raw = self.controller.load_bars_from_json()
 
+        occupancy_pct_map = {
+            "empty": 10,
+            "quiet": 30,
+            "moderate": 55,
+            "busy": 75,
+            "packed": 95,
+        }
+
         enriched: list[dict] = []
         for b in raw:
-            sensor = self.controller.get_sensor_data_by_district(b.get("district", ""))
+            sensor = self.controller.load_bar_sensor_data(b["id"])
+            occupancy_label = (sensor.get("occupancy") or "empty").strip().lower()
+            occupancy = occupancy_pct_map.get(occupancy_label, 0)
+            # aqi_value: lower is better (good ≤50, moderate ≤100, poor >100)
+            # light_level reused as aqi for the card display; keep field name as-is
             try:
-                occupancy = int(sensor.get("crowd_density", 0))
-            except (TypeError, ValueError):
-                occupancy = 0
-            try:
-                light = int(sensor.get("air_quality", 75))
+                light = int(sensor.get("aqi_value", 75))
             except (TypeError, ValueError):
                 light = 75
 
@@ -401,8 +402,9 @@ class CityCouncilView(BaseView):
 
     def _build_bar_card(self, bar: dict, row: int, col: int):
         occupancy: int = bar["occupancy"]
-        light: int = bar["light_level"]
         status: str = bar["status"]
+
+        aqi: int = bar["light_level"]   # holds aqi_value from real sensor data
 
         badge_cfg = {
             "alert": ("🚨  ALERT", "#c53030", "#fed7d7"),
@@ -411,7 +413,7 @@ class CityCouncilView(BaseView):
         }
         badge_text, badge_fg, badge_bg = badge_cfg[status]
         occ_pct = min(occupancy, 100) / 100
-        light_pct = min(light, 200) / 200
+        aqi_pct = min(aqi, 200) / 200
 
         card = ctk.CTkFrame(
             self.cards_container,
@@ -479,27 +481,38 @@ class CityCouncilView(BaseView):
             font=("Helvetica", 10)
         ).pack(anchor="w", padx=20, pady=(0, 10))
 
-        ll_hdr = tk.Frame(card, bg="white")
-        ll_hdr.pack(fill="x", padx=20)
+        # Air Quality row
+        if aqi <= 50:
+            aqi_color = "#38a169"
+            aqi_note = "Good"
+        elif aqi <= 100:
+            aqi_color = "#d69e2e"
+            aqi_note = "Moderate"
+        else:
+            aqi_color = "#e53e3e"
+            aqi_note = "Poor"
+
+        aq_hdr = tk.Frame(card, bg="white")
+        aq_hdr.pack(fill="x", padx=20)
         tk.Label(
-            ll_hdr,
-            text="💡  Light Level",
+            aq_hdr,
+            text="🌿  Air Quality",
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 11, "bold")
         ).pack(side="left")
         tk.Label(
-            ll_hdr,
-            text=str(light),
+            aq_hdr,
+            text=f"{aqi} AQI  ({aqi_note})",
             fg="#a0aec0",
             bg="white",
             font=("Helvetica", 10)
         ).pack(side="right")
 
-        ll_bg = tk.Frame(card, bg="#e2e8f0", height=6)
-        ll_bg.pack(fill="x", padx=20, pady=(4, 2))
-        ll_bg.pack_propagate(False)
-        tk.Frame(ll_bg, bg=_light_color(light), height=6).place(relwidth=light_pct, relheight=1)
+        aq_bg = tk.Frame(card, bg="#e2e8f0", height=6)
+        aq_bg.pack(fill="x", padx=20, pady=(4, 2))
+        aq_bg.pack_propagate(False)
+        tk.Frame(aq_bg, bg=aqi_color, height=6).place(relwidth=aqi_pct, relheight=1)
 
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(8, 8))
 

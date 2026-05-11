@@ -2,6 +2,7 @@ import tkinter as tk
 from tkinter import messagebox
 
 from Model.model import Model
+from Model.bar_model import adc_to_aqi, aqi_category
 from Model.chatbot_model import ChatbotModel
 from Model.police_model import PoliceModel
 
@@ -249,23 +250,35 @@ class Controller:
         total_readings = len(rows)
         occupancy_sum = 0
         occupancy_count = 0
-        air_sum = 0
-        air_count = 0
+        peak_aqi = 0          # track worst single reading, not the average
+        aqi_count = 0
 
         hour_buckets = {}
-        per_bar_avg = {}
+
+        # capacity-weighted busiest bar: track avg (people / capacity) per bar
+        per_bar_occ: dict[str, dict] = {}   # bar_name → {sum_pct, count, capacity}
+
+        # fetch capacities once
+        bar_capacities: dict = {}
+        for b in self.model.load_bars():
+            bar_capacities[b.name] = getattr(b, "capacity", 160) or 160
 
         for row in rows:
             bar_id = row.get("bar_id")
             bar_name = row.get("bar_name") or "N/A"
             ts = row.get("timestamp")
             occupancy_pct = self._occupancy_label_to_pct(row.get("occupancy_label"))
-            air_quality = row.get("air_quality")
+            air_quality_raw = row.get("air_quality")
+            aqi = adc_to_aqi(air_quality_raw) if air_quality_raw is not None else None
 
             if bar_id is not None:
                 bar_ids.add(bar_id)
 
             if occupancy_pct > 0:
+                capacity = bar_capacities.get(bar_name, 160)
+                # capacity-normalised percentage for this reading
+                norm_pct = occupancy_pct / 100   # already 0-1 equivalent
+
                 occupancy_sum += occupancy_pct
                 occupancy_count += 1
 
@@ -276,17 +289,18 @@ class Controller:
                     hour_buckets[hour]["sum"] += occupancy_pct
                     hour_buckets[hour]["count"] += 1
 
-                if bar_name not in per_bar_avg:
-                    per_bar_avg[bar_name] = {"sum": 0, "count": 0}
-                per_bar_avg[bar_name]["sum"] += occupancy_pct
-                per_bar_avg[bar_name]["count"] += 1
+                if bar_name not in per_bar_occ:
+                    per_bar_occ[bar_name] = {"sum_norm": 0, "count": 0}
+                per_bar_occ[bar_name]["sum_norm"] += norm_pct
+                per_bar_occ[bar_name]["count"] += 1
 
-            if air_quality is not None:
-                air_sum += int(air_quality)
-                air_count += 1
+            if aqi is not None:
+                if aqi > peak_aqi:
+                    peak_aqi = aqi
+                aqi_count += 1
 
         avg_occupancy = round(occupancy_sum / occupancy_count) if occupancy_count else 0
-        avg_air_quality = round(air_sum / air_count) if air_count else 0
+        peak_aqi_label, peak_aqi_color = aqi_category(peak_aqi) if aqi_count else ("N/A", "#a0aec0")
 
         peak_hour = "N/A"
         best_hour_avg = -1
@@ -298,27 +312,35 @@ class Controller:
                 best_hour_avg = avg
                 peak_hour = f"{hour:02d}:00"
 
+        # capacity-weighted busiest bar
         busiest_bar = "N/A"
-        best_bar_avg = -1
-        for bar_name, info in per_bar_avg.items():
+        best_norm = -1
+        for bar_name, info in per_bar_occ.items():
             if info["count"] == 0:
                 continue
-            avg = info["sum"] / info["count"]
-            if avg > best_bar_avg:
-                best_bar_avg = avg
+            avg_norm = info["sum_norm"] / info["count"]
+            if avg_norm > best_norm:
+                best_norm = avg_norm
                 busiest_bar = bar_name
 
         return {
             "total_bars": len(bar_ids),
             "total_readings": total_readings,
             "avg_occupancy_pct": avg_occupancy,
-            "avg_air_quality": avg_air_quality,
+            "peak_aqi": peak_aqi,
+            "peak_aqi_label": peak_aqi_label,
+            "peak_aqi_color": peak_aqi_color,
             "peak_hour": peak_hour,
             "busiest_bar": busiest_bar,
         }
 
     def report_get_bar_stats(self, days: int, district: str):
         rows = self._get_report_rows(days, district)
+
+        # fetch capacities once for capacity-weighted math
+        bar_cap_map: dict[str, int] = {}
+        for b in self.model.load_bars():
+            bar_cap_map[b.name] = getattr(b, "capacity", 160) or 160
 
         grouped = {}
 
@@ -328,17 +350,19 @@ class Controller:
             district_name = row.get("district") or district
             occupancy_label = (row.get("occupancy_label") or "").strip().lower()
             occupancy_pct = self._occupancy_label_to_pct(occupancy_label)
-            air_quality = row.get("air_quality")
+            air_quality_raw = row.get("air_quality")
+            aqi = adc_to_aqi(air_quality_raw) if air_quality_raw is not None else None
 
             if bar_id not in grouped:
                 grouped[bar_id] = {
                     "bar_name": bar_name,
                     "district": district_name,
+                    "capacity": bar_cap_map.get(bar_name, 160),
                     "total_readings": 0,
                     "occupancy_sum": 0,
                     "occupancy_count": 0,
-                    "air_sum": 0,
-                    "air_count": 0,
+                    "peak_aqi": 0,
+                    "aqi_count": 0,
                     "peak_occupancy_value": 0,
                     "peak_occupancy_label": "N/A",
                 }
@@ -353,23 +377,27 @@ class Controller:
                     g["peak_occupancy_value"] = occupancy_pct
                     g["peak_occupancy_label"] = occupancy_label
 
-            if air_quality is not None:
-                aq = int(air_quality)
-                g["air_sum"] += aq
-                g["air_count"] += 1
+            if aqi is not None:
+                if aqi > g["peak_aqi"]:
+                    g["peak_aqi"] = aqi
+                g["aqi_count"] += 1
 
         result = []
 
         for _, g in grouped.items():
             avg_occ = round(g["occupancy_sum"] / g["occupancy_count"]) if g["occupancy_count"] else 0
-            avg_aq = round(g["air_sum"] / g["air_count"]) if g["air_count"] else 0
+            peak_aqi = g["peak_aqi"] if g["aqi_count"] else 0
+            peak_aqi_label, peak_aqi_color = aqi_category(peak_aqi)
 
             result.append({
                 "bar_name": g["bar_name"],
                 "district": g["district"],
+                "capacity": g["capacity"],
                 "total_readings": g["total_readings"],
                 "avg_occupancy_pct": avg_occ,
-                "avg_air_quality": avg_aq,
+                "peak_aqi": peak_aqi,
+                "peak_aqi_label": peak_aqi_label,
+                "peak_aqi_color": peak_aqi_color,
                 "peak_occupancy": g["peak_occupancy_label"],
             })
 
@@ -377,47 +405,59 @@ class Controller:
         return result
 
     def report_get_hourly_trend(self, days: int, district: str):
+        """Return avg occupancy per hour, restricted to bar operating hours (18:00–03:00)."""
+        from Model.bar_model import BAR_OPEN_HOURS
         rows = self._get_report_rows(days, district)
 
-        buckets = {}
-        for hour in range(24):
-            buckets[hour] = {"sum": 0, "count": 0}
+        # Only chart the hours council members care about (night-time)
+        night_hours = sorted(BAR_OPEN_HOURS)   # 0,1,2,3,18,19,…,23
+
+        buckets = {h: {"sum": 0, "count": 0} for h in night_hours}
 
         for row in rows:
             ts = row.get("timestamp")
             if ts is None:
                 continue
-
+            hour = ts.hour
+            if hour not in buckets:
+                continue
             occupancy_pct = self._occupancy_label_to_pct(row.get("occupancy_label"))
             if occupancy_pct == 0:
                 continue
-
-            hour = ts.hour
             buckets[hour]["sum"] += occupancy_pct
             buckets[hour]["count"] += 1
 
+        # Return in a sensible display order: 18,19,…,23,0,1,2,3
+        display_order = list(range(18, 24)) + list(range(0, 4))
         result = []
-        for hour in range(24):
+        for hour in display_order:
             info = buckets[hour]
             avg = round(info["sum"] / info["count"]) if info["count"] else 0
-            result.append({
-                "hour": hour,
-                "avg_pct": avg,
-            })
-
+            result.append({"hour": hour, "avg_pct": avg})
         return result
 
     def report_get_district_stats(self, days: int, district: str):
         summary = self.report_get_summary(days, district)
+        bar_stats = self.report_get_bar_stats(days, district)
+
+        # Peak district occupancy = the busiest individual bar's avg occupancy.
+        peak_bar_pct = max((b["avg_occupancy_pct"] for b in bar_stats), default=0)
+        peak_bar_name = next(
+            (b["bar_name"] for b in bar_stats if b["avg_occupancy_pct"] == peak_bar_pct),
+            "N/A"
+        )
+
         return [{
             "district": district or "N/A",
             "bar_count": summary["total_bars"],
             "total_readings": summary["total_readings"],
-            "avg_occupancy_pct": summary["avg_occupancy_pct"],
+            "avg_occupancy_pct": summary["avg_occupancy_pct"],   # kept for reference
+            "peak_occupancy_pct": peak_bar_pct,
+            "peak_bar_name": peak_bar_name,
         }]
 
     # --------------------------------------------------
-    # Bar Owner
+    # Bar Owner - LIVE DATA ONLY 
     # --------------------------------------------------
     def load_sensors_per_bar(self):
         return self.model.get_all_sensors()
