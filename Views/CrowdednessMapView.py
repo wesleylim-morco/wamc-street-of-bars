@@ -1,4 +1,5 @@
 import tkinter as tk
+import math
 from datetime import datetime
 from Views.BaseView import BaseView
 
@@ -69,6 +70,9 @@ CARD_W    = 114
 CARD_H    = 84
 SIDEBAR_W = 295
 REFRESH_MS = 30_000
+OFFSCREEN_INDICATOR_INSET = 28
+OFFSCREEN_HIDE_DIST = 520
+OFFSCREEN_MAX_ICONS = 8
 
 ZOOM_LABEL_THRESHOLD = 0.72
 # The full world coordinate space.  District tiles must cover this exactly.
@@ -126,12 +130,12 @@ def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y,
     cx, cy = cw / 2, ch / 2
     return cx + (sx - cx) * zoom + pan_x, cy + (sy - cy) * zoom + pan_y
 
+# Cards are always rendered at their base pixel size regardless of zoom level.
+# This keeps them legible at any zoom and prevents size-related layout drift.
+def _card_scale(_zoom: float) -> float:
+    return 1.0
 
-def _card_scale(zoom: float) -> float:
-    """Keep card size stable so map zoom does not cause card pile-ups."""
-    return max(0.75, min(1.0, zoom))
-
-
+# Collision fixed by mapping each bar to its exact coords.
 def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
     if not bars or cw < 1 or ch < 1:
         return []
@@ -142,44 +146,6 @@ def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
             int(bar.get("map_x") or 0), int(bar.get("map_y") or 0),
             cw, ch, min_x, max_x, min_y, max_y, zoom, pan_x, pan_y)
         result.append({**bar, "_cx": sx, "_cy": sy})
-
-    # Keep collision bounds aligned with the actual rendered card size.
-    cs = _card_scale(zoom)
-    sep_w = CARD_W * cs + 22
-    sep_h = CARD_H * cs + 22
-    hw, hh = (CARD_W * cs) / 2 + 8, (CARD_H * cs) / 2 + 8
-
-    def _clamp_point(p):
-        p["_cx"] = max(hw, min(cw - hw, p["_cx"]))
-        p["_cy"] = max(hh, min(ch - hh, p["_cy"]))
-
-    for b in result:
-        _clamp_point(b)
-
-    for _ in range(200):
-        moved = False
-        for i in range(len(result)):
-            for j in range(i + 1, len(result)):
-                a, b = result[i], result[j]
-                dx, dy = b["_cx"] - a["_cx"], b["_cy"] - a["_cy"]
-                ox, oy = sep_w - abs(dx), sep_h - abs(dy)
-                if ox > 0 and oy > 0:
-                    if ox <= oy:
-                        push, sign = ox / 2 + 1, (1 if dx >= 0 else -1)
-                        a["_cx"] -= sign * push
-                        b["_cx"] += sign * push
-                    else:
-                        push, sign = oy / 2 + 1, (1 if dy >= 0 else -1)
-                        a["_cy"] -= sign * push
-                        b["_cy"] += sign * push
-                    _clamp_point(a)
-                    _clamp_point(b)
-                    moved = True
-        if not moved:
-            break
-
-    for b in result:
-        _clamp_point(b)
     return result
 
 
@@ -533,7 +499,10 @@ class CrowdednessMapView(BaseView):
         for bar in self._laid_out:
             self._draw_card(c, bar)
 
-        # 5. Zoom-out district summary badges
+        # 5. Direction hints for off-screen bars
+        self._draw_offscreen_indicators(c, w, h)
+
+        # 6. Zoom-out district summary badges
         if self._zoom < ZOOM_LABEL_THRESHOLD:
             self._draw_district_summaries(c, w, h)
 
@@ -713,6 +682,70 @@ class CrowdednessMapView(BaseView):
         if fill_x > bx1:
             c.create_rectangle(bx1, pb_y, fill_x, pb_y + pb_h,
                                fill=col, outline="")
+
+    def _draw_offscreen_indicators(self, c, w, h):
+        if w < 1 or h < 1:
+            return
+        cr = self._coord_range()
+        cx, cy = w / 2, h / 2
+        inset = OFFSCREEN_INDICATOR_INSET
+        inner_w = max(20.0, w / 2 - inset)
+        inner_h = max(20.0, h / 2 - inset)
+        candidates = []
+
+        for bar in self._visible_bars():
+            sx, sy = _world_to_screen(
+                int(bar.get("map_x") or 0), int(bar.get("map_y") or 0),
+                w, h, cr[0], cr[1], cr[2], cr[3],
+                self._zoom, self._pan_x, self._pan_y)
+
+            # Off-screen distance relative to viewport bounds.
+            nx = min(max(sx, 0.0), float(w))
+            ny = min(max(sy, 0.0), float(h))
+            off_dist = math.hypot(sx - nx, sy - ny)
+
+            if off_dist <= 0.0 or off_dist > OFFSCREEN_HIDE_DIST:
+                continue
+
+            vx, vy = sx - cx, sy - cy
+            if abs(vx) < 1e-6 and abs(vy) < 1e-6:
+                continue
+            tx = (inner_w / abs(vx)) if abs(vx) > 1e-6 else float("inf")
+            ty = (inner_h / abs(vy)) if abs(vy) > 1e-6 else float("inf")
+            t = min(tx, ty)
+            ix = cx + vx * t
+            iy = cy + vy * t
+            candidates.append((off_dist, ix, iy, vx, vy, bar))
+
+        if not candidates:
+            return
+
+        candidates.sort(key=lambda x: x[0])
+        for _, ix, iy, vx, vy, bar in candidates[:OFFSCREEN_MAX_ICONS]:
+            occ = bar.get("occupancy", "empty")
+            col = OCC_COLOR.get(occ, COL_GREEN)
+            logo = (bar.get("name", "?") or "?").strip()[:1].upper()
+
+            # Icon circle
+            r = 11
+            c.create_oval(ix - r, iy - r, ix + r, iy + r,
+                          fill="#ffffff", outline=col, width=2)
+            c.create_text(ix, iy, text=logo, fill=col,
+                          font=("Helvetica", 8, "bold"))
+
+            # Direction arrow toward the off-screen bar.
+            ang = math.atan2(vy, vx)
+            tip_x = ix + math.cos(ang) * 15
+            tip_y = iy + math.sin(ang) * 15
+            base_x = ix + math.cos(ang) * 7
+            base_y = iy + math.sin(ang) * 7
+            left_x = base_x + math.cos(ang + math.pi / 2) * 4
+            left_y = base_y + math.sin(ang + math.pi / 2) * 4
+            right_x = base_x + math.cos(ang - math.pi / 2) * 4
+            right_y = base_y + math.sin(ang - math.pi / 2) * 4
+            c.create_polygon(
+                tip_x, tip_y, left_x, left_y, right_x, right_y,
+                fill=col, outline="#ffffff", width=1)
 
     # ------------------------------------------------------------------
     # Sidebar list
