@@ -402,28 +402,7 @@ INSERT INTO ldr_readings (sensor_id, adc_value, timestamp) VALUES
 ('5',500,'2025-03-28 21:00:00'),
 ('5',250,'2025-03-29 00:00:00');
 
--- MAP FIXING: District and map zooming Thresholds ==============================0
-
--- Update District 1: Downtown (Top-Left)
-UPDATE bars SET map_x = 15, map_y = 15 WHERE bar_id = 1; -- Neon Nights
-UPDATE bars SET map_x = 35, map_y = 25 WHERE bar_id = 2; -- Pulse Club
-
--- Update District 2: Financial (Top-Right)
-UPDATE bars SET map_x = 65, map_y = 15 WHERE bar_id = 3; -- Sky Lounge
-UPDATE bars SET map_x = 85, map_y = 30 WHERE bar_id = 4; -- Elite Club
-
--- Update District 3: Riverside (Middle-Left)
-UPDATE bars SET map_x = 15, map_y = 60 WHERE bar_id = 5; -- River Bar
-UPDATE bars SET map_x = 30, map_y = 75 WHERE bar_id = 6; -- Panda Bar
-
--- Update District 4: Old Town (Center)
-UPDATE bars SET map_x = 50, map_y = 50 WHERE bar_id = 7; -- Vintage Pub
-
--- Update District 5: University (Bottom-Left)
-UPDATE bars SET map_x = 20, map_y = 90 WHERE bar_id = 8; -- Campus Bar
-
--- Update District 6: Tech Park (Bottom-Right)
-UPDATE bars SET map_x = 85, map_y = 85 WHERE bar_id = 9; -- Tech Brew
+-- MAP FIXING: Placeholder - final coordinates set at bottom of file
 
 -- Add coordinate bounds to Districts for "Zoom to District" logic
 ALTER TABLE districts 
@@ -548,42 +527,46 @@ DELIMITER ;
  
  
 -- ============================================================
--- 4. FIX BAR COORDINATES TO RESPECT NEW PADDED BOUNDS
---    (Some existing bars sat too close to district edges;
---     nudge them inside the 5-unit safe zone before the
---     trigger is active so the DB stays consistent.)
+-- 4. BAR COORDINATES — authoritative final values
+--    Layout: 3-column × 2-row grid (each cell = 33 world units)
+--
+--    ROW 1 (y 0–50):   Downtown (x 0–33) | Financial (x 34–66) | Old Town (x 67–100)
+--    ROW 2 (y 51–100): Riverside(x 0–33) | University(x 34–66) | Tech Park(x 67–100)
+--
+--    5-unit trigger padding enforced → safe zones noted below.
 -- ============================================================
- 
--- District 1 – Downtown  (safe zone: x 5-40, y 5-40)
-UPDATE bars SET map_x=15, map_y=15 WHERE bar_id=1; -- Neon Nights
-UPDATE bars SET map_x=35, map_y=25 WHERE bar_id=2; -- Pulse Club
- 
--- District 2 – Financial (safe zone: x 60-95, y 5-40)
-UPDATE bars SET map_x=65, map_y=15 WHERE bar_id=3; -- Sky Lounge
-UPDATE bars SET map_x=85, map_y=30 WHERE bar_id=4; -- Elite Club
- 
--- District 3 – Riverside (safe zone: x 5-40, y 60-80)
-UPDATE bars SET map_x=15, map_y=62 WHERE bar_id=5; -- River Bar
-UPDATE bars SET map_x=30, map_y=75 WHERE bar_id=6; -- Panda Bar
- 
--- District 4 – Old Town  (safe zone: x 47-53, y 47-53)
-UPDATE bars SET map_x=50, map_y=50 WHERE bar_id=7; -- Vintage Pub
- 
--- District 5 – University (safe zone: x 15-30, y 87-95)
-UPDATE bars SET map_x=20, map_y=90 WHERE bar_id=8; -- Campus Bar
- 
--- District 6 – Tech Park  (safe zone: x 77-95, y 80-95)
-UPDATE bars SET map_x=85, map_y=85 WHERE bar_id=9; -- Tech Brew
+
+-- District 1 – Downtown   safe zone x:5–28, y:5–45
+UPDATE bars SET map_x=12, map_y=20 WHERE bar_id=1; -- Neon Nights
+UPDATE bars SET map_x=24, map_y=35 WHERE bar_id=2; -- Pulse Club
+
+-- District 2 – Financial  safe zone x:39–61, y:5–45
+UPDATE bars SET map_x=44, map_y=18 WHERE bar_id=3; -- Sky Lounge
+UPDATE bars SET map_x=58, map_y=38 WHERE bar_id=4; -- Elite Club
+
+-- District 4 – Old Town   safe zone x:72–95, y:5–45
+UPDATE bars SET map_x=82, map_y=25 WHERE bar_id=7; -- Vintage Pub
+
+-- District 3 – Riverside  safe zone x:5–28, y:56–95
+UPDATE bars SET map_x=10, map_y=62 WHERE bar_id=5; -- River Bar
+UPDATE bars SET map_x=25, map_y=80 WHERE bar_id=6; -- Panda Bar
+
+-- District 5 – University safe zone x:39–61, y:56–95
+UPDATE bars SET map_x=50, map_y=70 WHERE bar_id=8; -- Campus Bar
+
+-- District 6 – Tech Park  safe zone x:72–95, y:56–95
+UPDATE bars SET map_x=82, map_y=75 WHERE bar_id=9; -- Tech Brew
  
 -- ====================================================================================
 -- DISTRICT BORDER THRESHOLDS FOR CROWDEDNESS MAP
+-- 3-column × 2-row seamless grid — no gaps, no overlaps
 -- ====================================================================================
--- ROW 1 (top): Downtown | Financial | Old Town
+-- ROW 1 (top,    y 0–50):  Downtown | Financial | Old Town
 UPDATE districts SET min_x=0,  max_x=33, min_y=0,  max_y=50 WHERE district_id=1; -- Downtown
-UPDATE districts SET min_x=34, max_x=66, min_y=0,  max_y=50 WHERE district_id=2; -- Financial
+UPDATE districts SET min_x=33, max_x=67, min_y=0,  max_y=50 WHERE district_id=2; -- Financial
 UPDATE districts SET min_x=67, max_x=100,min_y=0,  max_y=50 WHERE district_id=4; -- Old Town
 
--- ROW 2 (bottom): Riverside | University | Tech Park
-UPDATE districts SET min_x=0,  max_x=33, min_y=51, max_y=100 WHERE district_id=3; -- Riverside
-UPDATE districts SET min_x=34, max_x=66, min_y=51, max_y=100 WHERE district_id=5; -- University
-UPDATE districts SET min_x=67, max_x=100,min_y=51, max_y=100 WHERE district_id=6; -- Tech Park
+-- ROW 2 (bottom, y 50–100): Riverside | University | Tech Park
+UPDATE districts SET min_x=0,  max_x=33, min_y=50, max_y=100 WHERE district_id=3; -- Riverside
+UPDATE districts SET min_x=33, max_x=67, min_y=50, max_y=100 WHERE district_id=5; -- University
+UPDATE districts SET min_x=67, max_x=100,min_y=50, max_y=100 WHERE district_id=6; -- Tech Park
