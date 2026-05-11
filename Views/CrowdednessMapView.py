@@ -135,8 +135,13 @@ def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y,
 def _card_scale(_zoom: float) -> float:
     return 1.0
 
-# Collision fixed by mapping each bar to its exact coords.
+
 def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
+    """Map each bar to its exact world coordinate — no collision nudging.
+
+    Cards are drawn at a fixed pixel size regardless of zoom, so overlapping
+    at low zoom is expected (and intentional — zooming in separates them).
+    """
     if not bars or cw < 1 or ch < 1:
         return []
     min_x, max_x, min_y, max_y = coord_range
@@ -217,6 +222,15 @@ class CrowdednessMapView(BaseView):
             relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
             command=self.on_back_clicked,
         ).pack(side=tk.RIGHT, padx=(8, 0))
+
+        tk.Button(
+            right, text="⌂ Reset View",
+            font=("Helvetica", 9),
+            bg="#5bc8ff", fg="#ffffff",
+            activebackground="#3ab8f0", activeforeground="#ffffff",
+            relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
+            command=self._reset_view,
+        ).pack(side=tk.RIGHT, padx=(0, 4))
 
         self._hdr_arc = tk.Canvas(right, width=34, height=34,
                                   bg="#4da6ff", highlightthickness=0)
@@ -363,21 +377,45 @@ class CrowdednessMapView(BaseView):
         self._rebuild_chips()
 
         if district is None:
-            self._zoom = 1.0
-            self._pan_x = 0.0
-            self._pan_y = 0.0
-            self._relayout()
-            self._draw_map()
+            self._reset_view()
         elif district in self._districts_meta:
-            meta = self._districts_meta[district]
-            wx = (meta["min_x"] + meta["max_x"]) / 2
-            wy = (meta["min_y"] + meta["max_y"]) / 2
-            sx, sy = _world_to_screen(
-                wx, wy, self._canvas_w, self._canvas_h,
-                *self._global_coord_range, 1.0, 0, 0)
-            self._animated_pan_to(sx, sy, zoom=1.7)
+            self._zoom_to_district(district)
 
         self._populate_sidebar()
+
+    def _zoom_to_district(self, district: str):
+        if self._canvas_w < 1 or self._canvas_h < 1:
+            return
+
+        meta = self._districts_meta[district]
+        cw, ch = self._canvas_w, self._canvas_h
+
+        # World extents of district vs full world
+        d_span_x = max(meta["max_x"] - meta["min_x"], 1)
+        d_span_y = max(meta["max_y"] - meta["min_y"], 1)
+        w_span_x = max(WORLD_MAX_X - WORLD_MIN_X, 1)
+        w_span_y = max(WORLD_MAX_Y - WORLD_MIN_Y, 1)
+
+        # Zoom so district fills canvas with ~20% breathing room on each side
+        fit_z_x = (w_span_x / d_span_x) * 0.78
+        fit_z_y = (w_span_y / d_span_y) * 0.78
+        target_zoom = max(1.1, min(min(fit_z_x, fit_z_y), 5.0))
+
+        # Base (un-panned, zoom=1) screen position of the district centre
+        wx_c = (meta["min_x"] + meta["max_x"]) / 2
+        wy_c = (meta["min_y"] + meta["max_y"]) / 2
+        base_sx, base_sy = _world_to_screen(
+            wx_c, wy_c, cw, ch,
+            *self._global_coord_range, 1.0, 0, 0)
+
+        # Pan so that base point lands at screen centre under target_zoom
+        cx, cy = cw / 2, ch / 2
+        target_pan_x = (cx - base_sx) * target_zoom
+        target_pan_y = (cy - base_sy) * target_zoom
+        target_pan_x, target_pan_y = self._clamp_pan(
+            target_pan_x, target_pan_y, target_zoom)
+
+        self._animated_pan_to_abs(target_pan_x, target_pan_y, target_zoom)
 
     # ------------------------------------------------------------------
     # Data loading
@@ -918,8 +956,15 @@ class CrowdednessMapView(BaseView):
         self._reposition_legend()
 
     def _on_scroll(self, e):
-        self._zoom = max(0.3, min(5.0,
-                         self._zoom * (1.12 if e.delta > 0 else 0.88)))
+        factor = 1.12 if e.delta > 0 else 0.88
+        new_zoom = max(0.5, min(5.0, self._zoom * factor))
+        mx, my = e.x, e.y
+        ratio = new_zoom / max(self._zoom, 1e-6)
+        new_pan_x = mx - (mx - self._pan_x) * ratio
+        new_pan_y = my - (my - self._pan_y) * ratio
+
+        self._zoom = new_zoom
+        self._pan_x, self._pan_y = self._clamp_pan(new_pan_x, new_pan_y, new_zoom)
         self._relayout()
         self._draw_map()
 
@@ -929,8 +974,10 @@ class CrowdednessMapView(BaseView):
     def _on_drag(self, e):
         if self._drag_start:
             sx, sy, px, py = self._drag_start
-            self._pan_x = px + (e.x - sx)
-            self._pan_y = py + (e.y - sy)
+            new_px = px + (e.x - sx)
+            new_py = py + (e.y - sy)
+            self._pan_x, self._pan_y = self._clamp_pan(
+                new_px, new_py, self._zoom)
             self._relayout()
             self._draw_map()
 
@@ -985,21 +1032,51 @@ class CrowdednessMapView(BaseView):
             self._countdown -= 1
         self.after(1000, self._do_countdown)
 
-    # Animated pan helper
-    def _animated_pan_to(self, target_x, target_y, zoom=1.7,
-                         steps=18, delay=16):
-        """Smoothly pan + zoom to a target screen coordinate."""
-        start_x, start_y = self._pan_x, self._pan_y
-        start_z = self._zoom
-        dx = target_x - self._canvas_w / 2
-        dy = target_y - self._canvas_h / 2
+    # ------------------------------------------------------------------
+    # Pan / zoom helpers
+    # ------------------------------------------------------------------
+
+    def _clamp_pan(self, pan_x: float, pan_y: float,
+                   zoom: float) -> tuple[float, float]:
+        if self._canvas_w < 1 or self._canvas_h < 1:
+            return pan_x, pan_y
+        cw, ch = self._canvas_w, self._canvas_h
+        # Allow panning until 85% of the canvas is blank (15% still visible)
+        slack_x = cw * 0.85
+        slack_y = ch * 0.85
+        max_px = max(0.0, (cw * zoom - cw) / 2) + slack_x
+        max_py = max(0.0, (ch * zoom - ch) / 2) + slack_y
+        pan_x = max(-max_px, min(max_px, pan_x))
+        pan_y = max(-max_py, min(max_py, pan_y))
+        return pan_x, pan_y
+
+    def _reset_view(self, animated: bool = True):
+        self._active_filter = None
+        self._rebuild_chips()
+        self._populate_sidebar()
+        if animated:
+            self._animated_pan_to_abs(0.0, 0.0, 1.0)
+        else:
+            self._zoom, self._pan_x, self._pan_y = 1.0, 0.0, 0.0
+            self._relayout()
+            self._draw_map()
+
+    def _animated_pan_to_abs(self, target_pan_x: float, target_pan_y: float,
+                              target_zoom: float, steps: int = 20,
+                              delay: int = 14):
+        start_x, start_y, start_z = self._pan_x, self._pan_y, self._zoom
+        # Cancel any in-flight animation token
+        self._anim_token = getattr(self, "_anim_token", 0) + 1
+        token = self._anim_token
 
         def _step(i):
+            if getattr(self, "_anim_token", 0) != token:
+                return  # superseded by a newer animation
             t = i / steps
-            t = t * t * (3 - 2 * t)  # smoothstep
-            self._zoom  = start_z + (zoom  - start_z) * t
-            self._pan_x = start_x + (-dx * t)
-            self._pan_y = start_y + (-dy * t)
+            t = t * t * (3 - 2 * t)  # smoothstep easing
+            self._zoom  = start_z + (target_zoom  - start_z) * t
+            self._pan_x = start_x + (target_pan_x - start_x) * t
+            self._pan_y = start_y + (target_pan_y - start_y) * t
             self._relayout()
             self._draw_map()
             if i < steps:
@@ -1007,13 +1084,34 @@ class CrowdednessMapView(BaseView):
 
         _step(1)
 
+    # Keep legacy name used by _jump_to_bar (converts screen target to abs pan)
+    def _animated_pan_to(self, target_x, target_y, zoom=1.7,
+                         steps=18, delay=16):
+        cw, ch = self._canvas_w, self._canvas_h
+        dx = target_x - cw / 2
+        dy = target_y - ch / 2
+        # At zoom=1 pan=0 the point is at (target_x, target_y).
+        # We want it at screen centre, so pan by -dx * zoom factor.
+        new_pan_x = self._pan_x - dx * (zoom / max(self._zoom, 0.01))
+        new_pan_y = self._pan_y - dy * (zoom / max(self._zoom, 0.01))
+        new_pan_x, new_pan_y = self._clamp_pan(new_pan_x, new_pan_y, zoom)
+        self._animated_pan_to_abs(new_pan_x, new_pan_y, zoom, steps, delay)
+
     # Jump-to-bar from sidebar click
     def _jump_to_bar(self, bar):
         wx = int(bar.get("map_x") or 0)
         wy = int(bar.get("map_y") or 0)
+        cw, ch = self._canvas_w, self._canvas_h
         cr = self._coord_range()
-        sx, sy = _world_to_screen(
-            wx, wy, self._canvas_w, self._canvas_h,
-            cr[0], cr[1], cr[2], cr[3], 1.0, 0, 0)
-        self._animated_pan_to(sx, sy, zoom=2.5)
+        # Base screen position of the bar at zoom=1, pan=0
+        base_sx, base_sy = _world_to_screen(
+            wx, wy, cw, ch, cr[0], cr[1], cr[2], cr[3], 1.0, 0, 0)
+        target_zoom = 2.5
+        cx, cy = cw / 2, ch / 2
+        # Pan so base_sx lands at screen centre under target_zoom
+        target_pan_x = (cx - base_sx) * target_zoom
+        target_pan_y = (cy - base_sy) * target_zoom
+        target_pan_x, target_pan_y = self._clamp_pan(
+            target_pan_x, target_pan_y, target_zoom)
+        self._animated_pan_to_abs(target_pan_x, target_pan_y, target_zoom)
         self._hover_bar_id = bar.get("bar_id")
