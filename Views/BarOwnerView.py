@@ -26,31 +26,60 @@ class BarOwnerView(BaseView):
 
     def _setup_scroll(self):
         """Replace main_container content area with a scrollable canvas."""
-        if self._scroll_canvas:
-            self._scroll_canvas.destroy()
-        if self._scrollbar:
-            self._scrollbar.destroy()
 
-        container = self.main_container.master
-        self.main_container.pack_forget()
+        # Clear existing widgets inside main_container
+        for widget in self.main_container.winfo_children():
+            widget.destroy()
 
-        self._scrollbar = tk.Scrollbar(container, orient="vertical", cursor="arrow")
-        self._scrollbar.pack(side="right", fill="y")
+        # Make main_container expandable
+        self.main_container.grid_rowconfigure(0, weight=1)
+        self.main_container.grid_columnconfigure(0, weight=1)
+        self.main_container.grid_columnconfigure(1, weight=0)
 
+        # Scrollable canvas
         self._scroll_canvas = tk.Canvas(
-            container,
+            self.main_container,
             bg="#f0f4f8",
-            highlightthickness=0,
-            yscrollcommand=self._scrollbar.set
+            highlightthickness=0
         )
-        self._scroll_canvas.pack(side="left", fill="both", expand=True)
+        self._scroll_canvas.grid(row=0, column=0, sticky="nsew")
 
-        self._scrollbar.config(command=self._scroll_canvas.yview)
+        # Scrollbar
+        self._scrollbar = tk.Scrollbar(
+            self.main_container,
+            orient="vertical",
+            cursor="arrow",
+            command=self._scroll_canvas.yview
+        )
+        self._scrollbar.grid(row=0, column=1, sticky="ns")
 
-        self._scroll_frame = tk.Frame(self._scroll_canvas, bg="#f0f4f8")
+        self._scroll_canvas.configure(yscrollcommand=self._scrollbar.set)
+
+        # Inner scroll frame
+        self._scroll_frame = tk.Frame(
+            self._scroll_canvas,
+            bg="#f0f4f8"
+        )
+
         self._canvas_window = self._scroll_canvas.create_window(
-            (0, 0), window=self._scroll_frame, anchor="nw"
+            (0, 0),
+            window=self._scroll_frame,
+            anchor="nw"
         )
+
+        def on_frame_configure(event):
+            self._scroll_canvas.configure(
+                scrollregion=self._scroll_canvas.bbox("all")
+            )
+
+        def on_canvas_configure(event):
+            self._scroll_canvas.itemconfig(
+                self._canvas_window,
+                width=event.width
+            )
+
+        self._scroll_frame.bind("<Configure>", on_frame_configure)
+        self._scroll_canvas.bind("<Configure>", on_canvas_configure)
 
         def on_frame_configure(event):
             self._scroll_canvas.configure(
