@@ -367,7 +367,7 @@ def create_database():
         connection = mysql.connector.connect(
             host="localhost",
             user="root",
-            password="Impxct2k",
+            password="12345678",
         )
 
         cursor = connection.cursor()
