@@ -605,3 +605,12 @@ class Controller:
 
     def get_active_alerts(self) -> list[dict]:
         return self.model.get_active_alerts()
+
+    def get_police_all_cameras(self) -> list[dict]:
+        return self.police_model.get_all_cameras()
+
+    def get_police_recent_captures(self, limit: int = 10) -> list[dict]:
+        return self.police_model.get_recent_captures(limit)
+
+    def police_take_picture(self, sensor_id: str) -> dict:
+        return self.police_model.take_picture(sensor_id)
