@@ -58,12 +58,12 @@ BADGE_STYLE = {
  
 # New map palette replacing dark version
 DIST_PALETTE = [
-    ("#dbeafe", "#2563eb", "#bfdbfe"),
-    ("#dcfce7", "#16a34a", "#bbf7d0"),
-    ("#fef9c3", "#ca8a04", "#fde68a"),
-    ("#fee2e2", "#dc2626", "#fecaca"),
-    ("#f3e8ff", "#9333ea", "#e9d5ff"),
-    ("#cffafe", "#0891b2", "#a5f3fc"),
+    ("#dbeafe", "#2563eb", "#bfdbfe"),# Downtown
+    ("#e0e7ff", "#4338ca", "#c7d2fe"),# Financial
+    ("#fce7f3", "#be185d", "#fbcfe8"),# Old Town
+    ("#f1f5f9", "#475569", "#cbd5e1"),# Riverside
+    ("#f3e8ff", "#7c3aed", "#ddd6fe"),# University
+    ("#cffafe", "#0e7490", "#a5f3fc"),# Tech Park
 ]
  
 CARD_W = 72
