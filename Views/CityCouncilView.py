@@ -91,21 +91,6 @@ class CityCouncilView(BaseView):
             command=self._on_weekly_report,
         ).grid(row=0, column=1, padx=(0, 8), pady=10)
 
-        self.map_button = ctk.CTkButton(
-            right_frame,
-            text="Crowdedness Map",
-            fg_color="#1e88e5",
-            hover_color="#1669c1",
-            text_color="white",
-            corner_radius=12,
-            height=36,
-            border_width=1,
-            border_color="#90caf9",
-            font=("Helvetica", 12),
-            command=lambda: self.controller.nav.route("Map"),
-        )
-        self.map_button.grid(row=0, column=2, padx=(0, 8), pady=10)
-
         self.logout_button = ctk.CTkButton(
             right_frame,
             text="Logout",
