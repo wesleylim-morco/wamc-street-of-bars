@@ -244,10 +244,13 @@ class CrowdednessMapView(BaseView):
             bg="#4da6ff", fg="#dbeafe")
         self._countdown_lbl.place(relx=0.5, rely=0.5, anchor="center")
 
-        self._clock_lbl = tk.Label(
-            right, text="—", font=("Helvetica", 8),
+        self._last_updated_lbl = tk.Label(
+            right, text="Last Updated: --:--:--",
+            font=("Helvetica", 8),
             bg="#4da6ff", fg="#dbeafe")
-        self._clock_lbl.pack(side=tk.RIGHT, padx=4)
+        self._last_updated_lbl.pack(side=tk.RIGHT, padx=(0, 4))
+
+
 
     # ------------------------------------------------------------------
     # Body layout
@@ -505,7 +508,8 @@ class CrowdednessMapView(BaseView):
         self._rebuild_chips()
         self._draw_map()
         self._populate_sidebar()
-        self._clock_lbl.config(text=datetime.now().strftime("%H:%M:%S"))
+        now_str = datetime.now().strftime("%H:%M:%S")
+        self._last_updated_lbl.config(text=f"Last Updated: {now_str}")
 
     # ------------------------------------------------------------------
     # Map drawing — order: grid, district tiles, streets, cards
