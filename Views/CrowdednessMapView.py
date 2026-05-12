@@ -264,6 +264,7 @@ class CrowdednessMapView(BaseView):
         self._build_sidebar(body)
         self._build_tooltip()
         self._build_legend()
+        self._build_zoom_controls()
 
     def _build_map_area(self, parent):
         wrap = tk.Frame(parent, bg=BG_MAP)
@@ -929,6 +930,52 @@ class CrowdednessMapView(BaseView):
             self._legend.place(
                 x=12,
                 y=self._canvas_h - self._legend.winfo_reqheight() - 16)
+        self._reposition_zoom_controls()
+
+    # Zoom controls
+    def _build_zoom_controls(self):
+        zc = tk.Frame(self._canvas, bg=BG_CARD,
+                      highlightbackground=COL_BORDER, highlightthickness=1)
+
+        btn_cfg = dict(font=("Helvetica", 14, "bold"),
+                       bg=BG_CARD, fg=COL_TXT,
+                       activebackground="#f0f4f8", activeforeground=COL_ACCENT,
+                       relief="flat", bd=0, width=2, cursor="hand2")
+
+        tk.Button(zc, text="+", **btn_cfg,
+                  command=lambda: self._zoom_by(1.25)).pack(
+                      padx=6, pady=(6, 2))
+
+        tk.Frame(zc, bg=COL_BORDER, height=1).pack(fill=tk.X, padx=6)
+
+        self._zoom_lbl = tk.Label(zc, text="100%",
+                                  font=("Helvetica", 7), bg=BG_CARD,
+                                  fg=COL_TXT3, width=4)
+        self._zoom_lbl.pack(pady=2)
+
+        tk.Frame(zc, bg=COL_BORDER, height=1).pack(fill=tk.X, padx=6)
+
+        tk.Button(zc, text="−", **btn_cfg,
+                  command=lambda: self._zoom_by(0.8)).pack(
+                      padx=6, pady=(2, 6))
+
+        self._zoom_ctrl = zc
+        zc.place(x=0, y=0)  # placeholder; repositioned properly later
+
+    def _reposition_zoom_controls(self):
+        if not hasattr(self, "_zoom_ctrl") or self._canvas_w < 1 or self._canvas_h < 1:
+            return
+        zc = self._zoom_ctrl
+        zc.update_idletasks()
+        zw = zc.winfo_reqwidth()
+        zh = zc.winfo_reqheight()
+        margin = 16
+        zc.place(x=self._canvas_w - zw - margin,
+                 y=self._canvas_h - zh - margin)
+        zc.lift()
+        # Sync zoom label
+        if hasattr(self, "_zoom_lbl"):
+            self._zoom_lbl.config(text=f"{int(round(self._zoom * 100))}%")
 
     # Tooltip
     def _build_tooltip(self):
@@ -954,6 +1001,19 @@ class CrowdednessMapView(BaseView):
         self._relayout()
         self._draw_map()
         self._reposition_legend()
+        self._reposition_zoom_controls()
+
+    def _zoom_by(self, factor: float):
+        new_zoom = max(0.5, min(5.0, self._zoom * factor))
+        cx, cy = self._canvas_w / 2, self._canvas_h / 2
+        ratio = new_zoom / max(self._zoom, 1e-6)
+        new_pan_x = cx - (cx - self._pan_x) * ratio
+        new_pan_y = cy - (cy - self._pan_y) * ratio
+        self._zoom = new_zoom
+        self._pan_x, self._pan_y = self._clamp_pan(new_pan_x, new_pan_y, new_zoom)
+        self._relayout()
+        self._draw_map()
+        self._reposition_zoom_controls()
 
     def _on_scroll(self, e):
         factor = 1.12 if e.delta > 0 else 0.88
@@ -967,6 +1027,7 @@ class CrowdednessMapView(BaseView):
         self._pan_x, self._pan_y = self._clamp_pan(new_pan_x, new_pan_y, new_zoom)
         self._relayout()
         self._draw_map()
+        self._reposition_zoom_controls()
 
     def _on_drag_start(self, e):
         self._drag_start = (e.x, e.y, self._pan_x, self._pan_y)
