@@ -189,6 +189,7 @@ class CrowdednessMapView(BaseView):
         self._canvas_h = 0
         self._laid_out: list[dict] = []
         self._countdown = REFRESH_MS // 1000
+        self._dot_pulse_state = True
         # Always use the full world space so tiles fill the canvas at zoom=1
         self._global_coord_range = (WORLD_MIN_X, WORLD_MAX_X,
                                     WORLD_MIN_Y, WORLD_MAX_Y)
@@ -232,25 +233,61 @@ class CrowdednessMapView(BaseView):
             command=self._reset_view,
         ).pack(side=tk.RIGHT, padx=(0, 4))
 
-        self._hdr_arc = tk.Canvas(right, width=34, height=34,
-                                  bg="#4da6ff", highlightthickness=0)
-        self._hdr_arc.pack(side=tk.RIGHT, padx=6)
-        self._arc_item = self._hdr_arc.create_arc(
-            3, 3, 31, 31, start=90, extent=360,
-            style="arc", outline="#ffffff", width=2)
+        # Separator between buttons and info group
+        tk.Frame(right, bg="#6ab8ff", width=1,
+                 height=22).pack(side=tk.RIGHT, padx=(8, 6))
+
+        # With side=RIGHT, items pack right-to-left.
+        # To read left-to-right as:
+        #   Last updated: 01:01:01  |  Auto-refreshes in: [● 30s]
+        # we must pack the rightmost item first.
+
+        # 1. Chip (rightmost)
+        chip = tk.Frame(right, bg="#5bc8ff",
+                        highlightbackground="#a8edff", highlightthickness=1)
+        chip.pack(side=tk.RIGHT, padx=(0, 4))
+
+        self._dot_lbl = tk.Label(
+            chip, text="●", font=("Helvetica", 7),
+            bg="#5bc8ff", fg="#a8edff")
+        self._dot_lbl.pack(side=tk.LEFT, padx=(7, 2))
+
         self._countdown_lbl = tk.Label(
-            self._hdr_arc, text=str(REFRESH_MS // 1000),
-            font=("Helvetica", 6, "bold"),
-            bg="#4da6ff", fg="#dbeafe")
-        self._countdown_lbl.place(relx=0.5, rely=0.5, anchor="center")
+            chip, text=str(REFRESH_MS // 1000),
+            font=("Helvetica", 10, "bold"),
+            bg="#5bc8ff", fg="#ffffff")
+        self._countdown_lbl.pack(side=tk.LEFT, padx=(0, 2))
 
-        self._last_updated_lbl = tk.Label(
-            right, text="Last Updated: --:--:--",
+        tk.Label(
+            chip, text="s",
             font=("Helvetica", 8),
-            bg="#4da6ff", fg="#dbeafe")
-        self._last_updated_lbl.pack(side=tk.RIGHT, padx=(0, 4))
+            bg="#5bc8ff", fg="#dbeafe",
+        ).pack(side=tk.LEFT, padx=(0, 7))
 
+        # 2. "Auto-refreshes in:" label (left of chip)
+        tk.Label(
+            right, text="Auto-refreshes in:",
+            font=("Helvetica", 8),
+            bg="#4da6ff", fg="#dbeafe",
+        ).pack(side=tk.RIGHT, padx=(0, 4))
 
+        # 3. Separator between the two groups
+        tk.Frame(right, bg="#6ab8ff", width=1,
+                 height=22).pack(side=tk.RIGHT, padx=(8, 8))
+
+        # 4. Clock value
+        self._clock_lbl = tk.Label(
+            right, text="—",
+            font=("Helvetica", 8, "bold"),
+            bg="#4da6ff", fg="#ffffff")
+        self._clock_lbl.pack(side=tk.RIGHT, padx=(0, 2))
+
+        # 5. "Last updated:" label (leftmost of the info group)
+        tk.Label(
+            right, text="Last updated:",
+            font=("Helvetica", 8),
+            bg="#4da6ff", fg="#dbeafe",
+        ).pack(side=tk.RIGHT, padx=(0, 4))
 
     # ------------------------------------------------------------------
     # Body layout
@@ -508,8 +545,7 @@ class CrowdednessMapView(BaseView):
         self._rebuild_chips()
         self._draw_map()
         self._populate_sidebar()
-        now_str = datetime.now().strftime("%H:%M:%S")
-        self._last_updated_lbl.config(text=f"Last Updated: {now_str}")
+        self._clock_lbl.config(text=datetime.now().strftime("%H:%M:%S"))
 
     # ------------------------------------------------------------------
     # Map drawing — order: grid, district tiles, streets, cards
@@ -1074,10 +1110,14 @@ class CrowdednessMapView(BaseView):
 
     def _do_countdown(self):
         total = REFRESH_MS // 1000
-        frac  = max(0.0, self._countdown / total)
-        self._hdr_arc.itemconfig(self._arc_item,
-                                 extent=max(1, int(360 * frac)))
         self._countdown_lbl.config(text=str(max(0, self._countdown)))
+
+        # Pulse the dot between bright and dim each second
+        self._dot_pulse_state = not self._dot_pulse_state
+        if hasattr(self, "_dot_lbl"):
+            self._dot_lbl.config(
+                fg="#ffffff" if self._dot_pulse_state else "#a8edff")
+
         if self._countdown <= 0:
             self._full_refresh()
             self._countdown = total
