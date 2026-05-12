@@ -32,44 +32,76 @@ class PoliceOfficerView(BaseView):
         self._captures_list_frame = None
 
     def _setup_scroll(self):
-        if self._scroll_canvas:
-            self._scroll_canvas.destroy()
-        if self._scrollbar:
-            self._scrollbar.destroy()
+        for widget in self.main_container.winfo_children():
+            widget.destroy()
 
-        container = self.main_container.master
-        self.main_container.pack_forget()
-
-        self._scrollbar = tk.Scrollbar(container, orient="vertical", cursor="arrow")
-        self._scrollbar.pack(side="right", fill="y")
+        self.main_container.grid_rowconfigure(0, weight=1)
+        self.main_container.grid_columnconfigure(0, weight=1)
+        self.main_container.grid_columnconfigure(1, weight=0)
 
         self._scroll_canvas = tk.Canvas(
-            container,
+            self.main_container,
             bg="#f0f4f8",
-            highlightthickness=0,
+            highlightthickness=0
+        )
+        self._scroll_canvas.grid(row=0, column=0, sticky="nsew")
+
+        self._scrollbar = tk.Scrollbar(
+            self.main_container,
+            orient="vertical",
+            cursor="arrow",
+            command=self._scroll_canvas.yview
+        )
+        self._scrollbar.grid(row=0, column=1, sticky="ns")
+
+        self._scroll_canvas.configure(
             yscrollcommand=self._scrollbar.set
         )
-        self._scroll_canvas.pack(side="left", fill="both", expand=True)
-        self._scrollbar.config(command=self._scroll_canvas.yview)
 
-        self._scroll_frame = tk.Frame(self._scroll_canvas, bg="#f0f4f8")
+        self._scroll_frame = tk.Frame(
+            self._scroll_canvas,
+            bg="#f0f4f8"
+        )
+
         self._canvas_window = self._scroll_canvas.create_window(
-            (0, 0), window=self._scroll_frame, anchor="nw"
+            (0, 0),
+            window=self._scroll_frame,
+            anchor="nw"
         )
 
         def on_frame_configure(event):
-            self._scroll_canvas.configure(scrollregion=self._scroll_canvas.bbox("all"))
+            self._scroll_canvas.configure(
+                scrollregion=self._scroll_canvas.bbox("all")
+            )
 
         def on_canvas_configure(event):
-            self._scroll_canvas.itemconfig(self._canvas_window, width=event.width)
+            self._scroll_canvas.itemconfig(
+                self._canvas_window,
+                width=event.width
+            )
 
         self._scroll_frame.bind("<Configure>", on_frame_configure)
         self._scroll_canvas.bind("<Configure>", on_canvas_configure)
-        self._scroll_canvas.bind_all("<MouseWheel>", lambda e: self._scroll_canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
-        self._scroll_canvas.bind_all("<Button-4>", lambda e: self._scroll_canvas.yview_scroll(-1, "units"))
-        self._scroll_canvas.bind_all("<Button-5>", lambda e: self._scroll_canvas.yview_scroll(1, "units"))
 
-        self.main_container = self._scroll_frame
+        self._scroll_canvas.bind_all(
+            "<MouseWheel>",
+            lambda e: self._scroll_canvas.yview_scroll(
+                int(-1 * (e.delta / 120)),
+                "units"
+            )
+        )
+
+        self._scroll_canvas.bind_all(
+            "<Button-4>",
+            lambda e: self._scroll_canvas.yview_scroll(-1, "units")
+        )
+
+        self._scroll_canvas.bind_all(
+            "<Button-5>",
+            lambda e: self._scroll_canvas.yview_scroll(1, "units")
+        )
+
+        self.content_frame = self._scroll_frame
 
     def on_show(self):
         super().on_show()
@@ -78,7 +110,8 @@ class PoliceOfficerView(BaseView):
         if self._scroll_canvas is None:
             self._setup_scroll()
 
-        self.clear_main()
+        for widget in self.content_frame.winfo_children():
+            widget.destroy()
         self._all_cameras = self.controller.get_police_all_cameras()
         self.build_dashboard()
 
@@ -89,8 +122,9 @@ class PoliceOfficerView(BaseView):
     def _build_stats_row(self):
         stats = self.controller.get_police_stats()
 
-        row = tk.Frame(self.main_container, bg="#f0f4f8")
+        row = tk.Frame(self.content_frame, bg="#f0f4f8")
         row.pack(fill="x", pady=(0, 14))
+
         row.columnconfigure(0, weight=1)
         row.columnconfigure(1, weight=1)
 
@@ -99,7 +133,7 @@ class PoliceOfficerView(BaseView):
             ("Recent Captures", stats.get("recent_captures", 0), "#378ADD"),
         ]
 
-        for i, (label, value, _) in enumerate(cards):
+        for i, (label, value, color) in enumerate(cards):
             card = ctk.CTkFrame(
                 row,
                 fg_color="white",
@@ -107,32 +141,59 @@ class PoliceOfficerView(BaseView):
                 border_width=1,
                 border_color="#e2e8f0"
             )
-            card.grid(row=0, column=i, padx=(0 if i == 0 else 6, 0 if i == 1 else 6), sticky="nsew")
+
+            card.grid(
+                row=0,
+                column=i,
+                padx=(0 if i == 0 else 6, 0),
+                sticky="nsew"
+            )
 
             inner = tk.Frame(card, bg="white")
             inner.pack(fill="both", expand=True, padx=16, pady=14)
 
-            tk.Label(inner, text=label, fg="#718096", bg="white",
-                     font=("Helvetica", 11)).pack(anchor="w")
-            tk.Label(inner, text=str(value), fg="#2d3748", bg="white",
-                     font=("Helvetica", 22, "bold")).pack(anchor="w")
+            tk.Label(
+                inner,
+                text=label,
+                fg="#718096",
+                bg="white",
+                font=("Helvetica", 11)
+            ).pack(anchor="w")
+
+            tk.Label(
+                inner,
+                text=str(value),
+                fg=color,
+                bg="white",
+                font=("Helvetica", 22, "bold")
+            ).pack(anchor="w")
 
     def _build_two_panel(self):
-        panels = tk.Frame(self.main_container, bg="#f0f4f8")
+        panels = tk.Frame(self.content_frame, bg="#f0f4f8")
         panels.pack(fill="both", expand=True)
+
+        panels.rowconfigure(0, weight=1)
         panels.columnconfigure(0, weight=3)
         panels.columnconfigure(1, weight=2)
 
-        # Left: Camera Frames
-        left = ctk.CTkFrame(panels, fg_color="white", corner_radius=12,
-                             border_width=1, border_color="#e2e8f0")
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, 8))
+        left = ctk.CTkFrame(
+            panels,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0"
+        )
+        left.grid(row=0, column=0, sticky="nsew", padx=(0, 4))
 
         self._build_camera_panel(left)
 
-        # Right: Recent Captures
-        right = ctk.CTkFrame(panels, fg_color="white", corner_radius=12,
-                              border_width=1, border_color="#e2e8f0")
+        right = ctk.CTkFrame(
+            panels,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0"
+        )
         right.grid(row=0, column=1, sticky="nsew")
 
         self._build_captures_panel(right)
