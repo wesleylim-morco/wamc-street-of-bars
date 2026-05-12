@@ -66,8 +66,8 @@ DIST_PALETTE = [
     ("#cffafe", "#0891b2", "#a5f3fc"),
 ]
  
-CARD_W    = 114
-CARD_H    = 84
+CARD_W = 72
+CARD_H = 58
 SIDEBAR_W = 295
 REFRESH_MS = 30_000
 OFFSCREEN_INDICATOR_INSET = 28
@@ -654,10 +654,9 @@ class CrowdednessMapView(BaseView):
     def _draw_card(self, c, bar):
         occ = bar.get("occupancy", "empty")
         col = OCC_COLOR.get(occ, COL_GREEN)
-        pct = bar.get("occupancy_pct", 0)
-        s   = _card_scale(self._zoom)
-        cw  = CARD_W * s
-        ch  = CARD_H * s
+        s = _card_scale(self._zoom)
+        cw = CARD_W * s
+        ch = CARD_H * s
         sx, sy = bar["_cx"], bar["_cy"]
         x1, y1 = sx - cw / 2, sy - ch / 2
         x2, y2 = sx + cw / 2, sy + ch / 2
@@ -670,57 +669,46 @@ class CrowdednessMapView(BaseView):
         _rrect(c, x1 + sh, y1 + sh, x2 + sh, y2 + sh, r=10 * s,
                fill=_blend("#f0f4f8", "#94a3b8", 0.22), outline="")
 
+        # Card body
         _rrect(c, x1, y1, x2, y2, r=10 * s,
                fill=BG_CARD,
                outline=col if is_hover else COL_BORDER,
                width=2 if is_hover else 1)
 
-        strip = max(4, int(5 * s))
+        # Thin colour strip at top (occupancy colour cue)
+        strip = max(3, int(4 * s))
         _rrect(c, x1 + 1, y1 + 1, x2 - 1, y1 + strip + 1,
                r=8 * s, fill=col, outline="")
 
-        dot_r = max(6, int(8 * s))
-        dot_y = sy - max(3, 5 * s)
-        c.create_oval(sx - dot_r, dot_y - dot_r, sx + dot_r, dot_y + dot_r,
-                      fill=col, outline="#ffffff", width=max(1, int(1.5 * s)))
+        # Logo circle centred in upper portion of card
+        logo_r  = max(10, int(13 * s))
+        logo_cy = y1 + strip + logo_r + max(4, int(5 * s))
+        logo_cx = sx
 
+        # Circle background: tinted with occupancy colour
+        c.create_oval(
+            logo_cx - logo_r, logo_cy - logo_r,
+            logo_cx + logo_r, logo_cy + logo_r,
+            fill=_blend("#ffffff", col, 0.18),
+            outline=col, width=max(1, int(1.5 * s)))
+
+        # Logo letter : first character of bar name, or "?" as default
+        logo_char = (bar.get("name") or "?").strip()[:1].upper()
+        c.create_text(
+            logo_cx, logo_cy,
+            text=logo_char,
+            font=("Helvetica", max(7, int(9 * s)), "bold"),
+            fill=col)
+
+        # Bar name below the logo circle, only when zoom is readable
         if self._zoom >= ZOOM_LABEL_THRESHOLD:
-            fs_name = max(7, int(8 * s))
-            fs_pct  = max(8, int(10 * s))
-            fs_pill = max(5, int(6 * s))
-
-            c.create_text(sx, y1 + strip + max(11, 14 * s),
-                          text=bar.get("name", ""),
-                          font=("Helvetica", fs_name, "bold"),
-                          fill=COL_TXT, width=int(cw - 12))
-
-            c.create_text(sx, sy + max(4, 6 * s),
-                          text=f"{pct}%",
-                          font=("Helvetica", fs_pct, "bold"), fill=col)
-
-            badge_lbl, _ = BADGE_STYLE.get(occ, ("Normal", col))
-            pill_y = y2 - max(12, 15 * s)
-            pill_w = max(42, int(50 * s))
-            pill_h = max(11, int(14 * s))
-            _rrect(c,
-                   sx - pill_w / 2, pill_y - pill_h / 2,
-                   sx + pill_w / 2, pill_y + pill_h / 2,
-                   r=pill_h / 2,
-                   fill=_blend("#ffffff", col, 0.18), outline=col, width=1)
-            c.create_text(sx, pill_y, text=badge_lbl.upper(),
-                          font=("Helvetica", fs_pill, "bold"), fill=col)
-
-        # Progress bar (always visible)
-        pb_y  = y2 - max(4, 5 * s)
-        pb_h  = max(2, int(3 * s))
-        pad_x = max(8, 10 * s)
-        bx1, bx2 = x1 + pad_x, x2 - pad_x
-        fill_x = bx1 + (bx2 - bx1) * pct / 100
-        c.create_rectangle(bx1, pb_y, bx2, pb_y + pb_h,
-                           fill=COL_BORDER, outline="")
-        if fill_x > bx1:
-            c.create_rectangle(bx1, pb_y, fill_x, pb_y + pb_h,
-                               fill=col, outline="")
+            name_y = logo_cy + logo_r + max(5, int(6 * s))
+            c.create_text(
+                sx, name_y,
+                text=bar.get("name", ""),
+                font=("Helvetica", max(6, int(7 * s)), "bold"),
+                fill=COL_TXT,
+                width=int(cw - 8))
 
     def _draw_offscreen_indicators(self, c, w, h):
         if w < 1 or h < 1:
