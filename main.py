@@ -6,6 +6,7 @@ root = tk.Tk()
 root.title("WAMC")
 root.geometry("1300x800")
 root.resizable(True, True)
+root.minsize(900, 600)
 
 container = tk.Frame(root, bg="white")
 container.pack(fill="both", expand=True)
