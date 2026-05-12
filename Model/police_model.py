@@ -28,10 +28,9 @@ class PoliceModel:
                          WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
                          ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy,
                         (SELECT ar.adc_value
-                         FROM adc_readings ar
+                         FROM aqi_readings ar
                          JOIN sensors s ON ar.sensor_id = s.sensor_id
                          WHERE s.bar_id = b.bar_id AND s.sensor_type = 'air quality'
-                           AND ar.sensor_type = 'air_quality'
                          ORDER BY ar.timestamp DESC LIMIT 1) AS aqi
                     FROM bars b
                 ) latest
@@ -45,7 +44,6 @@ class PoliceModel:
             cursor.execute("SELECT COUNT(*) AS total FROM bars")
             total_bars = cursor.fetchone()
 
-            # Recent captures count
             cursor.execute("""
                 SELECT COUNT(*) AS total FROM camera_readings
                 WHERE image_blob IS NOT NULL
@@ -257,10 +255,9 @@ class PoliceModel:
                      WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
                      ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy,
                     (SELECT ar.adc_value
-                     FROM adc_readings ar
+                     FROM aqi_readings ar
                      JOIN sensors s ON ar.sensor_id = s.sensor_id
                      WHERE s.bar_id = b.bar_id AND s.sensor_type = 'air quality'
-                       AND ar.sensor_type = 'air_quality'
                      ORDER BY ar.timestamp DESC LIMIT 1) AS aqi,
                     (SELECT s.is_active
                      FROM sensors s

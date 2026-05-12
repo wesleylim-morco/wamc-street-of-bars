@@ -4,7 +4,7 @@ from tkinter import messagebox
 from Model.model import Model
 from Model.bar_model import adc_to_aqi, aqi_category
 from Model.police_model import PoliceModel
-
+from Model.message_model import MessageModel
 
 from Views.LoginView import LoginView
 from Views.RegisterView import RegisterView
@@ -100,6 +100,12 @@ class NavigationController:
         self.history: list[str] = []
 
     def show(self, name: str) -> None:
+        # Tell the current view it's being hidden (unbinds scroll etc.)
+        if self.current_view:
+            current_frame = self.app.frames.get(self.current_view)
+            if current_frame and hasattr(current_frame, "on_hide"):
+                current_frame.on_hide()
+
         frame = self.app.frames.get(name)
         if frame is None:
             raise KeyError(
@@ -142,6 +148,7 @@ class Controller:
         self.model = Model()
 
         self.police_model = PoliceModel()
+        self.message_model = MessageModel()
 
         self.nav = NavigationController(self)
         self.auth = AuthController(self)
@@ -248,15 +255,10 @@ class Controller:
         total_readings = len(rows)
         occupancy_sum = 0
         occupancy_count = 0
-        peak_aqi = 0          # track worst single reading, not the average
+        peak_aqi = 0
         aqi_count = 0
-
         hour_buckets = {}
-
-        # capacity-weighted busiest bar: track avg (people / capacity) per bar
-        per_bar_occ: dict[str, dict] = {}   # bar_name → {sum_pct, count, capacity}
-
-        # fetch capacities once
+        per_bar_occ: dict[str, dict] = {}
         bar_capacities: dict = {}
         for b in self.model.load_bars():
             bar_capacities[b.name] = getattr(b, "capacity", 160) or 160
@@ -273,10 +275,6 @@ class Controller:
                 bar_ids.add(bar_id)
 
             if occupancy_pct > 0:
-                capacity = bar_capacities.get(bar_name, 160)
-                # capacity-normalised percentage for this reading
-                norm_pct = occupancy_pct / 100   # already 0-1 equivalent
-
                 occupancy_sum += occupancy_pct
                 occupancy_count += 1
 
@@ -287,6 +285,7 @@ class Controller:
                     hour_buckets[hour]["sum"] += occupancy_pct
                     hour_buckets[hour]["count"] += 1
 
+                norm_pct = occupancy_pct / 100
                 if bar_name not in per_bar_occ:
                     per_bar_occ[bar_name] = {"sum_norm": 0, "count": 0}
                 per_bar_occ[bar_name]["sum_norm"] += norm_pct
@@ -310,7 +309,6 @@ class Controller:
                 best_hour_avg = avg
                 peak_hour = f"{hour:02d}:00"
 
-        # capacity-weighted busiest bar
         busiest_bar = "N/A"
         best_norm = -1
         for bar_name, info in per_bar_occ.items():
@@ -335,7 +333,6 @@ class Controller:
     def report_get_bar_stats(self, days: int, district: str):
         rows = self._get_report_rows(days, district)
 
-        # fetch capacities once for capacity-weighted math
         bar_cap_map: dict[str, int] = {}
         for b in self.model.load_bars():
             bar_cap_map[b.name] = getattr(b, "capacity", 160) or 160
@@ -381,7 +378,6 @@ class Controller:
                 g["aqi_count"] += 1
 
         result = []
-
         for _, g in grouped.items():
             avg_occ = round(g["occupancy_sum"] / g["occupancy_count"]) if g["occupancy_count"] else 0
             peak_aqi = g["peak_aqi"] if g["aqi_count"] else 0
@@ -403,13 +399,10 @@ class Controller:
         return result
 
     def report_get_hourly_trend(self, days: int, district: str):
-        """Return avg occupancy per hour, restricted to bar operating hours (18:00–03:00)."""
         from Model.bar_model import BAR_OPEN_HOURS
         rows = self._get_report_rows(days, district)
 
-        # Only chart the hours council members care about (night-time)
-        night_hours = sorted(BAR_OPEN_HOURS)   # 0,1,2,3,18,19,…,23
-
+        night_hours = sorted(BAR_OPEN_HOURS)
         buckets = {h: {"sum": 0, "count": 0} for h in night_hours}
 
         for row in rows:
@@ -425,7 +418,6 @@ class Controller:
             buckets[hour]["sum"] += occupancy_pct
             buckets[hour]["count"] += 1
 
-        # Return in a sensible display order: 18,19,…,23,0,1,2,3
         display_order = list(range(18, 24)) + list(range(0, 4))
         result = []
         for hour in display_order:
@@ -438,7 +430,6 @@ class Controller:
         summary = self.report_get_summary(days, district)
         bar_stats = self.report_get_bar_stats(days, district)
 
-        # Peak district occupancy = the busiest individual bar's avg occupancy.
         peak_bar_pct = max((b["avg_occupancy_pct"] for b in bar_stats), default=0)
         peak_bar_name = next(
             (b["bar_name"] for b in bar_stats if b["avg_occupancy_pct"] == peak_bar_pct),
@@ -449,13 +440,13 @@ class Controller:
             "district": district or "N/A",
             "bar_count": summary["total_bars"],
             "total_readings": summary["total_readings"],
-            "avg_occupancy_pct": summary["avg_occupancy_pct"],   # kept for reference
+            "avg_occupancy_pct": summary["avg_occupancy_pct"],
             "peak_occupancy_pct": peak_bar_pct,
             "peak_bar_name": peak_bar_name,
         }]
 
     # --------------------------------------------------
-    # Bar Owner - LIVE DATA ONLY 
+    # Bar Owner
     # --------------------------------------------------
     def load_sensors_per_bar(self):
         return self.model.get_all_sensors()
@@ -531,3 +522,45 @@ class Controller:
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)
 
+    # --------------------------------------------------
+    # Messaging
+    # --------------------------------------------------
+    def send_message(self, receiver_email: str, subject: str, body: str) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "Not logged in"}
+        return self.message_model.send_message(user.email, receiver_email, subject, body)
+
+    def get_inbox(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.message_model.get_inbox(user.email)
+
+    def get_sent_messages(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.message_model.get_sent(user.email)
+
+    def get_unread_count(self) -> int:
+        user = self.model.current_user
+        if not user:
+            return 0
+        return self.message_model.get_unread_count(user.email)
+
+    def mark_message_read(self, message_id: int) -> bool:
+        return self.message_model.mark_as_read(message_id)
+
+    def get_message_recipients(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        role = (user.role or "").strip().lower()
+        return self.message_model.get_recipients_for_role(role)
+
+    def delete_message(self, message_id: int) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "Not logged in"}
+        return self.message_model.delete_message(message_id, user.email)
