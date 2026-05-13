@@ -1,87 +1,85 @@
 import tkinter as tk
 import math
+import customtkinter as ctk
 from datetime import datetime
 from Views.BaseView import BaseView
 
-# Updated Palette to follow App's aesthetic consistency
-BG_MAP    = "#f0f4f8"
-BG_PANEL  = "#ffffff"
-BG_CARD   = "#ffffff"
-BG_HDR    = "#4da6ff" 
- 
-COL_GRID   = "#cbd5e0"
+# ---------------------------------------------------------------------------
+# Palette
+# ---------------------------------------------------------------------------
+BG_MAP= "#f0f4f8"
+BG_PANEL= "#ffffff"
+BG_CARD= "#ffffff"
+BG_HDR= "#4da6ff"
+
+COL_GRID = "#cbd5e0"
 COL_BORDER = "#e2e8f0"
-COL_TXT    = "#2d3748"
-COL_TXT2   = "#718096"
-COL_TXT3   = "#a0aec0"
+COL_TXT= "#2d3748"
+COL_TXT2 = "#718096"
+COL_TXT3= "#a0aec0"
 COL_ACCENT = "#4da6ff"
- 
-#Occupancy Levels
-COL_GREEN  = "#10b981"
-COL_TEAL   = "#34d399"
-COL_YELLOW = "#fbbf24"
-COL_ORANGE = "#fb923c"
-COL_RED    = "#ef4444"
- 
+
+COL_GREEN = "#10b981"
+COL_TEAL = "#34d399"
+COL_YELLOW= "#fbbf24"
+COL_ORANGE= "#fb923c"
+COL_RED = "#ef4444"
+
 OCC_COLOR = {
-    "empty": COL_GREEN, 
-    "quiet": COL_TEAL,
-    "moderate": COL_YELLOW, 
-    "busy": COL_ORANGE, 
-    "packed": COL_RED,
+    "empty":COL_GREEN,
+    "quiet":COL_TEAL,
+    "moderate":COL_YELLOW,
+    "busy":COL_ORANGE,
+    "packed":COL_RED,
 }
 OCC_LABEL = {
-    "empty": "Empty", 
-    "quiet": "Quiet", 
+    "empty":"Empty",
+    "quiet":"Quiet",
     "moderate": "Moderate",
-    "busy": "Busy", 
-    "packed": "Packed",
+    "busy":"Busy",
+    "packed":"Packed",
 }
- 
-#Status Strings (remove?)
+
 STATUS_STR = {
-    "empty":    "Relaxed atmosphere",
-    "quiet":    "Light attendance",
+    "empty":"Relaxed atmosphere",
+    "quiet":"Light attendance",
     "moderate": "Steady crowd",
-    "busy":     "Getting crowded",
-    "packed":   "At capacity",
+    "busy":"Getting crowded",
+    "packed":"At capacity",
 }
- 
-# Badges like in city council dash
+
 BADGE_STYLE = {
-    "empty":    ("Normal",  COL_GREEN),
-    "quiet":    ("Normal",  COL_TEAL),
+    "empty":("Normal",  COL_GREEN),
+    "quiet":("Normal",  COL_TEAL),
     "moderate": ("Normal",  COL_YELLOW),
-    "busy":     ("Warning", COL_ORANGE),
-    "packed":   ("Alert",   COL_RED),
+    "busy":("Warning", COL_ORANGE),
+    "packed":("Alert",   COL_RED),
 }
- 
-# New map palette replacing dark version
+
 DIST_PALETTE = [
-    ("#dbeafe", "#2563eb", "#bfdbfe"),# Downtown
-    ("#e0e7ff", "#4338ca", "#c7d2fe"),# Financial
-    ("#fce7f3", "#be185d", "#fbcfe8"),# Old Town
-    ("#f1f5f9", "#475569", "#cbd5e1"),# Riverside
-    ("#f3e8ff", "#7c3aed", "#ddd6fe"),# University
-    ("#cffafe", "#0e7490", "#a5f3fc"),# Tech Park
+    ("#dbeafe", "#2563eb", "#bfdbfe"),
+    ("#e0e7ff", "#4338ca", "#c7d2fe"),
+    ("#fce7f3", "#be185d", "#fbcfe8"),
+    ("#f1f5f9", "#475569", "#cbd5e1"),
+    ("#f3e8ff", "#7c3aed", "#ddd6fe"),
+    ("#cffafe", "#0e7490", "#a5f3fc"),
 ]
- 
+
 CARD_W = 72
 CARD_H = 58
-SIDEBAR_W = 295
+SIDEBAR_W = 240
 REFRESH_MS = 30_000
 OFFSCREEN_INDICATOR_INSET = 28
 OFFSCREEN_HIDE_DIST = 520
 OFFSCREEN_MAX_ICONS = 8
 
 ZOOM_LABEL_THRESHOLD = 0.72
-# The full world coordinate space.  District tiles must cover this exactly.
 WORLD_MIN_X, WORLD_MAX_X = 0, 100
 WORLD_MIN_Y, WORLD_MAX_Y = 0, 100
 
-"""
-Helpers
-"""
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
 
 def _rrect(canvas, x1, y1, x2, y2, r=8, **kw):
     r = min(r, abs(x2 - x1) / 2.1, abs(y2 - y1) / 2.1)
@@ -91,8 +89,8 @@ def _rrect(canvas, x1, y1, x2, y2, r=8, **kw):
         x1,   y2,  x1,   y2-r, x1, y1+r, x1,   y1,
     ]
     return canvas.create_polygon(pts, smooth=True, **kw)
- 
- 
+
+
 def _blend(c1: str, c2: str, t: float) -> str:
     def p(c):
         c = c.lstrip("#")
@@ -130,18 +128,12 @@ def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y,
     cx, cy = cw / 2, ch / 2
     return cx + (sx - cx) * zoom + pan_x, cy + (sy - cy) * zoom + pan_y
 
-# Cards are always rendered at their base pixel size regardless of zoom level.
-# This keeps them legible at any zoom and prevents size-related layout drift.
+
 def _card_scale(_zoom: float) -> float:
     return 1.0
 
 
 def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
-    """Map each bar to its exact world coordinate — no collision nudging.
-
-    Cards are drawn at a fixed pixel size regardless of zoom, so overlapping
-    at low zoom is expected (and intentional — zooming in separates them).
-    """
     if not bars or cw < 1 or ch < 1:
         return []
     min_x, max_x, min_y, max_y = coord_range
@@ -191,21 +183,18 @@ class CrowdednessMapView(BaseView):
         self._laid_out: list[dict] = []
         self._countdown = REFRESH_MS // 1000
         self._dot_pulse_state = True
-        # Always use the full world space so tiles fill the canvas at zoom=1
         self._global_coord_range = (WORLD_MIN_X, WORLD_MAX_X,
                                     WORLD_MIN_Y, WORLD_MAX_Y)
-        # Sidebar visibility
         self._sidebar_visible = True
-        # Pinned detail popups: bar_id -> tk.Frame placed on canvas
         self._pinned_popups: dict = {}
-        self._popup_drag_state: dict = {}  # bar_id -> (start_ex, start_ey, start_px, start_py)
+        self._popup_drag_state: dict = {}
 
         self._build_body()
         self._do_pulse()
         self.after(300, self._do_countdown)
 
     # ------------------------------------------------------------------
-    # Header
+    # Header — CTk buttons replacing tk.Button
     # ------------------------------------------------------------------
 
     def _rebuild_base_header(self):
@@ -221,87 +210,76 @@ class CrowdednessMapView(BaseView):
         right = tk.Frame(self.inner, bg="#4da6ff")
         right.pack(side=tk.RIGHT)
 
-        tk.Button(
+        ctk.CTkButton(
             right, text="← Back",
-            font=("Helvetica", 9),
-            bg="#3a8fe8", fg="#ffffff",
-            activebackground="#2a7fd8", activeforeground="#ffffff",
-            relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
+            font=("Helvetica", 11),
+            fg_color="#3a8fe8", text_color="#ffffff",
+            hover_color="#2a7fd8",
+            corner_radius=6, height=32,
             command=self.on_back_clicked,
         ).pack(side=tk.RIGHT, padx=(8, 0))
 
-        tk.Button(
+        ctk.CTkButton(
             right, text="⌂ Reset View",
-            font=("Helvetica", 9),
-            bg="#5bc8ff", fg="#ffffff",
-            activebackground="#3ab8f0", activeforeground="#ffffff",
-            relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
+            font=("Helvetica", 11),
+            fg_color="#5bc8ff", text_color="#ffffff",
+            hover_color="#3ab8f0",
+            corner_radius=6, height=32,
             command=self._reset_view,
         ).pack(side=tk.RIGHT, padx=(0, 4))
 
-        self._sidebar_toggle_btn = tk.Button(
+        self._sidebar_toggle_btn = ctk.CTkButton(
             right, text="⊟ Hide Filters Panel",
-            font=("Helvetica", 9),
-            bg="#5bc8ff", fg="#ffffff",
-            activebackground="#3ab8f0", activeforeground="#ffffff",
-            relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
+            font=("Helvetica", 11),
+            fg_color="#5bc8ff", text_color="#ffffff",
+            hover_color="#3ab8f0",
+            corner_radius=6, height=32,
             command=self._toggle_sidebar,
         )
         self._sidebar_toggle_btn.pack(side=tk.RIGHT, padx=(0, 4))
 
-        # Separator between buttons and info group
-        tk.Frame(right, bg="#6ab8ff", width=1,
-                 height=22).pack(side=tk.RIGHT, padx=(8, 6))
+        # Separator
+        tk.Frame(right, bg="#6ab8ff", width=1, height=24).pack(side=tk.RIGHT, padx=(10, 8))
 
-        # With side=RIGHT, items pack right-to-left.
-        # To read left-to-right as:
-        #   Last updated: 01:01:01  |  Auto-refreshes in: [● 30s]
-        # we must pack the rightmost item first.
-
-        # 1. Chip (rightmost)
+        # Countdown chip
         chip = tk.Frame(right, bg="#5bc8ff",
                         highlightbackground="#a8edff", highlightthickness=1)
         chip.pack(side=tk.RIGHT, padx=(0, 4))
 
         self._dot_lbl = tk.Label(
-            chip, text="●", font=("Helvetica", 7),
+            chip, text="●", font=("Helvetica", 9),
             bg="#5bc8ff", fg="#a8edff")
-        self._dot_lbl.pack(side=tk.LEFT, padx=(7, 2))
+        self._dot_lbl.pack(side=tk.LEFT, padx=(8, 2))
 
         self._countdown_lbl = tk.Label(
             chip, text=str(REFRESH_MS // 1000),
-            font=("Helvetica", 10, "bold"),
+            font=("Helvetica", 12, "bold"),
             bg="#5bc8ff", fg="#ffffff")
         self._countdown_lbl.pack(side=tk.LEFT, padx=(0, 2))
 
         tk.Label(
             chip, text="s",
-            font=("Helvetica", 8),
+            font=("Helvetica", 10),
             bg="#5bc8ff", fg="#dbeafe",
-        ).pack(side=tk.LEFT, padx=(0, 7))
+        ).pack(side=tk.LEFT, padx=(0, 8))
 
-        # 2. "Auto-refreshes in:" label (left of chip)
         tk.Label(
             right, text="Auto-refreshes in:",
-            font=("Helvetica", 8),
+            font=("Helvetica", 10),
             bg="#4da6ff", fg="#dbeafe",
         ).pack(side=tk.RIGHT, padx=(0, 4))
 
-        # 3. Separator between the two groups
-        tk.Frame(right, bg="#6ab8ff", width=1,
-                 height=22).pack(side=tk.RIGHT, padx=(8, 8))
+        tk.Frame(right, bg="#6ab8ff", width=1, height=24).pack(side=tk.RIGHT, padx=(10, 10))
 
-        # 4. Clock value
         self._clock_lbl = tk.Label(
             right, text="—",
-            font=("Helvetica", 8, "bold"),
+            font=("Helvetica", 10, "bold"),
             bg="#4da6ff", fg="#ffffff")
         self._clock_lbl.pack(side=tk.RIGHT, padx=(0, 2))
 
-        # 5. "Last updated:" label (leftmost of the info group)
         tk.Label(
             right, text="Last updated:",
-            font=("Helvetica", 8),
+            font=("Helvetica", 10),
             bg="#4da6ff", fg="#dbeafe",
         ).pack(side=tk.RIGHT, padx=(0, 4))
 
@@ -310,11 +288,11 @@ class CrowdednessMapView(BaseView):
         if self._sidebar_visible:
             self._body.columnconfigure(1, minsize=SIDEBAR_W, weight=0)
             self._sb.grid()
-            self._sidebar_toggle_btn.config(text="⊟ Hide Filters Panel")
+            self._sidebar_toggle_btn.configure(text="⊟ Hide Filters Panel")
         else:
             self._sb.grid_remove()
             self._body.columnconfigure(1, minsize=0, weight=0)
-            self._sidebar_toggle_btn.config(text="⊞ Show Filters Panel")
+            self._sidebar_toggle_btn.configure(text="⊞ Show Filters Panel")
 
     # ------------------------------------------------------------------
     # Body layout
@@ -336,7 +314,7 @@ class CrowdednessMapView(BaseView):
     def _build_map_area(self, parent):
         wrap = tk.Frame(parent, bg=BG_MAP)
         wrap.grid(row=0, column=0, sticky="nsew")
-        # White canvas so any out-of-world-bounds area shows as plain white+grid
+        # tk.Canvas must remain as-is — it is the drawing surface
         self._canvas = tk.Canvas(wrap, bg="#ffffff",
                                  highlightthickness=0, cursor="fleur")
         self._canvas.pack(fill=tk.BOTH, expand=True)
@@ -348,49 +326,86 @@ class CrowdednessMapView(BaseView):
         self._canvas.bind("<ButtonRelease-1>", self._on_drag_end)
 
     def _build_sidebar(self, parent):
-        sb = tk.Frame(parent, bg=BG_PANEL, width=SIDEBAR_W,
-                      highlightbackground=COL_BORDER, highlightthickness=1)
+        sb = ctk.CTkFrame(parent, width=SIDEBAR_W,
+                          fg_color=BG_PANEL,
+                          border_color=COL_BORDER, border_width=1,
+                          corner_radius=0)
         sb.grid(row=0, column=1, sticky="nsew")
         sb.grid_propagate(False)
         self._sb = sb
 
-        ctrl = tk.Frame(sb, bg=BG_PANEL, pady=12)
-        ctrl.pack(fill=tk.X, padx=14)
+        # ── District filter header ─────────────────────────────────
+        ctrl = ctk.CTkFrame(sb, fg_color=BG_PANEL)
+        ctrl.pack(fill=tk.X, padx=10, pady=(10, 0))
 
-        tk.Label(ctrl, text="DISTRICT FILTER",
-                 font=("Helvetica", 8, "bold"),
-                 bg=BG_PANEL, fg=COL_TXT3).pack(anchor="w")
-        self._chip_frame = tk.Frame(ctrl, bg=BG_PANEL)
-        self._chip_frame.pack(fill=tk.X, pady=(6, 0))
+        ctk.CTkLabel(ctrl, text="DISTRICT FILTER",
+                     font=("Helvetica", 10, "bold"),
+                     text_color=COL_TXT3, fg_color=BG_PANEL).pack(anchor="w")
 
-        tk.Frame(sb, bg=COL_BORDER, height=1).pack(fill=tk.X)
+        # Horizontally scrollable chip row — canvas + inner frame
+        chip_outer = tk.Frame(ctrl, bg=BG_PANEL, height=34)
+        chip_outer.pack(fill=tk.X, pady=(4, 2))
+        chip_outer.pack_propagate(False)
 
-        sort_bar = tk.Frame(sb, bg="#f7fafc", pady=8)
+        self._chip_cv = tk.Canvas(chip_outer, bg=BG_PANEL,
+                                  highlightthickness=0, height=34)
+        chip_hsb = ctk.CTkScrollbar(chip_outer, orientation="horizontal",
+                                    height=6,
+                                    button_color=COL_BORDER,
+                                    button_hover_color=COL_ACCENT)
+        chip_hsb.pack(side=tk.BOTTOM, fill=tk.X)
+        self._chip_cv.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+        self._chip_cv.configure(xscrollcommand=chip_hsb.set)
+        chip_hsb.configure(command=self._chip_cv.xview)
+
+        self._chip_frame = tk.Frame(self._chip_cv, bg=BG_PANEL)
+        self._chip_cv_win = self._chip_cv.create_window(
+            (0, 0), window=self._chip_frame, anchor="nw")
+        self._chip_frame.bind("<Configure>", lambda e: (
+            self._chip_cv.configure(scrollregion=self._chip_cv.bbox("all")),
+        ))
+        # Mouse-wheel horizontal scroll on chip row
+        for w in (self._chip_cv, self._chip_frame):
+            w.bind("<MouseWheel>", lambda e: self._chip_cv.xview_scroll(
+                int(-1 * (e.delta / 120)), "units"))
+
+        ctk.CTkFrame(sb, fg_color=COL_BORDER, height=1,
+                     corner_radius=0).pack(fill=tk.X)
+
+        # ── Sort bar ───────────────────────────────────────────────
+        sort_bar = ctk.CTkFrame(sb, fg_color="#f7fafc", corner_radius=0)
         sort_bar.pack(fill=tk.X)
-        tk.Label(sort_bar, text="Sort by",
-                 font=("Helvetica", 8), bg="#f7fafc", fg=COL_TXT3
-                 ).pack(side=tk.LEFT, padx=(14, 8))
-        self._sort_btns: dict[str, tk.Button] = {}
+        ctk.CTkLabel(sort_bar, text="Sort",
+                     font=("Helvetica", 10), text_color=COL_TXT3,
+                     fg_color="#f7fafc").pack(side=tk.LEFT, padx=(10, 6), pady=6)
+
+        self._sort_btns: dict[str, ctk.CTkButton] = {}
         for mode, lbl in [("district", "District"), ("crowded", "Busiest"),
                           ("alpha", "A–Z")]:
-            b = tk.Button(sort_bar, text=lbl, font=("Helvetica", 8),
-                          relief="flat", bd=0, padx=9, pady=4, cursor="hand2",
-                          command=lambda m=mode: self._set_sort(m))
-            b.pack(side=tk.LEFT, padx=2)
+            b = ctk.CTkButton(sort_bar, text=lbl, font=("Helvetica", 10),
+                              corner_radius=5, height=26, width=66,
+                              command=lambda m=mode: self._set_sort(m))
+            b.pack(side=tk.LEFT, padx=2, pady=5)
             self._sort_btns[mode] = b
         self._refresh_sort_styles()
 
-        tk.Frame(sb, bg=COL_BORDER, height=1).pack(fill=tk.X)
+        ctk.CTkFrame(sb, fg_color=COL_BORDER, height=1,
+                     corner_radius=0).pack(fill=tk.X)
 
+        # ── Scrollable bar list ────────────────────────────────────
         lf = tk.Frame(sb, bg=BG_PANEL)
         lf.pack(fill=tk.BOTH, expand=True)
-        vsb = tk.Scrollbar(lf, orient="vertical", bg=BG_PANEL,
-                           troughcolor="#f0f4f8", relief="flat", bd=0)
+
+        vsb = ctk.CTkScrollbar(lf, orientation="vertical",
+                               button_color=COL_ACCENT,
+                               button_hover_color="#3a8fe8")
         vsb.pack(side=tk.RIGHT, fill=tk.Y)
+
         self._list_cv = tk.Canvas(lf, bg=BG_PANEL, highlightthickness=0,
                                   yscrollcommand=vsb.set)
         self._list_cv.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
-        vsb.config(command=self._list_cv.yview)
+        vsb.configure(command=self._list_cv.yview)
+
         self._li = tk.Frame(self._list_cv, bg=BG_PANEL)
         self._li_win = self._list_cv.create_window(
             (0, 0), window=self._li, anchor="nw")
@@ -404,9 +419,10 @@ class CrowdednessMapView(BaseView):
 
     def _refresh_sort_styles(self):
         for mode, btn in self._sort_btns.items():
-            btn.config(
-                bg=COL_ACCENT if mode == self._sort_mode else COL_BORDER,
-                fg="#ffffff"  if mode == self._sort_mode else COL_TXT2)
+            btn.configure(
+                fg_color=COL_ACCENT if mode == self._sort_mode else COL_BORDER,
+                text_color="#ffffff" if mode == self._sort_mode else COL_TXT2,
+                hover_color="#3a8fe8" if mode == self._sort_mode else "#d0d8e4")
 
     def _set_sort(self, mode):
         self._sort_mode = mode
@@ -424,17 +440,21 @@ class CrowdednessMapView(BaseView):
         for d in self._dist_order:
             self._make_chip(d, d)
         self._chip_frame.update_idletasks()
+        self._chip_cv.configure(scrollregion=self._chip_cv.bbox("all"))
 
     def _make_chip(self, label, district):
         active = (self._active_filter == district)
         meta = self._districts_meta.get(district or "", {})
         col = meta.get("label", COL_ACCENT) if district else COL_ACCENT
+        # Shorten to first word only for compactness
+        text = label if district is None else label.split()[0]
+        bg   = col if active else COL_BORDER
+        fg   = "#ffffff" if active else COL_TXT2
         tk.Button(
             self._chip_frame,
-            text=label if district is None else label.split()[0],
-            font=("Helvetica", 8, "bold" if active else "normal"),
-            bg=col if active else COL_BORDER,
-            fg="#ffffff" if active else COL_TXT2,
+            text=text,
+            font=("Helvetica", 9, "bold" if active else "normal"),
+            bg=bg, fg=fg,
             activebackground=col, activeforeground="#ffffff",
             relief="flat", bd=0, padx=8, pady=4, cursor="hand2",
             command=lambda d=district: self._set_filter(d),
@@ -458,25 +478,21 @@ class CrowdednessMapView(BaseView):
         meta = self._districts_meta[district]
         cw, ch = self._canvas_w, self._canvas_h
 
-        # World extents of district vs full world
         d_span_x = max(meta["max_x"] - meta["min_x"], 1)
         d_span_y = max(meta["max_y"] - meta["min_y"], 1)
         w_span_x = max(WORLD_MAX_X - WORLD_MIN_X, 1)
         w_span_y = max(WORLD_MAX_Y - WORLD_MIN_Y, 1)
 
-        # Zoom so district fills canvas with ~20% breathing room on each side
         fit_z_x = (w_span_x / d_span_x) * 0.78
         fit_z_y = (w_span_y / d_span_y) * 0.78
         target_zoom = max(1.1, min(min(fit_z_x, fit_z_y), 5.0))
 
-        # Base (un-panned, zoom=1) screen position of the district centre
         wx_c = (meta["min_x"] + meta["max_x"]) / 2
         wy_c = (meta["min_y"] + meta["max_y"]) / 2
         base_sx, base_sy = _world_to_screen(
             wx_c, wy_c, cw, ch,
             *self._global_coord_range, 1.0, 0, 0)
 
-        # Pan so that base point lands at screen centre under target_zoom
         cx, cy = cw / 2, ch / 2
         target_pan_x = (cx - base_sx) * target_zoom
         target_pan_y = (cy - base_sy) * target_zoom
@@ -512,7 +528,6 @@ class CrowdednessMapView(BaseView):
             if name in raw:
                 meta.update(raw[name])
             else:
-                # Fallback: derive rough bounds from bar positions
                 db = [b for b in self._bars if b.get("district") == name]
                 if db:
                     xs = [int(b.get("map_x") or 0) for b in db]
@@ -525,7 +540,6 @@ class CrowdednessMapView(BaseView):
                     })
             self._districts_meta[name] = meta
 
-        # Always use the full world space — district tiles cover 0-100 × 0-100
         self._global_coord_range = (WORLD_MIN_X, WORLD_MAX_X,
                                     WORLD_MIN_Y, WORLD_MAX_Y)
 
@@ -553,7 +567,6 @@ class CrowdednessMapView(BaseView):
             return {}
 
     def _fetch_db_streets(self) -> list[dict]:
-        """Fetch streets from map_streets table with district bounds for clipping."""
         try:
             from Model.db import Database
             conn = Database.get_connection()
@@ -598,7 +611,7 @@ class CrowdednessMapView(BaseView):
         self._clock_lbl.config(text=datetime.now().strftime("%H:%M:%S"))
 
     # ------------------------------------------------------------------
-    # Map drawing — order: grid, district tiles, streets, cards
+    # Map drawing
     # ------------------------------------------------------------------
 
     def _draw_map(self):
@@ -609,17 +622,9 @@ class CrowdednessMapView(BaseView):
         if w < 1 or h < 1:
             return
 
-        # 1. Plain grid over the whole canvas (shows through outside tiles)
         self._draw_grid(c, w, h)
-
-        # 2. Solid colour tiles for every district — drawn OVER the grid
-        #    Labels are NOT drawn here; they come after streets (step 3b)
         self._draw_district_regions(c, w, h)
-
-        # 3a. Street bands on top of tiles (H and V, clipped to their district)
         self._draw_streets_bands(c, w, h)
-
-        # 3b. District name labels on top of streets so they are never hidden
         self._draw_district_labels(c, w, h)
 
         if not self._laid_out:
@@ -628,21 +633,17 @@ class CrowdednessMapView(BaseView):
             self._reposition_legend()
             return
 
-        # 4. Bar cards
         for bar in self._laid_out:
             self._draw_card(c, bar)
 
-        # 5. Direction hints for off-screen bars
         self._draw_offscreen_indicators(c, w, h)
 
-        # 6. Zoom-out district summary badges
         if self._zoom < ZOOM_LABEL_THRESHOLD:
             self._draw_district_summaries(c, w, h)
 
         self._reposition_legend()
 
     def _draw_grid(self, c, w, h):
-        """Uniform grid across the whole canvas — visible only outside tiles."""
         gs = max(32, int(55 * self._zoom))
         ox = self._pan_x % gs
         oy = self._pan_y % gs
@@ -651,7 +652,6 @@ class CrowdednessMapView(BaseView):
         for gy in range(int(oy), h + gs, gs):
             c.create_line(0, gy, w, gy, fill=COL_GRID, width=1)
 
-    #Districts regions 3x2 layout
     def _draw_district_regions(self, c, w, h):
         cr = self._coord_range()
         dists = ([self._active_filter]
@@ -669,7 +669,6 @@ class CrowdednessMapView(BaseView):
                 cr[0], cr[1], cr[2], cr[3],
                 self._zoom, self._pan_x, self._pan_y)
 
-            # Clamp strictly — no overflow bleed
             sx1, sy1 = max(0.0, sx1), max(0.0, sy1)
             sx2, sy2 = min(float(w), sx2), min(float(h), sy2)
 
@@ -677,8 +676,6 @@ class CrowdednessMapView(BaseView):
                 continue
 
             is_active = (self._active_filter == dist)
-
-            # Solid rectangle — tiles butt up against each other seamlessly
             c.create_rectangle(
                 sx1, sy1, sx2, sy2,
                 fill=meta["fill"],
@@ -687,8 +684,6 @@ class CrowdednessMapView(BaseView):
             )
 
     def _draw_district_labels(self, c, w, h):
-        """Draw district name labels centred horizontally near the top of each tile,
-        with a backing pill so the label always reads clearly over streets."""
         cr = self._coord_range()
         dists = ([self._active_filter]
                  if self._active_filter
@@ -711,13 +706,10 @@ class CrowdednessMapView(BaseView):
                 continue
 
             fs = max(7, int(9 * self._zoom))
-
-            # Centred horizontally; near the top with a small top inset
             label_x = (sx1 + sx2) / 2
             label_y = sy1 + max(14, int(18 * self._zoom))
             label_y = min(label_y, sy2 - 8)
 
-            # Backing pill
             char_w = max(5, int(6.5 * self._zoom))
             pad_x  = max(6, int(8 * self._zoom))
             pad_y  = max(3, int(4 * self._zoom))
@@ -733,7 +725,6 @@ class CrowdednessMapView(BaseView):
                 outline=meta["border"],
                 width=1,
             )
-
             c.create_text(
                 label_x, label_y,
                 text=dist.upper(),
@@ -743,20 +734,6 @@ class CrowdednessMapView(BaseView):
             )
 
     def _draw_streets_bands(self, c, w, h):
-        """Draw horizontal and vertical street bands from map_streets table.
-
-        Horizontal streets:
-          - White road band clipped to district width.
-          - Name drawn ON the band, centred vertically within it, left-inset.
-          - High-contrast dark fill so it reads clearly against the white road.
-
-        Vertical streets:
-          - White road band clipped to district height.
-          - Name rotated 90°, centred along the band length.
-          - Same high-contrast dark fill.
-
-        No intersection highlights are drawn.
-        """
         if self._zoom < 0.5:
             return
 
@@ -767,7 +744,6 @@ class CrowdednessMapView(BaseView):
         bh_base         = max(3, int(5 * self._zoom))
         label_font_size = max(6, int(7 * self._zoom))
         show_labels     = self._zoom >= 0.65
-        # High-contrast colour for street names: dark slate, clearly readable on white
         street_label_col = "#4a5568"
 
         streets = self._db_streets if self._db_streets else []
@@ -802,14 +778,12 @@ class CrowdednessMapView(BaseView):
                 if sx_right <= sx_left:
                     continue
 
-                # Road band
                 c.create_rectangle(
                     sx_left, sy_mid - bh_base,
                     sx_right, sy_mid + bh_base,
                     fill=road_fill, outline=road_outline, width=0.5)
 
                 if show_labels and name:
-                    # Label ON the band, left-inset, centred vertically in the band
                     lbl_x = sx_left + max(5, int(6 * self._zoom))
                     c.create_text(
                         lbl_x, sy_mid,
@@ -819,7 +793,6 @@ class CrowdednessMapView(BaseView):
                         anchor="w")
 
             else:
-                # Vertical street
                 sx_mid, sy_top = _world_to_screen(
                     axis_val, d_min_y, w, h,
                     cr[0], cr[1], cr[2], cr[3],
@@ -834,14 +807,12 @@ class CrowdednessMapView(BaseView):
                 if sy_bot <= sy_top:
                     continue
 
-                # Road band
                 c.create_rectangle(
                     sx_mid - bh_base, sy_top,
                     sx_mid + bh_base, sy_bot,
                     fill=road_fill, outline=road_outline, width=0.5)
 
                 if show_labels and name:
-                    # Label ON the band, rotated 90°, centred along the band length
                     label_cy = (sy_top + sy_bot) / 2
                     c.create_text(
                         sx_mid, label_cy,
@@ -877,7 +848,7 @@ class CrowdednessMapView(BaseView):
                           font=("Helvetica", 7, "bold"), fill=COL_TXT2)
 
     # ------------------------------------------------------------------
-    # Bar cards
+    # Bar cards (canvas drawing — unchanged)
     # ------------------------------------------------------------------
 
     def _draw_card(self, c, bar):
@@ -893,35 +864,29 @@ class CrowdednessMapView(BaseView):
 
         self._hit_boxes.append((x1, y1, x2, y2, bar))
 
-        # Drop shadow
         sh = max(2, int(3 * s))
         _rrect(c, x1 + sh, y1 + sh, x2 + sh, y2 + sh, r=10 * s,
                fill=_blend("#f0f4f8", "#94a3b8", 0.22), outline="")
 
-        # Card body
         _rrect(c, x1, y1, x2, y2, r=10 * s,
                fill=BG_CARD,
                outline=col if is_hover else COL_BORDER,
                width=2 if is_hover else 1)
 
-        # Thin colour strip at top (occupancy colour cue)
         strip = max(3, int(4 * s))
         _rrect(c, x1 + 1, y1 + 1, x2 - 1, y1 + strip + 1,
                r=8 * s, fill=col, outline="")
 
-        # Logo circle centred in upper portion of card
         logo_r  = max(10, int(13 * s))
         logo_cy = y1 + strip + logo_r + max(4, int(5 * s))
         logo_cx = sx
 
-        # Circle background: tinted with occupancy colour
         c.create_oval(
             logo_cx - logo_r, logo_cy - logo_r,
             logo_cx + logo_r, logo_cy + logo_r,
             fill=_blend("#ffffff", col, 0.18),
             outline=col, width=max(1, int(1.5 * s)))
 
-        # Logo letter : first character of bar name, or "?" as default
         logo_char = (bar.get("name") or "?").strip()[:1].upper()
         c.create_text(
             logo_cx, logo_cy,
@@ -929,7 +894,6 @@ class CrowdednessMapView(BaseView):
             font=("Helvetica", max(7, int(9 * s)), "bold"),
             fill=col)
 
-        # Bar name below the logo circle, only when zoom is readable
         if self._zoom >= ZOOM_LABEL_THRESHOLD:
             name_y = logo_cy + logo_r + max(5, int(6 * s))
             c.create_text(
@@ -955,7 +919,6 @@ class CrowdednessMapView(BaseView):
                 w, h, cr[0], cr[1], cr[2], cr[3],
                 self._zoom, self._pan_x, self._pan_y)
 
-            # Off-screen distance relative to viewport bounds.
             nx = min(max(sx, 0.0), float(w))
             ny = min(max(sy, 0.0), float(h))
             off_dist = math.hypot(sx - nx, sy - ny)
@@ -982,14 +945,12 @@ class CrowdednessMapView(BaseView):
             col = OCC_COLOR.get(occ, COL_GREEN)
             logo = (bar.get("name", "?") or "?").strip()[:1].upper()
 
-            # Icon circle
             r = 11
             c.create_oval(ix - r, iy - r, ix + r, iy + r,
                           fill="#ffffff", outline=col, width=2)
             c.create_text(ix, iy, text=logo, fill=col,
                           font=("Helvetica", 8, "bold"))
 
-            # Direction arrow toward the off-screen bar.
             ang = math.atan2(vy, vx)
             tip_x = ix + math.cos(ang) * 15
             tip_y = iy + math.sin(ang) * 15
@@ -1040,15 +1001,17 @@ class CrowdednessMapView(BaseView):
     def _make_dist_header(self, dist):
         meta = self._dist_meta(dist)
         col, bg = meta["label"], meta["fill"]
-        hdr = tk.Frame(self._li, bg=bg, pady=5)
-        hdr.pack(fill=tk.X, pady=(10, 0))
+        hdr = tk.Frame(self._li, bg=bg, pady=3)
+        hdr.pack(fill=tk.X, pady=(8, 0))
         tk.Label(hdr, text=f"  {dist.upper()}",
-                 font=("Helvetica", 8, "bold"),
+                 font=("Helvetica", 10, "bold"),
                  bg=bg, fg=col).pack(side=tk.LEFT)
-        tk.Button(hdr, text="⊕ Zoom", font=("Helvetica", 7),
-                  bg=bg, fg=col, relief="flat", bd=0, cursor="hand2",
-                  command=lambda d=dist: self._set_filter(d)
-                  ).pack(side=tk.RIGHT, padx=10)
+        ctk.CTkButton(hdr, text="⊕ Zoom", font=("Helvetica", 9),
+                      fg_color=bg, text_color=col,
+                      hover_color=_blend(bg, col, 0.15),
+                      corner_radius=4, height=22, border_width=0,
+                      command=lambda d=dist: self._set_filter(d)
+                      ).pack(side=tk.RIGHT, padx=6)
 
     def _make_bar_row(self, bar):
         occ = bar.get("occupancy", "empty")
@@ -1056,15 +1019,15 @@ class CrowdednessMapView(BaseView):
         pct = bar.get("occupancy_pct", 0)
         badge_lbl, badge_col = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
 
-        outer = tk.Frame(self._li, bg=BG_PANEL, pady=3)
-        outer.pack(fill=tk.X, padx=10)
+        outer = tk.Frame(self._li, bg=BG_PANEL, pady=2)
+        outer.pack(fill=tk.X, padx=6)
 
-        card = tk.Frame(outer, bg=BG_CARD, padx=10, pady=8,
+        card = tk.Frame(outer, bg=BG_CARD, padx=7, pady=5,
                         highlightbackground=COL_BORDER, highlightthickness=1)
         card.pack(fill=tk.X)
 
-        stripe = tk.Frame(card, bg=col, width=4)
-        stripe.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 10))
+        stripe = tk.Frame(card, bg=col, width=3)
+        stripe.pack(side=tk.LEFT, fill=tk.Y, padx=(0, 7))
 
         body = tk.Frame(card, bg=BG_CARD)
         body.pack(fill=tk.BOTH, expand=True)
@@ -1074,14 +1037,14 @@ class CrowdednessMapView(BaseView):
         tk.Label(r1, text=bar.get("name", ""),
                  font=("Helvetica", 11, "bold"),
                  bg=BG_CARD, fg=COL_TXT, anchor="w").pack(side=tk.LEFT)
-        badge = tk.Label(r1, text=f"  {badge_lbl}  ",
-                         font=("Helvetica", 7, "bold"),
+        badge = tk.Label(r1, text=f" {badge_lbl} ",
+                         font=("Helvetica", 8, "bold"),
                          bg=_blend("#ffffff", badge_col, 0.18),
                          fg=badge_col, relief="flat", bd=0, padx=2, pady=1)
         badge.pack(side=tk.RIGHT)
 
         r2 = tk.Frame(body, bg=BG_CARD)
-        r2.pack(fill=tk.X, pady=(3, 5))
+        r2.pack(fill=tk.X, pady=(2, 3))
         people = bar.get("people_count", "—")
         cap    = bar.get("capacity", "—")
         trend  = "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
@@ -1089,9 +1052,6 @@ class CrowdednessMapView(BaseView):
         tk.Label(r2, text=STATUS_STR.get(occ, OCC_LABEL.get(occ, occ)),
                  font=("Helvetica", 9), bg=BG_CARD,
                  fg=COL_TXT2).pack(side=tk.LEFT)
-        tk.Label(r2, text=f"{people}/{cap}",
-                 font=("Helvetica", 9), bg=BG_CARD,
-                 fg=COL_TXT3).pack(side=tk.LEFT, padx=8)
         tk.Label(r2, text=f"{pct}% {trend}",
                  font=("Helvetica", 9, "bold"), bg=BG_CARD,
                  fg=col).pack(side=tk.RIGHT)
@@ -1122,12 +1082,14 @@ class CrowdednessMapView(BaseView):
     def on_back_clicked(self):
         self.controller.nav.go_back(fallback="Customer")
 
-    # Legend
+    # ------------------------------------------------------------------
+    # Legend — overlaid on canvas, uses tk.Frame/Label (lives on Canvas)
+    # ------------------------------------------------------------------
+
     def _build_legend(self):
         leg = tk.Frame(self._canvas, bg=BG_CARD, padx=10, pady=8,
                        highlightbackground=COL_BORDER, highlightthickness=1)
 
-        # ── Occupancy section ──────────────────────────────────────
         tk.Label(leg, text="OCCUPANCY", font=("Helvetica", 7, "bold"),
                  bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0, 4))
         for occ, col in OCC_COLOR.items():
@@ -1141,10 +1103,8 @@ class CrowdednessMapView(BaseView):
             tk.Label(row, text=OCC_LABEL[occ], font=("Helvetica", 8),
                      bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
 
-        # ── Divider ────────────────────────────────────────────────
         tk.Frame(leg, bg=COL_BORDER, height=1).pack(fill=tk.X, pady=(8, 6))
 
-        # ── Trend signals section ──────────────────────────────────
         tk.Label(leg, text="TREND", font=("Helvetica", 7, "bold"),
                  bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0, 4))
         for symbol, label, fg_col in [
@@ -1170,7 +1130,10 @@ class CrowdednessMapView(BaseView):
                 y=self._canvas_h - self._legend.winfo_reqheight() - 16)
         self._reposition_zoom_controls()
 
-    # Zoom controls
+    # ------------------------------------------------------------------
+    # Zoom controls — overlaid on canvas, uses tk.Frame/Button
+    # ------------------------------------------------------------------
+
     def _build_zoom_controls(self):
         zc = tk.Frame(self._canvas, bg=BG_CARD,
                       highlightbackground=COL_BORDER, highlightthickness=1)
@@ -1198,7 +1161,7 @@ class CrowdednessMapView(BaseView):
                       padx=6, pady=(2, 6))
 
         self._zoom_ctrl = zc
-        zc.place(x=0, y=0)  # placeholder; repositioned properly later
+        zc.place(x=0, y=0)
 
     def _reposition_zoom_controls(self):
         if not hasattr(self, "_zoom_ctrl") or self._canvas_w < 1 or self._canvas_h < 1:
@@ -1211,11 +1174,13 @@ class CrowdednessMapView(BaseView):
         zc.place(x=self._canvas_w - zw - margin,
                  y=self._canvas_h - zh - margin)
         zc.lift()
-        # Sync zoom label
         if hasattr(self, "_zoom_lbl"):
             self._zoom_lbl.config(text=f"{int(round(self._zoom * 100))}%")
 
-    # Tooltip
+    # ------------------------------------------------------------------
+    # Tooltip — overlaid on canvas, uses tk.Frame/Label
+    # ------------------------------------------------------------------
+
     def _build_tooltip(self):
         self._tt = tk.Frame(self._canvas, bg="#ffffff", padx=12, pady=10,
                             highlightbackground=COL_BORDER, highlightthickness=1)
@@ -1231,7 +1196,6 @@ class CrowdednessMapView(BaseView):
         self._tt_dist = tk.Label(self._tt, bg="#ffffff", fg=COL_TXT2,
                                  font=("Helvetica", 8), anchor="w")
         self._tt_dist.pack(fill=tk.X)
-        # Separator + pin hint
         tk.Frame(self._tt, bg=COL_BORDER, height=1).pack(fill=tk.X, pady=(8, 4))
         tk.Label(
             self._tt, text="🖈  Click to pin details",
@@ -1292,7 +1256,6 @@ class CrowdednessMapView(BaseView):
             sx, sy, _, _ = self._drag_start
             dist = math.hypot(e.x - sx, e.y - sy)
             if dist < 5:
-                # Treat as a click — open/close pinned popup
                 hit = next(
                     (bar for x1, y1, x2, y2, bar in self._hit_boxes
                      if x1 <= e.x <= x2 and y1 <= e.y <= y2),
@@ -1306,7 +1269,7 @@ class CrowdednessMapView(BaseView):
         self._drag_start = None
 
     # ------------------------------------------------------------------
-    # Pinned detail popups
+    # Pinned detail popups — overlaid on canvas, uses tk.Frame/Label/Button
     # ------------------------------------------------------------------
 
     def _open_popup(self, bar: dict, click_x: int, click_y: int):
@@ -1314,18 +1277,17 @@ class CrowdednessMapView(BaseView):
         if bar_id is None:
             return
 
-        occ     = bar.get("occupancy", "empty")
-        col     = OCC_COLOR.get(occ, COL_GREEN)
+        occ= bar.get("occupancy", "empty")
+        col= OCC_COLOR.get(occ, COL_GREEN)
         badge_lbl, badge_col = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
-        pct     = bar.get("occupancy_pct", 0)
-        people  = bar.get("people_count", "—")
-        cap     = bar.get("capacity", "—")
-        name    = bar.get("name", "—")
-        address = bar.get("address", "—")
+        pct= bar.get("occupancy_pct", 0)
+        people= bar.get("people_count", "—")
+        cap= bar.get("capacity", "—")
+        name= bar.get("name", "—")
+        address= bar.get("address", "—")
         district= bar.get("district", "—")
-        trend   = "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
+        trend= "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
 
-        # Size limits for resize
         POPUP_MIN_W, POPUP_MIN_H = 200, 180
         POPUP_MAX_W, POPUP_MAX_H = 420, 480
 
@@ -1334,7 +1296,6 @@ class CrowdednessMapView(BaseView):
             highlightbackground=col, highlightthickness=2,
         )
 
-        # ── Title bar (drag handle) ────────────────────────────────
         title_bar = tk.Frame(popup, bg=col, padx=10, pady=6)
         title_bar.pack(fill=tk.X)
 
@@ -1355,11 +1316,9 @@ class CrowdednessMapView(BaseView):
         )
         close_btn.pack(side=tk.RIGHT)
 
-        # ── Body ──────────────────────────────────────────────────
         body = tk.Frame(popup, bg=BG_CARD, padx=12, pady=10)
         body.pack(fill=tk.BOTH, expand=True)
 
-        # Occupancy badge row
         badge_row = tk.Frame(body, bg=BG_CARD)
         badge_row.pack(fill=tk.X, pady=(0, 6))
         tk.Label(
@@ -1377,7 +1336,6 @@ class CrowdednessMapView(BaseView):
             bg=BG_CARD, fg=col,
         ).pack(side=tk.LEFT, padx=8)
 
-        # Progress bar
         pb = tk.Canvas(body, height=6, bg=COL_BORDER,
                        highlightthickness=0, bd=0)
         pb.pack(fill=tk.X, pady=(0, 8))
@@ -1390,7 +1348,6 @@ class CrowdednessMapView(BaseView):
                                  fill=cl, outline="")
         pb.bind("<Configure>", _draw_pb)
 
-        # Detail rows
         def _row(label, value, val_fg=COL_TXT):
             r = tk.Frame(body, bg=BG_CARD)
             r.pack(fill=tk.X, pady=2)
@@ -1404,17 +1361,14 @@ class CrowdednessMapView(BaseView):
         _row("Address:", address)
         _row("District:", district)
 
-        # ── Resize handle (SE corner) ─────────────────────────────
         resize_bar = tk.Frame(popup, bg="#f7fafc", pady=2)
         resize_bar.pack(fill=tk.X, side=tk.BOTTOM)
 
         resize_grip = tk.Label(
-            resize_bar,
-            text="⠿",
+            resize_bar, text="⠿",
             font=("Helvetica", 9),
             bg="#f7fafc", fg=COL_TXT2,
-            cursor="size_nw_se",
-            anchor="e",
+            cursor="size_nw_se", anchor="e",
         )
         resize_grip.pack(side=tk.RIGHT, padx=(0, 4))
 
@@ -1423,7 +1377,6 @@ class CrowdednessMapView(BaseView):
             font=("Helvetica", 8), bg="#f7fafc", fg=COL_TXT2, anchor="w",
         ).pack(side=tk.LEFT, padx=(6, 0))
 
-        # Resize state: (start_x_root, start_y_root, start_w, start_h)
         _resize_state = {}
 
         def _resize_start(e, bid=bar_id):
@@ -1448,7 +1401,6 @@ class CrowdednessMapView(BaseView):
             dy = e.y_root - _resize_state["y0"]
             new_w = max(POPUP_MIN_W, min(POPUP_MAX_W, _resize_state["w0"] + dx))
             new_h = max(POPUP_MIN_H, min(POPUP_MAX_H, _resize_state["h0"] + dy))
-            # Also keep within canvas
             px = _resize_state["px0"]
             py = _resize_state["py0"]
             new_w = min(new_w, self._canvas_w - px - 4)
@@ -1462,7 +1414,6 @@ class CrowdednessMapView(BaseView):
         resize_grip.bind("<B1-Motion>",       _resize_move)
         resize_grip.bind("<ButtonRelease-1>", _resize_end)
 
-        # Position popup near click, nudging inside canvas bounds
         popup.update_idletasks()
         pw = max(popup.winfo_reqwidth(), 220)
         ph = popup.winfo_reqheight()
@@ -1473,7 +1424,6 @@ class CrowdednessMapView(BaseView):
         popup.place(x=px, y=py)
         popup.lift()
 
-        # Drag bindings on title bar
         def _drag_start(e, bid=bar_id):
             self._popup_drag_state[bid] = (
                 e.x_root, e.y_root,
@@ -1555,7 +1505,6 @@ class CrowdednessMapView(BaseView):
         total = REFRESH_MS // 1000
         self._countdown_lbl.config(text=str(max(0, self._countdown)))
 
-        # Pulse the dot between bright and dim each second
         self._dot_pulse_state = not self._dot_pulse_state
         if hasattr(self, "_dot_lbl"):
             self._dot_lbl.config(
@@ -1577,7 +1526,6 @@ class CrowdednessMapView(BaseView):
         if self._canvas_w < 1 or self._canvas_h < 1:
             return pan_x, pan_y
         cw, ch = self._canvas_w, self._canvas_h
-        # Allow panning until 85% of the canvas is blank (15% still visible)
         slack_x = cw * 0.85
         slack_y = ch * 0.85
         max_px = max(0.0, (cw * zoom - cw) / 2) + slack_x
@@ -1601,15 +1549,14 @@ class CrowdednessMapView(BaseView):
                               target_zoom: float, steps: int = 20,
                               delay: int = 14):
         start_x, start_y, start_z = self._pan_x, self._pan_y, self._zoom
-        # Cancel any in-flight animation token
         self._anim_token = getattr(self, "_anim_token", 0) + 1
         token = self._anim_token
 
         def _step(i):
             if getattr(self, "_anim_token", 0) != token:
-                return  # superseded by a newer animation
+                return
             t = i / steps
-            t = t * t * (3 - 2 * t)  # smoothstep easing
+            t = t * t * (3 - 2 * t)
             self._zoom  = start_z + (target_zoom  - start_z) * t
             self._pan_x = start_x + (target_pan_x - start_x) * t
             self._pan_y = start_y + (target_pan_y - start_y) * t
@@ -1620,31 +1567,25 @@ class CrowdednessMapView(BaseView):
 
         _step(1)
 
-    # Keep legacy name used by _jump_to_bar (converts screen target to abs pan)
     def _animated_pan_to(self, target_x, target_y, zoom=1.7,
                          steps=18, delay=16):
         cw, ch = self._canvas_w, self._canvas_h
         dx = target_x - cw / 2
         dy = target_y - ch / 2
-        # At zoom=1 pan=0 the point is at (target_x, target_y).
-        # We want it at screen centre, so pan by -dx * zoom factor.
         new_pan_x = self._pan_x - dx * (zoom / max(self._zoom, 0.01))
         new_pan_y = self._pan_y - dy * (zoom / max(self._zoom, 0.01))
         new_pan_x, new_pan_y = self._clamp_pan(new_pan_x, new_pan_y, zoom)
         self._animated_pan_to_abs(new_pan_x, new_pan_y, zoom, steps, delay)
 
-    # Jump-to-bar from sidebar click
     def _jump_to_bar(self, bar):
         wx = int(bar.get("map_x") or 0)
         wy = int(bar.get("map_y") or 0)
         cw, ch = self._canvas_w, self._canvas_h
         cr = self._coord_range()
-        # Base screen position of the bar at zoom=1, pan=0
         base_sx, base_sy = _world_to_screen(
             wx, wy, cw, ch, cr[0], cr[1], cr[2], cr[3], 1.0, 0, 0)
         target_zoom = 2.5
         cx, cy = cw / 2, ch / 2
-        # Pan so base_sx lands at screen centre under target_zoom
         target_pan_x = (cx - base_sx) * target_zoom
         target_pan_y = (cy - base_sy) * target_zoom
         target_pan_x, target_pan_y = self._clamp_pan(
