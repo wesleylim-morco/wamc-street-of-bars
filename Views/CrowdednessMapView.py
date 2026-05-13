@@ -18,10 +18,10 @@ COL_ACCENT = "#4da6ff"
  
 #Occupancy Levels
 COL_GREEN  = "#10b981"
-COL_TEAL   = "#38b2ac"
-COL_YELLOW = "#f6ad55"
-COL_ORANGE = "#ed8936"
-COL_RED    = "#e53e3e"
+COL_TEAL   = "#34d399"
+COL_YELLOW = "#fbbf24"
+COL_ORANGE = "#fb923c"
+COL_RED    = "#ef4444"
  
 OCC_COLOR = {
     "empty": COL_GREEN, 
@@ -530,6 +530,7 @@ class CrowdednessMapView(BaseView):
             return {}
 
     def _fetch_db_streets(self) -> list[dict]:
+        """Fetch streets from map_streets table with district bounds for clipping."""
         try:
             from Model.db import Database
             conn = Database.get_connection()
@@ -618,6 +619,7 @@ class CrowdednessMapView(BaseView):
         self._reposition_legend()
 
     def _draw_grid(self, c, w, h):
+        """Uniform grid across the whole canvas — visible only outside tiles."""
         gs = max(32, int(55 * self._zoom))
         ox = self._pan_x % gs
         oy = self._pan_y % gs
@@ -653,7 +655,7 @@ class CrowdednessMapView(BaseView):
 
             is_active = (self._active_filter == dist)
 
-            # Solid rectangle: tiles butt up against each other seamlessly
+            # Solid rectangle — tiles butt up against each other seamlessly
             c.create_rectangle(
                 sx1, sy1, sx2, sy2,
                 fill=meta["fill"],
@@ -718,6 +720,20 @@ class CrowdednessMapView(BaseView):
             )
 
     def _draw_streets_bands(self, c, w, h):
+        """Draw horizontal and vertical street bands from map_streets table.
+
+        Horizontal streets:
+          - White road band clipped to district width.
+          - Name drawn ON the band, centred vertically within it, left-inset.
+          - High-contrast dark fill so it reads clearly against the white road.
+
+        Vertical streets:
+          - White road band clipped to district height.
+          - Name rotated 90°, centred along the band length.
+          - Same high-contrast dark fill.
+
+        No intersection highlights are drawn.
+        """
         if self._zoom < 0.5:
             return
 
@@ -1045,8 +1061,8 @@ class CrowdednessMapView(BaseView):
         r2.pack(fill=tk.X, pady=(3, 5))
         people = bar.get("people_count", "—")
         cap    = bar.get("capacity", "—")
-        trend  = "▲" if pct >= 70 else ("▼" if pct <= 20 else "─")
-        tc     = COL_RED if pct >= 70 else (COL_GREEN if pct <= 20 else COL_YELLOW)
+        trend  = "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
+        tc     = COL_RED if pct >= 80 else (COL_GREEN if pct <= 20 else COL_YELLOW)
 
         tk.Label(r2, text=STATUS_STR.get(occ, OCC_LABEL.get(occ, occ)),
                  font=("Helvetica", 9), bg=BG_CARD,
@@ -1263,8 +1279,8 @@ class CrowdednessMapView(BaseView):
         name    = bar.get("name", "—")
         address = bar.get("address", "—")
         district= bar.get("district", "—")
-        trend   = "▲" if pct >= 70 else ("▼" if pct <= 20 else "─")
-        tc      = COL_RED if pct >= 70 else (COL_GREEN if pct <= 20 else COL_YELLOW)
+        trend   = "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
+        tc      = COL_RED if pct >= 80 else (COL_GREEN if pct <= 20 else COL_YELLOW)
 
         # Size limits for resize
         POPUP_MIN_W, POPUP_MIN_H = 200, 180

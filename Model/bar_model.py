@@ -129,9 +129,7 @@ class BarModel:
 
             # Calculations
             occupancy = (dist_row.get("occupancy") if dist_row else "empty")
-            occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.75, "packed": 0.95}
-            
-            cursor.execute("SELECT capacity FROM bars WHERE bar_id = %s", (bar_id,))
+            occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
             cap_res = cursor.fetchone()
             capacity = cap_res["capacity"] if cap_res else 100
 
@@ -166,9 +164,9 @@ class BarModel:
                         CASE 
                             WHEN dr.occupancy = 'empty' THEN 10
                             WHEN dr.occupancy = 'quiet' THEN 30
-                            WHEN dr.occupancy = 'moderate' THEN 55
-                            WHEN dr.occupancy = 'busy' THEN 75
-                            WHEN dr.occupancy = 'packed' THEN 95
+                            WHEN dr.occupancy = 'moderate' THEN 50
+                            WHEN dr.occupancy = 'busy' THEN 70
+                            WHEN dr.occupancy = 'packed' THEN 90
                             ELSE 0
                         END, 0)
                     ) AS occupancy_pct
@@ -190,7 +188,7 @@ class BarModel:
             rows = cursor.fetchall()
             
             result = []
-            occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.75, "packed": 0.95}
+            occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
             
             for row in rows:
                 occupancy = row.get("occupancy") or "empty"
