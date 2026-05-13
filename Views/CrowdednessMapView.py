@@ -194,6 +194,8 @@ class CrowdednessMapView(BaseView):
         # Always use the full world space so tiles fill the canvas at zoom=1
         self._global_coord_range = (WORLD_MIN_X, WORLD_MAX_X,
                                     WORLD_MIN_Y, WORLD_MAX_Y)
+        # Sidebar visibility
+        self._sidebar_visible = True
         # Pinned detail popups: bar_id -> tk.Frame placed on canvas
         self._pinned_popups: dict = {}
         self._popup_drag_state: dict = {}  # bar_id -> (start_ex, start_ey, start_px, start_py)
@@ -236,6 +238,16 @@ class CrowdednessMapView(BaseView):
             relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
             command=self._reset_view,
         ).pack(side=tk.RIGHT, padx=(0, 4))
+
+        self._sidebar_toggle_btn = tk.Button(
+            right, text="⊟ Hide Filters Panel",
+            font=("Helvetica", 9),
+            bg="#5bc8ff", fg="#ffffff",
+            activebackground="#3ab8f0", activeforeground="#ffffff",
+            relief="flat", bd=0, padx=12, pady=6, cursor="hand2",
+            command=self._toggle_sidebar,
+        )
+        self._sidebar_toggle_btn.pack(side=tk.RIGHT, padx=(0, 4))
 
         # Separator between buttons and info group
         tk.Frame(right, bg="#6ab8ff", width=1,
@@ -293,19 +305,30 @@ class CrowdednessMapView(BaseView):
             bg="#4da6ff", fg="#dbeafe",
         ).pack(side=tk.RIGHT, padx=(0, 4))
 
+    def _toggle_sidebar(self):
+        self._sidebar_visible = not self._sidebar_visible
+        if self._sidebar_visible:
+            self._body.columnconfigure(1, minsize=SIDEBAR_W, weight=0)
+            self._sb.grid()
+            self._sidebar_toggle_btn.config(text="⊟ Hide Filters Panel")
+        else:
+            self._sb.grid_remove()
+            self._body.columnconfigure(1, minsize=0, weight=0)
+            self._sidebar_toggle_btn.config(text="⊞ Show Filters Panel")
+
     # ------------------------------------------------------------------
     # Body layout
     # ------------------------------------------------------------------
 
     def _build_body(self):
-        body = tk.Frame(self.main_container, bg=BG_MAP)
-        body.pack(fill=tk.BOTH, expand=True)
-        body.columnconfigure(0, weight=1)
-        body.columnconfigure(1, minsize=SIDEBAR_W, weight=0)
-        body.rowconfigure(0, weight=1)
+        self._body = tk.Frame(self.main_container, bg=BG_MAP)
+        self._body.pack(fill=tk.BOTH, expand=True)
+        self._body.columnconfigure(0, weight=1)
+        self._body.columnconfigure(1, minsize=SIDEBAR_W, weight=0)
+        self._body.rowconfigure(0, weight=1)
 
-        self._build_map_area(body)
-        self._build_sidebar(body)
+        self._build_map_area(self._body)
+        self._build_sidebar(self._body)
         self._build_tooltip()
         self._build_legend()
         self._build_zoom_controls()
