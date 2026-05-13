@@ -137,6 +137,11 @@ def _card_scale(_zoom: float) -> float:
 
 
 def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
+    """Map each bar to its exact world coordinate — no collision nudging.
+
+    Cards are drawn at a fixed pixel size regardless of zoom, so overlapping
+    at low zoom is expected (and intentional — zooming in separates them).
+    """
     if not bars or cw < 1 or ch < 1:
         return []
     min_x, max_x, min_y, max_y = coord_range
@@ -567,7 +572,7 @@ class CrowdednessMapView(BaseView):
         self._clock_lbl.config(text=datetime.now().strftime("%H:%M:%S"))
 
     # ------------------------------------------------------------------
-    # Map drawing order: grid, district tiles, streets, cards
+    # Map drawing — order: grid, district tiles, streets, cards
     # ------------------------------------------------------------------
 
     def _draw_map(self):
@@ -611,6 +616,7 @@ class CrowdednessMapView(BaseView):
         self._reposition_legend()
 
     def _draw_grid(self, c, w, h):
+        """Uniform grid across the whole canvas — visible only outside tiles."""
         gs = max(32, int(55 * self._zoom))
         ox = self._pan_x % gs
         oy = self._pan_y % gs
@@ -655,6 +661,8 @@ class CrowdednessMapView(BaseView):
             )
 
     def _draw_district_labels(self, c, w, h):
+        """Draw district name labels centred horizontally near the top of each tile,
+        with a backing pill so the label always reads clearly over streets."""
         cr = self._coord_range()
         dists = ([self._active_filter]
                  if self._active_filter
@@ -678,22 +686,18 @@ class CrowdednessMapView(BaseView):
 
             fs = max(7, int(9 * self._zoom))
 
-            # Inset from the top-left corner of the tile
-            inset_x = max(8, int(10 * self._zoom))
-            inset_y = max(8, int(10 * self._zoom))
-            label_x = sx1 + inset_x
-            label_y = sy1 + inset_y + fs // 2  # baseline centred on inset_y
+            # Centred horizontally; near the top with a small top inset
+            label_x = (sx1 + sx2) / 2
+            label_y = sy1 + max(14, int(18 * self._zoom))
+            label_y = min(label_y, sy2 - 8)
 
-            label_x = min(label_x, sx2 - 4)
-            label_y = min(label_y, sy2 - 4)
-
-            # Backing pill sized to text
+            # Backing pill
             char_w = max(5, int(6.5 * self._zoom))
-            pad_x  = max(5, int(7 * self._zoom))
-            pad_y  = max(2, int(3 * self._zoom))
+            pad_x  = max(6, int(8 * self._zoom))
+            pad_y  = max(3, int(4 * self._zoom))
             text_w = len(dist) * char_w
-            rx1 = label_x - pad_x
-            rx2 = label_x + text_w + pad_x
+            rx1 = label_x - text_w / 2 - pad_x
+            rx2 = label_x + text_w / 2 + pad_x
             ry1 = label_y - fs // 2 - pad_y
             ry2 = label_y + fs // 2 + pad_y
 
@@ -709,10 +713,24 @@ class CrowdednessMapView(BaseView):
                 text=dist.upper(),
                 font=("Helvetica", fs, "bold"),
                 fill=meta["label"],
-                anchor="w",
+                anchor="center",
             )
 
     def _draw_streets_bands(self, c, w, h):
+        """Draw horizontal and vertical street bands from map_streets table.
+
+        Horizontal streets:
+          - White road band clipped to district width.
+          - Name drawn ON the band, centred vertically within it, left-inset.
+          - High-contrast dark fill so it reads clearly against the white road.
+
+        Vertical streets:
+          - White road band clipped to district height.
+          - Name rotated 90°, centred along the band length.
+          - Same high-contrast dark fill.
+
+        No intersection highlights are drawn.
+        """
         if self._zoom < 0.5:
             return
 
@@ -723,6 +741,8 @@ class CrowdednessMapView(BaseView):
         bh_base         = max(3, int(5 * self._zoom))
         label_font_size = max(6, int(7 * self._zoom))
         show_labels     = self._zoom >= 0.65
+        # High-contrast colour for street names: dark slate, clearly readable on white
+        street_label_col = "#4a5568"
 
         streets = self._db_streets if self._db_streets else []
         active  = self._active_filter
@@ -763,16 +783,14 @@ class CrowdednessMapView(BaseView):
                     fill=road_fill, outline=road_outline, width=0.5)
 
                 if show_labels and name:
-                    # Label sits ABOVE the band, left-aligned to district edge.
-                    # Using anchor="w" so the text extends rightward — no clipping.
-                    lbl_x = sx_left + max(4, int(5 * self._zoom))
-                    lbl_y = sy_mid - bh_base - max(2, int(3 * self._zoom))
+                    # Label ON the band, left-inset, centred vertically in the band
+                    lbl_x = sx_left + max(5, int(6 * self._zoom))
                     c.create_text(
-                        lbl_x, lbl_y,
+                        lbl_x, sy_mid,
                         text=name,
                         font=("Helvetica", label_font_size),
-                        fill=COL_TXT3,
-                        anchor="sw")   # south-west: baseline sits on lbl_y
+                        fill=street_label_col,
+                        anchor="w")
 
             else:
                 # Vertical street
@@ -797,18 +815,13 @@ class CrowdednessMapView(BaseView):
                     fill=road_fill, outline=road_outline, width=0.5)
 
                 if show_labels and name:
-                    # Place the rotated label starting 25% down from the top of
-                    # the band — this clears the district label pill in the corner.
-                    band_h   = sy_bot - sy_top
-                    offset   = max(30, band_h * 0.25)
-                    label_cy = sy_top + offset
-                    # Clamp so the label doesn't fall below the band
-                    label_cy = min(label_cy, sy_bot - max(20, int(25 * self._zoom)))
+                    # Label ON the band, rotated 90°, centred along the band length
+                    label_cy = (sy_top + sy_bot) / 2
                     c.create_text(
                         sx_mid, label_cy,
                         text=name,
                         font=("Helvetica", label_font_size),
-                        fill=COL_TXT3,
+                        fill=street_label_col,
                         angle=90,
                         anchor="center")
 
