@@ -1,0 +1,218 @@
+{
+    "en":
+    {
+        "common":
+        {
+            "hello_guest": "Hello Guest",
+            "hello_user": "Hello Dear {role} {name}",
+            "crowdedness_map": "Crowdedness Map",
+            "login_success_title": "Login Successful",
+            "login_success_message": "Login successful.\n\nEmail: {email}\nRole: {role}",
+            "login_error_title": "Login Error",
+            "login_error_message": "Invalid email or password",
+            "registration_error_title": "Registration Error",
+            "registration_error_message": "Registration failed",
+            "account_created_title": "Account Created",
+            "account_created_message": "Account created successfully.\n\nName: {name}\nEmail: {email}\nRole: {role}"
+        },
+        "login":
+        {
+            "title": "Login",
+            "subtitle": "Log in to continue",
+            "email_label": "Email",
+            "password_label": "Password",
+            "show_password": "Show Password",
+            "hide_password": "Hide Password",
+            "primary_button": "Login",
+            "secondary_button": "Create an Account"
+        },
+        "signup":
+        {
+            "title": "Register",
+            "subtitle": "Join us to discover the Best Bars",
+            "username_label": "Username",
+            "email_label": "Email",
+            "password_label": "Password",
+            "confirm_password_label": "Confirm Password",
+            "role_label": "Role",
+            "role_options": ["Customer", "Bar Owner", "City Council", "Police Officer"],
+            "show_password": "Show Password",
+            "hide_password": "Hide Password",
+            "primary_button": "Create Account",
+            "secondary_button": "Login"
+        },
+        "customer":
+        {
+            "sub_role": "Discover",
+            "role": "Bars",
+            "subtitle": "Live traffic and air quality data to plan your perfect evening",
+            "info_title": "Understanding the Data",
+            "traffic_flow_title": "Traffic Flow",
+            "traffic_flow_desc": "Distance proxy from sensors indicates \ncrowd density",
+            "air_quality_title": "Air Quality Index",
+            "air_quality_desc": "0-50 Good, 51-100, Moderate, 100+ Poor",
+            "view_details": "View Details",
+            "no_bars": "No bars available. Check your bars.json file."
+        },
+        "bar_owner":
+        {
+            "header": {
+                "sub_role": "Smart Venue Dashboard",
+                "role": "Bar Owner"
+            },
+            "sidebar": {},
+            "main": {
+                "subtitle": "📡 Automatic monitoring from the sensor hub.\nDisplay-only dashboard."
+            }
+        },
+        "city_council":
+        {
+            "header": {
+                "sub_role": "Smart City",
+                "role": "City Council"
+            },
+            "sidebar": {},
+            "main": {
+                "subtitle": "Monitor occupancy and lighting levels across all registered venues"
+            }
+        },
+        "police":
+        {
+            "header": {
+                "sub_role": "Smart City",
+                "role": "Police Surveillance"
+            },
+            "sidebar": {},
+            "main": {
+                "subtitle": "Live camera inventory, alert triage, and quick actions for Street of Bars"
+            }
+        },
+        "map":
+        {
+            "header_title": "🗺️  Live Bar Crowdedness Map",
+            "last_updated": "Last updated: {time}",
+            "back": "← Back",
+            "crowdedness_levels_title": "📊 Crowdedness Levels",
+            "all_bars": "📍 All Bars",
+            "map_label": "Map",
+            "level_empty": "Empty",
+            "level_quiet": "Quiet",
+            "level_moderate": "Moderate",
+            "level_busy": "Busy",
+            "level_packed": "Packed",
+            "range_empty": "0-20%",
+            "range_quiet": "20-40%",
+            "range_moderate": "40-60%",
+            "range_busy": "60-80%",
+            "range_packed": "80-100%"
+        }
+    },
+    "es":
+    {
+        "common":
+        {
+            "hello_guest": "Hola invitado",
+            "hello_user": "Hola estimado {role} {name}",
+            "crowdedness_map": "Mapa de concurrencia",
+            "login_success_title": "Inicio de sesión exitoso",
+            "login_success_message": "Inicio de sesión exitoso.\n\nCorreo: {email}\nRol: {role}",
+            "login_error_title": "Error de inicio de sesión",
+            "login_error_message": "Correo electrónico o contraseña inválidos",
+            "registration_error_title": "Error de registro",
+            "registration_error_message": "Error en el registro",
+            "account_created_title": "Cuenta creada",
+            "account_created_message": "Cuenta creada con éxito.\n\nNombre: {name}\nCorreo: {email}\nRol: {role}"
+        },
+        "login":
+        {
+            "title": "Iniciar Sesión",
+            "subtitle": "Inicia sesión para continuar",
+            "email_label": "Correo electrónico",
+            "password_label": "Contraseña",
+            "show_password": "Mostrar contraseña",
+            "hide_password": "Ocultar contraseña",
+            "primary_button": "Iniciar Sesión",
+            "secondary_button": "Crear una cuenta"
+        },
+        "signup":
+        {
+            "title": "Registro",
+            "subtitle": "Únete a nosotros para descubrir los mejores bares",
+            "username_label": "Nombre de usuario",
+            "email_label": "Correo electrónico",
+            "password_label": "Contraseña",
+            "confirm_password_label": "Confirmar contraseña",
+            "role_label": "Rol",
+            "role_options": ["Cliente", "Propietario de bar", "Consejo de la ciudad", "Oficial de policía"],
+            "show_password": "Mostrar contraseña",
+            "hide_password": "Ocultar contraseña",
+            "primary_button": "Crear cuenta",
+            "secondary_button": "Iniciar sesión"
+        },
+        "customer":
+        {
+            "sub_role": "Descubrir",
+            "role": "Bares",
+            "subtitle": "Datos de tráfico y calidad del aire en vivo para planear tu noche perfecta",
+            "info_title": "Entendiendo los datos",
+            "traffic_flow_title": "Flujo de tráfico",
+            "traffic_flow_desc": "Proxi de distancia de los sensores indica \ndensidad de la multitud",
+            "air_quality_title": "Índice de calidad del aire",
+            "air_quality_desc": "0-50 Bueno, 51-100 Moderado, 100+ Malo",
+            "view_details": "Ver detalles",
+            "no_bars": "No hay bares disponibles. Revisa tu archivo bars.json."
+        },
+        "bar_owner":
+        {
+            "header": {
+                "sub_role": "Panel de lugar inteligente",
+                "role": "Propietario de bar"
+            },
+            "sidebar": {},
+            "main": {
+                "subtitle": "📡 Monitoreo automático desde el hub de sensores.\nPanel solo de visualización."
+            }
+        },
+        "city_council":
+        {
+            "header": {
+                "sub_role": "Ciudad inteligente",
+                "role": "Consejo de la ciudad"
+            },
+            "sidebar": {},
+            "main": {
+                "subtitle": "Monitorea ocupación y niveles de iluminación en todos los locales registrados"
+            }
+        },
+        "police":
+        {
+            "header": {
+                "sub_role": "Ciudad inteligente",
+                "role": "Vigilancia policial"
+            },
+            "sidebar": {},
+            "main": {
+                "subtitle": "Inventario de cámaras en vivo, clasificación de alertas y acciones rápidas para la Calle de Bares"
+            }
+        },
+        "map":
+        {
+            "header_title": "🗺️  Mapa de concurrencia en vivo",
+            "last_updated": "Última actualización: {time}",
+            "back": "← Volver",
+            "crowdedness_levels_title": "📊 Niveles de concurrencia",
+            "all_bars": "📍 Todos los bares",
+            "map_label": "Mapa",
+            "level_empty": "Vacío",
+            "level_quiet": "Tranquilo",
+            "level_moderate": "Moderado",
+            "level_busy": "Ocupado",
+            "level_packed": "Lleno",
+            "range_empty": "0-20%",
+            "range_quiet": "20-40%",
+            "range_moderate": "40-60%",
+            "range_busy": "60-80%",
+            "range_packed": "80-100%"
+        }
+    }
+}

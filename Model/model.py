@@ -1,11 +1,13 @@
 from Model.user_model import UserModel
 from Model.bar_model import BarModel
+from Model.language_model import LanguageModel
 
 
 class Model:
     def __init__(self):
         self.user_model = UserModel()
         self.bar_model = BarModel()
+        self.language_model = LanguageModel()
 
     @property
     def current_user(self):
@@ -41,6 +43,12 @@ class Model:
 
     def get_bars_for_map(self):
         return self.bar_model.get_bars_for_map()
+
+    def get_translation(self, lang: str, section: str, key: str, default: str = "", area: str | None = None) -> str:
+        return self.language_model.get(lang, section, key, default=default, area=area)
+
+    def get_translations_section(self, lang: str, section: str, area: str | None = None) -> dict:
+        return self.language_model.get_section(lang, section, area)
 
     def get_police_stats(self) -> dict:
         return self.bar_model.get_police_stats()

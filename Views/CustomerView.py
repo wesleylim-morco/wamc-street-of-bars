@@ -11,9 +11,9 @@ class CustomerView(BaseView):
 
         print("Customer Loaded")
 
-        self.sub_role_label.config(text="Discover")
-        self.role_label.config(text="Bars")
-        self.subtitle_label.config(text="Live traffic and air quality data to plan your perfect evening")
+        self.sub_role_label.config(text=self.controller.t("customer", "sub_role", default="Discover"))
+        self.role_label.config(text=self.controller.t("customer", "role", default="Bars"))
+        self.subtitle_label.config(text=self.controller.t("customer", "subtitle", default="Live traffic and air quality data to plan your perfect evening"))
 
         self.clear_main()
 
@@ -24,6 +24,19 @@ class CustomerView(BaseView):
         self.build_side_bar()
         self.build_scroll_area()
         self.reload_bars()
+
+    def set_language(self, lang: str) -> None:
+        self.sub_role_label.config(text=self.controller.t("customer", "sub_role", default="Discover"))
+        self.role_label.config(text=self.controller.t("customer", "role", default="Bars"))
+        self.subtitle_label.config(text=self.controller.t("customer", "subtitle", default="Live traffic and air quality data to plan your perfect evening"))
+        self.clear_main()
+        self.build_side_bar()
+        self.build_scroll_area()
+        self.reload_bars()
+
+    def on_show(self):
+        super().on_show()
+        self.set_language(self.controller.lang)
 
     # -----------------------
     # Scroll area (left)
@@ -56,7 +69,7 @@ class CustomerView(BaseView):
 
         tk.Label(
             filter_frame,
-            text="District:",
+            text=self.controller.t("customer", "district_label", default="District:"),
             fg="#718096",
             bg="#f7fafc",
             font=("Helvetica", 11)
@@ -99,7 +112,7 @@ class CustomerView(BaseView):
         self.search_entry = ctk.CTkEntry(
             search_frame,
             textvariable=self.search_var,
-            placeholder_text="🔍  Search bars by name...",
+            placeholder_text=self.controller.t("customer", "search_placeholder", default="🔍  Search bars by name..."),
             fg_color="white",
             border_color="#cbd5e0",
             border_width=1,
@@ -167,7 +180,7 @@ class CustomerView(BaseView):
 
         tk.Label(
             self.info_box,
-            text="Understanding the Data",
+            text=self.controller.t("customer", "info_title", default="Understanding the Data"),
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 13, "bold")
@@ -179,9 +192,9 @@ class CustomerView(BaseView):
         tk.Label(item_1, text="👥", bg="white", font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
         tf1 = tk.Frame(item_1, bg="white")
         tf1.pack(side="left")
-        tk.Label(tf1, text="Traffic Flow", fg="#2d3748", bg="white",
+        tk.Label(tf1, text=self.controller.t("customer", "traffic_flow_title", default="Traffic Flow"), fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
-        tk.Label(tf1, text="Camera count vs capacity indicates\ncrowd density",
+        tk.Label(tf1, text=self.controller.t("customer", "traffic_flow_desc", default="Camera count vs capacity indicates\ncrowd density"),
                  fg="#a0aec0", bg="white", justify="left",
                  font=("Helvetica", 10)).pack(anchor="w")
 
@@ -193,7 +206,7 @@ class CustomerView(BaseView):
         tf2.pack(side="left")
         tk.Label(tf2, text="Air Quality Index", fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
-        tk.Label(tf2, text="0-50 Good, 51-100 Moderate, 100+ Poor",
+        tk.Label(aq_frame, text=self.controller.t("customer", "air_quality_desc", default="0-50 Good, 51-100 Moderate, 100+ Poor"),
                  fg="#a0aec0", bg="white", justify="left",
                  font=("Helvetica", 10)).pack(anchor="w")
 
@@ -284,7 +297,7 @@ class CustomerView(BaseView):
 
         aq_header = tk.Frame(aq_frame, bg="white")
         aq_header.pack(fill="x")
-        tk.Label(aq_header, text="🌿 Air Quality", fg="#2d3748", bg="white",
+        tk.Label(aq_header, text="🌿 " + self.controller.t("customer", "air_quality_title", default="Air Quality Index"), fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
 
         try:

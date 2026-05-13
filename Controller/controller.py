@@ -24,7 +24,10 @@ class AuthController:
         user = self.app.model.authenticate(email, password)
 
         if not user:
-            messagebox.showerror("Login Error", "Invalid email or password")
+            messagebox.showerror(
+                self.app.t("common", "login_error_title", default="Login Error"),
+                self.app.t("common", "login_error_message", default="Invalid email or password")
+            )
             return False
 
         role = (user.role or "").strip().lower()
@@ -41,13 +44,18 @@ class AuthController:
             messagebox.showerror("Routing Error", f"Unknown role: {user.role}")
             return False
 
-        message = "\n".join([
-            "Login successful.",
-            "",
-            f"Email: {user.email}",
-            f"Role: {user.role.replace('_', ' ').title()}",
-        ])
-        messagebox.showinfo("Login Successful", message)
+        message = self.app.t(
+            "common",
+            "login_success_message",
+            default="Login successful.\n\nEmail: {email}\nRole: {role}"
+        ).format(
+            email=user.email,
+            role=user.role.replace("_", " ").title()
+        )
+        messagebox.showinfo(
+            self.app.t("common", "login_success_title", default="Login Successful"),
+            message
+        )
 
         self.app.nav.route(page)
         return True
@@ -75,19 +83,24 @@ class AuthController:
                 return False
 
             messagebox.showerror(
-                "Registration Error",
-                result.form_error or "Registration failed"
+                self.app.t("common", "registration_error_title", default="Registration Error"),
+                result.form_error or self.app.t("common", "registration_error_message", default="Registration failed")
             )
             return False
 
-        message = "\n".join([
-            "Account created successfully.",
-            "",
-            f"Name: {username.strip()}",
-            f"Email: {email.strip()}",
-            f"Role: {role.strip()}",
-        ])
-        messagebox.showinfo("Account Created", message)
+        message = self.app.t(
+            "common",
+            "account_created_message",
+            default="Account created successfully.\n\nName: {name}\nEmail: {email}\nRole: {role}"
+        ).format(
+            name=username.strip(),
+            email=email.strip(),
+            role=role.strip()
+        )
+        messagebox.showinfo(
+            self.app.t("common", "account_created_title", default="Account Created"),
+            message
+        )
 
         self.app.nav.route("Login")
         return True
@@ -147,6 +160,7 @@ class Controller:
         self.auth = AuthController(self)
 
         self.frames: dict[str, tk.Frame] = {}
+        self.lang = "en"
 
         self._register_views()
         self.nav.show("Login")
@@ -179,8 +193,13 @@ class Controller:
         user = self.model.current_user
         if user:
             pretty_role = (user.role or "").replace("_", " ").title()
-            return f"Hello Dear {pretty_role} {user.name}"
-        return "Hello Dear Guest"
+            return self.t(
+                "common",
+                "hello_user",
+                default=f"Hello Dear {pretty_role} {user.name}",
+                area=None
+            ).format(role=pretty_role, name=user.name)
+        return self.t("common", "hello_guest", default="Hello Guest")
 
     def get_current_user_district(self) -> str:
         user = self.model.current_user
@@ -222,6 +241,31 @@ class Controller:
             "Riverside": {"crowd_density": 55, "air_quality": 78},
         }
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
+
+    # --------------------------------------------------
+    # Translations
+    # --------------------------------------------------
+    def t(self, section: str, key: str, default: str = "", area: str | None = None) -> str:
+        return self.model.get_translation(self.lang, section, key, default, area)
+
+    def get_section_strings(self, section: str, area: str | None = None) -> dict:
+        return self.model.get_translations_section(self.lang, section, area)
+
+    def set_language(self, lang: str) -> None:
+        supported = self.model.language_model.available_languages()
+        if lang not in supported:
+            return
+        self.lang = lang
+        current_view = self.nav.current_view
+        frame = self.frames.get(current_view)
+        if frame is None:
+            return
+
+        if hasattr(frame, "set_language"):
+            frame.set_language(lang)
+
+        if hasattr(frame, "on_show"):
+            frame.on_show()
 
     # --------------------------------------------------
     # City Council Reports

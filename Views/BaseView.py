@@ -109,6 +109,25 @@ class BaseView(tk.Frame):
         )
         self.map_button.pack(side="left", padx=(0, 8))
 
+        import functools
+
+        self.language_buttons: dict[str, ctk.CTkButton] = {}
+        for code, label in [("en", "EN"), ("es", "ES")]:
+            btn = ctk.CTkButton(
+                button_row,
+                text=label,
+                command=functools.partial(self.controller.set_language, code),
+                fg_color="#d1d5db",
+                hover_color="#cbd5e1",
+                text_color="#1f2937",
+                corner_radius=14,
+                width=40,
+                height=30,
+                font=("Helvetica", 12, "bold"),
+            )
+            btn.pack(side="left", padx=(0, 4))
+            self.language_buttons[code] = btn
+
         self.logout_button = ctk.CTkButton(
             button_row,
             text="Logout",
@@ -201,6 +220,29 @@ class BaseView(tk.Frame):
     def on_show(self):
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
+
+        if hasattr(self, "map_button") and self.map_button.winfo_exists():
+            self.map_button.configure(
+                text=self.controller.t("common", "crowdedness_map", default="Crowdedness Map")
+            )
+
+        self.update_language_buttons()
+        self.reload_view()
+
+    def set_language(self, lang: str) -> None:
+        if hasattr(self, "on_show"):
+            self.on_show()
+
+    def update_language_buttons(self) -> None:
+        current = getattr(self.controller, "lang", "en")
+        for code, btn in self.language_buttons.items():
+            if code == current:
+                btn.configure(fg_color="#1e88e5", text_color="white")
+            else:
+                btn.configure(fg_color="#d1d5db", text_color="#1f2937")
+
+    def reload_view(self) -> None:
+        return
 
     def logout(self):
         self.controller.model.user_model.current_user = None
