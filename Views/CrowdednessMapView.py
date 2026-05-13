@@ -194,6 +194,9 @@ class CrowdednessMapView(BaseView):
         # Always use the full world space so tiles fill the canvas at zoom=1
         self._global_coord_range = (WORLD_MIN_X, WORLD_MAX_X,
                                     WORLD_MIN_Y, WORLD_MAX_Y)
+        # Pinned detail popups: bar_id -> tk.Frame placed on canvas
+        self._pinned_popups: dict = {}
+        self._popup_drag_state: dict = {}  # bar_id -> (start_ex, start_ey, start_px, start_py)
 
         self._build_body()
         self._do_pulse()
@@ -527,7 +530,6 @@ class CrowdednessMapView(BaseView):
             return {}
 
     def _fetch_db_streets(self) -> list[dict]:
-        """Fetch streets from map_streets table with district bounds for clipping."""
         try:
             from Model.db import Database
             conn = Database.get_connection()
@@ -616,7 +618,6 @@ class CrowdednessMapView(BaseView):
         self._reposition_legend()
 
     def _draw_grid(self, c, w, h):
-        """Uniform grid across the whole canvas — visible only outside tiles."""
         gs = max(32, int(55 * self._zoom))
         ox = self._pan_x % gs
         oy = self._pan_y % gs
@@ -643,7 +644,7 @@ class CrowdednessMapView(BaseView):
                 cr[0], cr[1], cr[2], cr[3],
                 self._zoom, self._pan_x, self._pan_y)
 
-            # Clamp strictly — no overflow bleed
+            # Clamp strictly: no overflow bleed
             sx1, sy1 = max(0.0, sx1), max(0.0, sy1)
             sx2, sy2 = min(float(w), sx2), min(float(h), sy2)
 
@@ -652,7 +653,7 @@ class CrowdednessMapView(BaseView):
 
             is_active = (self._active_filter == dist)
 
-            # Solid rectangle — tiles butt up against each other seamlessly
+            # Solid rectangle: tiles butt up against each other seamlessly
             c.create_rectangle(
                 sx1, sy1, sx2, sy2,
                 fill=meta["fill"],
@@ -661,8 +662,6 @@ class CrowdednessMapView(BaseView):
             )
 
     def _draw_district_labels(self, c, w, h):
-        """Draw district name labels centred horizontally near the top of each tile,
-        with a backing pill so the label always reads clearly over streets."""
         cr = self._coord_range()
         dists = ([self._active_filter]
                  if self._active_filter
@@ -717,20 +716,6 @@ class CrowdednessMapView(BaseView):
             )
 
     def _draw_streets_bands(self, c, w, h):
-        """Draw horizontal and vertical street bands from map_streets table.
-
-        Horizontal streets:
-          - White road band clipped to district width.
-          - Name drawn ON the band, centred vertically within it, left-inset.
-          - High-contrast dark fill so it reads clearly against the white road.
-
-        Vertical streets:
-          - White road band clipped to district height.
-          - Name rotated 90°, centred along the band length.
-          - Same high-contrast dark fill.
-
-        No intersection highlights are drawn.
-        """
         if self._zoom < 0.5:
             return
 
@@ -1234,14 +1219,181 @@ class CrowdednessMapView(BaseView):
             self._draw_map()
 
     def _on_drag_end(self, e):
+        if self._drag_start:
+            sx, sy, _, _ = self._drag_start
+            dist = math.hypot(e.x - sx, e.y - sy)
+            if dist < 5:
+                # Treat as a click — open/close pinned popup
+                hit = next(
+                    (bar for x1, y1, x2, y2, bar in self._hit_boxes
+                     if x1 <= e.x <= x2 and y1 <= e.y <= y2),
+                    None)
+                if hit:
+                    bar_id = hit.get("bar_id")
+                    if bar_id in self._pinned_popups:
+                        self._close_popup(bar_id)
+                    else:
+                        self._open_popup(hit, e.x, e.y)
         self._drag_start = None
+
+    # ------------------------------------------------------------------
+    # Pinned detail popups
+    # ------------------------------------------------------------------
+
+    def _open_popup(self, bar: dict, click_x: int, click_y: int):
+        bar_id = bar.get("bar_id")
+        if bar_id is None:
+            return
+
+        occ     = bar.get("occupancy", "empty")
+        col     = OCC_COLOR.get(occ, COL_GREEN)
+        badge_lbl, badge_col = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
+        pct     = bar.get("occupancy_pct", 0)
+        people  = bar.get("people_count", "—")
+        cap     = bar.get("capacity", "—")
+        name    = bar.get("name", "—")
+        address = bar.get("address", "—")
+        district= bar.get("district", "—")
+        trend   = "▲" if pct >= 70 else ("▼" if pct <= 20 else "─")
+        tc      = COL_RED if pct >= 70 else (COL_GREEN if pct <= 20 else COL_YELLOW)
+
+        popup = tk.Frame(
+            self._canvas, bg=BG_CARD,
+            highlightbackground=col, highlightthickness=2,
+        )
+
+        # ── Title bar (drag handle) ────────────────────────────────
+        title_bar = tk.Frame(popup, bg=col, padx=10, pady=6)
+        title_bar.pack(fill=tk.X)
+
+        tk.Label(
+            title_bar, text=name,
+            font=("Helvetica", 10, "bold"),
+            bg=col, fg="#ffffff", anchor="w",
+        ).pack(side=tk.LEFT, fill=tk.X, expand=True)
+
+        close_btn = tk.Button(
+            title_bar, text="✕",
+            font=("Helvetica", 9, "bold"),
+            bg=col, fg="#ffffff",
+            activebackground=_blend(col, "#000000", 0.2),
+            activeforeground="#ffffff",
+            relief="flat", bd=0, padx=6, pady=0, cursor="hand2",
+            command=lambda bid=bar_id: self._close_popup(bid),
+        )
+        close_btn.pack(side=tk.RIGHT)
+
+        # ── Body ──────────────────────────────────────────────────
+        body = tk.Frame(popup, bg=BG_CARD, padx=12, pady=10)
+        body.pack(fill=tk.BOTH)
+
+        # Occupancy badge row
+        badge_row = tk.Frame(body, bg=BG_CARD)
+        badge_row.pack(fill=tk.X, pady=(0, 6))
+        tk.Label(
+            badge_row,
+            text=f"  {badge_lbl}  ",
+            font=("Helvetica", 8, "bold"),
+            bg=_blend("#ffffff", badge_col, 0.15),
+            fg=badge_col,
+            relief="flat", padx=4, pady=2,
+        ).pack(side=tk.LEFT)
+        tk.Label(
+            badge_row,
+            text=f"  {pct}%  {trend}",
+            font=("Helvetica", 9, "bold"),
+            bg=BG_CARD, fg=tc,
+        ).pack(side=tk.LEFT, padx=8)
+
+        # Progress bar
+        pb = tk.Canvas(body, height=6, bg=COL_BORDER,
+                       highlightthickness=0, bd=0)
+        pb.pack(fill=tk.X, pady=(0, 8))
+
+        def _draw_pb(e, cv=pb, p=pct, cl=col):
+            cv.delete("all")
+            cv.create_rectangle(0, 0, e.width, e.height,
+                                 fill=COL_BORDER, outline="")
+            cv.create_rectangle(0, 0, max(1, int(e.width * p / 100)), e.height,
+                                 fill=cl, outline="")
+        pb.bind("<Configure>", _draw_pb)
+
+        # Detail rows
+        def _row(label, value, val_fg=COL_TXT):
+            r = tk.Frame(body, bg=BG_CARD)
+            r.pack(fill=tk.X, pady=2)
+            tk.Label(r, text=label, font=("Helvetica", 8),
+                     bg=BG_CARD, fg=COL_TXT3, width=10, anchor="w").pack(side=tk.LEFT)
+            tk.Label(r, text=value, font=("Helvetica", 8, "bold"),
+                     bg=BG_CARD, fg=val_fg, anchor="w").pack(side=tk.LEFT)
+
+        _row("Status:", STATUS_STR.get(occ, OCC_LABEL.get(occ, occ)), col)
+        _row("Capacity:", f"{people} / {cap} people")
+        _row("Address:", address)
+        _row("District:", district)
+
+        # Position popup near click, nudging inside canvas bounds
+        popup.update_idletasks()
+        pw = max(popup.winfo_reqwidth(), 220)
+        ph = popup.winfo_reqheight()
+        px = min(click_x + 20, self._canvas_w - pw - 8)
+        py = min(click_y + 20, self._canvas_h - ph - 8)
+        px = max(8, px)
+        py = max(8, py)
+        popup.place(x=px, y=py)
+        popup.lift()
+
+        # Drag bindings on title bar
+        def _drag_start(e, bid=bar_id):
+            self._popup_drag_state[bid] = (
+                e.x_root, e.y_root,
+                self._pinned_popups[bid].winfo_x(),
+                self._pinned_popups[bid].winfo_y(),
+            )
+
+        def _drag_move(e, bid=bar_id):
+            state = self._popup_drag_state.get(bid)
+            if not state:
+                return
+            ex0, ey0, fx0, fy0 = state
+            nx = fx0 + (e.x_root - ex0)
+            ny = fy0 + (e.y_root - ey0)
+            # Keep popup inside canvas
+            p = self._pinned_popups.get(bid)
+            if p:
+                p.update_idletasks()
+                pw2 = p.winfo_reqwidth()
+                ph2 = p.winfo_reqheight()
+                nx = max(0, min(nx, self._canvas_w - pw2))
+                ny = max(0, min(ny, self._canvas_h - ph2))
+                p.place(x=nx, y=ny)
+
+        def _drag_end(e, bid=bar_id):
+            self._popup_drag_state.pop(bid, None)
+
+        title_bar.bind("<ButtonPress-1>",   _drag_start)
+        title_bar.bind("<B1-Motion>",       _drag_move)
+        title_bar.bind("<ButtonRelease-1>", _drag_end)
+        # Also bind on the title label so dragging the text works
+        for child in title_bar.winfo_children():
+            child.bind("<ButtonPress-1>",   _drag_start)
+            child.bind("<B1-Motion>",       _drag_move)
+            child.bind("<ButtonRelease-1>", _drag_end)
+
+        self._pinned_popups[bar_id] = popup
+
+    def _close_popup(self, bar_id):
+        popup = self._pinned_popups.pop(bar_id, None)
+        if popup:
+            popup.destroy()
+        self._popup_drag_state.pop(bar_id, None)
 
     def _on_motion(self, e):
         hit = next(
             (bar for x1, y1, x2, y2, bar in self._hit_boxes
              if x1 <= e.x <= x2 and y1 <= e.y <= y2),
             None)
-        if hit:
+        if hit and hit.get("bar_id") not in self._pinned_popups:
             self._hover_bar_id = hit.get("bar_id")
             occ = hit.get("occupancy", "empty")
             col = OCC_COLOR.get(occ, COL_GREEN)
