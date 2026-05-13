@@ -1062,7 +1062,6 @@ class CrowdednessMapView(BaseView):
         people = bar.get("people_count", "—")
         cap    = bar.get("capacity", "—")
         trend  = "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
-        tc     = COL_RED if pct >= 80 else (COL_GREEN if pct <= 20 else COL_YELLOW)
 
         tk.Label(r2, text=STATUS_STR.get(occ, OCC_LABEL.get(occ, occ)),
                  font=("Helvetica", 9), bg=BG_CARD,
@@ -1072,7 +1071,7 @@ class CrowdednessMapView(BaseView):
                  fg=COL_TXT3).pack(side=tk.LEFT, padx=8)
         tk.Label(r2, text=f"{pct}% {trend}",
                  font=("Helvetica", 9, "bold"), bg=BG_CARD,
-                 fg=tc).pack(side=tk.RIGHT)
+                 fg=col).pack(side=tk.RIGHT)
 
         pb = tk.Canvas(body, height=5, bg=COL_BORDER,
                        highlightthickness=0, bd=0)
@@ -1104,6 +1103,8 @@ class CrowdednessMapView(BaseView):
     def _build_legend(self):
         leg = tk.Frame(self._canvas, bg=BG_CARD, padx=10, pady=8,
                        highlightbackground=COL_BORDER, highlightthickness=1)
+
+        # ── Occupancy section ──────────────────────────────────────
         tk.Label(leg, text="OCCUPANCY", font=("Helvetica", 7, "bold"),
                  bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0, 4))
         for occ, col in OCC_COLOR.items():
@@ -1116,6 +1117,26 @@ class CrowdednessMapView(BaseView):
             dot.pack(side=tk.LEFT, padx=(0, 7))
             tk.Label(row, text=OCC_LABEL[occ], font=("Helvetica", 8),
                      bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
+
+        # ── Divider ────────────────────────────────────────────────
+        tk.Frame(leg, bg=COL_BORDER, height=1).pack(fill=tk.X, pady=(8, 6))
+
+        # ── Trend signals section ──────────────────────────────────
+        tk.Label(leg, text="TREND", font=("Helvetica", 7, "bold"),
+                 bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0, 4))
+        for symbol, label, fg_col in [
+            ("▲", "Rising  (≥ 80%)",   COL_RED),
+            ("─", "Steady  (21–79%)",  COL_YELLOW),
+            ("▼", "Easing  (≤ 20%)",   COL_GREEN),
+        ]:
+            row = tk.Frame(leg, bg=BG_CARD)
+            row.pack(fill=tk.X, pady=2)
+            tk.Label(row, text=symbol, font=("Helvetica", 10, "bold"),
+                     bg=BG_CARD, fg=fg_col, width=2, anchor="center"
+                     ).pack(side=tk.LEFT, padx=(0, 7))
+            tk.Label(row, text=label, font=("Helvetica", 8),
+                     bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
+
         self._legend = leg
         leg.place(x=12, y=300)
 
@@ -1280,7 +1301,6 @@ class CrowdednessMapView(BaseView):
         address = bar.get("address", "—")
         district= bar.get("district", "—")
         trend   = "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
-        tc      = COL_RED if pct >= 80 else (COL_GREEN if pct <= 20 else COL_YELLOW)
 
         # Size limits for resize
         POPUP_MIN_W, POPUP_MIN_H = 200, 180
@@ -1331,7 +1351,7 @@ class CrowdednessMapView(BaseView):
             badge_row,
             text=f"  {pct}%  {trend}",
             font=("Helvetica", 9, "bold"),
-            bg=BG_CARD, fg=tc,
+            bg=BG_CARD, fg=col,
         ).pack(side=tk.LEFT, padx=8)
 
         # Progress bar
