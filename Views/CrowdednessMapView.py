@@ -137,11 +137,6 @@ def _card_scale(_zoom: float) -> float:
 
 
 def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
-    """Map each bar to its exact world coordinate — no collision nudging.
-
-    Cards are drawn at a fixed pixel size regardless of zoom, so overlapping
-    at low zoom is expected (and intentional — zooming in separates them).
-    """
     if not bars or cw < 1 or ch < 1:
         return []
     min_x, max_x, min_y, max_y = coord_range
@@ -175,6 +170,7 @@ class CrowdednessMapView(BaseView):
         self._bars: list[dict] = []
         self._districts_meta: dict[str, dict] = {}
         self._streets: list[dict] = []
+        self._db_streets: list[dict] = []
         self._dist_order: list[str] = []
         self._pulse = 0.0
         self._hover_bar_id = None
@@ -503,6 +499,7 @@ class CrowdednessMapView(BaseView):
                                     WORLD_MIN_Y, WORLD_MAX_Y)
 
         self._streets = _extract_streets(self._bars)
+        self._db_streets = self._fetch_db_streets()
         self._relayout()
 
     def _fetch_district_thresholds(self):
@@ -523,6 +520,28 @@ class CrowdednessMapView(BaseView):
         except Exception as e:
             print(f"[CrowdMap] threshold fetch: {e}")
             return {}
+
+    def _fetch_db_streets(self) -> list[dict]:
+        """Fetch streets from map_streets table with district bounds for clipping."""
+        try:
+            from Model.db import Database
+            conn = Database.get_connection()
+            cur  = conn.cursor(dictionary=True)
+            cur.execute("""
+                SELECT ms.name, ms.orientation, ms.axis_value,
+                       d.name AS district_name,
+                       d.min_x, d.max_x, d.min_y, d.max_y
+                FROM map_streets ms
+                JOIN districts d ON ms.district_id = d.district_id
+                ORDER BY ms.orientation, ms.axis_value
+            """)
+            rows = cur.fetchall()
+            cur.close()
+            conn.close()
+            return rows
+        except Exception as e:
+            print(f"[CrowdMap] street fetch: {e}")
+            return []
 
     def _coord_range(self):
         return self._global_coord_range
@@ -548,7 +567,7 @@ class CrowdednessMapView(BaseView):
         self._clock_lbl.config(text=datetime.now().strftime("%H:%M:%S"))
 
     # ------------------------------------------------------------------
-    # Map drawing — order: grid, district tiles, streets, cards
+    # Map drawing order: grid, district tiles, streets, cards
     # ------------------------------------------------------------------
 
     def _draw_map(self):
@@ -563,10 +582,14 @@ class CrowdednessMapView(BaseView):
         self._draw_grid(c, w, h)
 
         # 2. Solid colour tiles for every district — drawn OVER the grid
+        #    Labels are NOT drawn here; they come after streets (step 3b)
         self._draw_district_regions(c, w, h)
 
-        # 3. Street bands on top of tiles
+        # 3a. Street bands on top of tiles (H and V, clipped to their district)
         self._draw_streets_bands(c, w, h)
+
+        # 3b. District name labels on top of streets so they are never hidden
+        self._draw_district_labels(c, w, h)
 
         if not self._laid_out:
             c.create_text(w / 2, h / 2, text="No bars to display",
@@ -588,7 +611,6 @@ class CrowdednessMapView(BaseView):
         self._reposition_legend()
 
     def _draw_grid(self, c, w, h):
-        """Uniform grid across the whole canvas — visible only outside tiles."""
         gs = max(32, int(55 * self._zoom))
         ox = self._pan_x % gs
         oy = self._pan_y % gs
@@ -632,35 +654,163 @@ class CrowdednessMapView(BaseView):
                 width=2 if is_active else 1,
             )
 
-            # District name label — top-centre of the tile
+    def _draw_district_labels(self, c, w, h):
+        cr = self._coord_range()
+        dists = ([self._active_filter]
+                 if self._active_filter
+                 else self._dist_order)
+
+        for dist in dists:
+            meta = self._dist_meta(dist)
+            sx1, sy1 = _world_to_screen(
+                meta["min_x"], meta["min_y"], w, h,
+                cr[0], cr[1], cr[2], cr[3],
+                self._zoom, self._pan_x, self._pan_y)
+            sx2, sy2 = _world_to_screen(
+                meta["max_x"], meta["max_y"], w, h,
+                cr[0], cr[1], cr[2], cr[3],
+                self._zoom, self._pan_x, self._pan_y)
+
+            sx1, sy1 = max(0.0, sx1), max(0.0, sy1)
+            sx2, sy2 = min(float(w), sx2), min(float(h), sy2)
+            if sx2 <= sx1 or sy2 <= sy1:
+                continue
+
             fs = max(7, int(9 * self._zoom))
-            label_y = sy1 + max(12, 16 * self._zoom)
-            # Keep label inside visible tile area
-            label_y = min(label_y, sy2 - 6)
+
+            # Inset from the top-left corner of the tile
+            inset_x = max(8, int(10 * self._zoom))
+            inset_y = max(8, int(10 * self._zoom))
+            label_x = sx1 + inset_x
+            label_y = sy1 + inset_y + fs // 2  # baseline centred on inset_y
+
+            label_x = min(label_x, sx2 - 4)
+            label_y = min(label_y, sy2 - 4)
+
+            # Backing pill sized to text
+            char_w = max(5, int(6.5 * self._zoom))
+            pad_x  = max(5, int(7 * self._zoom))
+            pad_y  = max(2, int(3 * self._zoom))
+            text_w = len(dist) * char_w
+            rx1 = label_x - pad_x
+            rx2 = label_x + text_w + pad_x
+            ry1 = label_y - fs // 2 - pad_y
+            ry2 = label_y + fs // 2 + pad_y
+
+            c.create_rectangle(
+                rx1, ry1, rx2, ry2,
+                fill=meta["fill"],
+                outline=meta["border"],
+                width=1,
+            )
+
             c.create_text(
-                (sx1 + sx2) / 2, label_y,
+                label_x, label_y,
                 text=dist.upper(),
                 font=("Helvetica", fs, "bold"),
                 fill=meta["label"],
+                anchor="w",
             )
 
     def _draw_streets_bands(self, c, w, h):
-        if not self._streets or self._zoom < 0.5:
+        if self._zoom < 0.5:
             return
+
         cr = self._coord_range()
-        bh = max(10, int(14 * self._zoom)) // 2
-        for st in self._streets:
-            _, sy = _world_to_screen(
-                (cr[0] + cr[1]) / 2, st["avg_y"],
-                w, h, cr[0], cr[1], cr[2], cr[3],
-                self._zoom, self._pan_x, self._pan_y)
-            c.create_rectangle(0, sy - bh, w, sy + bh,
-                                fill="#edf2f7", outline="#e2e8f0")
-            c.create_text(
-                14, sy,
-                text=st["name"].upper(),
-                font=("Helvetica", max(6, int(7 * self._zoom))),
-                fill=COL_TXT3, anchor="w")
+        road_fill    = "#ffffff"
+        road_outline = "#d4c8a8"
+
+        bh_base         = max(3, int(5 * self._zoom))
+        label_font_size = max(6, int(7 * self._zoom))
+        show_labels     = self._zoom >= 0.65
+
+        streets = self._db_streets if self._db_streets else []
+        active  = self._active_filter
+
+        for st in streets:
+            dist_name = st.get("district_name", "")
+            if active and dist_name != active:
+                continue
+
+            orientation = st.get("orientation", "horizontal")
+            axis_val    = float(st.get("axis_value", 50))
+            name        = st.get("name", "")
+
+            d_min_x = float(st.get("min_x") or 0)
+            d_max_x = float(st.get("max_x") or 100)
+            d_min_y = float(st.get("min_y") or 0)
+            d_max_y = float(st.get("max_y") or 100)
+
+            if orientation == "horizontal":
+                sx_left, sy_mid = _world_to_screen(
+                    d_min_x, axis_val, w, h,
+                    cr[0], cr[1], cr[2], cr[3],
+                    self._zoom, self._pan_x, self._pan_y)
+                sx_right, _ = _world_to_screen(
+                    d_max_x, axis_val, w, h,
+                    cr[0], cr[1], cr[2], cr[3],
+                    self._zoom, self._pan_x, self._pan_y)
+
+                sx_left  = max(0.0, sx_left)
+                sx_right = min(float(w), sx_right)
+                if sx_right <= sx_left:
+                    continue
+
+                # Road band
+                c.create_rectangle(
+                    sx_left, sy_mid - bh_base,
+                    sx_right, sy_mid + bh_base,
+                    fill=road_fill, outline=road_outline, width=0.5)
+
+                if show_labels and name:
+                    # Label sits ABOVE the band, left-aligned to district edge.
+                    # Using anchor="w" so the text extends rightward — no clipping.
+                    lbl_x = sx_left + max(4, int(5 * self._zoom))
+                    lbl_y = sy_mid - bh_base - max(2, int(3 * self._zoom))
+                    c.create_text(
+                        lbl_x, lbl_y,
+                        text=name,
+                        font=("Helvetica", label_font_size),
+                        fill=COL_TXT3,
+                        anchor="sw")   # south-west: baseline sits on lbl_y
+
+            else:
+                # Vertical street
+                sx_mid, sy_top = _world_to_screen(
+                    axis_val, d_min_y, w, h,
+                    cr[0], cr[1], cr[2], cr[3],
+                    self._zoom, self._pan_x, self._pan_y)
+                _, sy_bot = _world_to_screen(
+                    axis_val, d_max_y, w, h,
+                    cr[0], cr[1], cr[2], cr[3],
+                    self._zoom, self._pan_x, self._pan_y)
+
+                sy_top = max(0.0, sy_top)
+                sy_bot = min(float(h), sy_bot)
+                if sy_bot <= sy_top:
+                    continue
+
+                # Road band
+                c.create_rectangle(
+                    sx_mid - bh_base, sy_top,
+                    sx_mid + bh_base, sy_bot,
+                    fill=road_fill, outline=road_outline, width=0.5)
+
+                if show_labels and name:
+                    # Place the rotated label starting 25% down from the top of
+                    # the band — this clears the district label pill in the corner.
+                    band_h   = sy_bot - sy_top
+                    offset   = max(30, band_h * 0.25)
+                    label_cy = sy_top + offset
+                    # Clamp so the label doesn't fall below the band
+                    label_cy = min(label_cy, sy_bot - max(20, int(25 * self._zoom)))
+                    c.create_text(
+                        sx_mid, label_cy,
+                        text=name,
+                        font=("Helvetica", label_font_size),
+                        fill=COL_TXT3,
+                        angle=90,
+                        anchor="center")
 
     def _dist_meta(self, dist):
         return self._districts_meta.get(dist, {
