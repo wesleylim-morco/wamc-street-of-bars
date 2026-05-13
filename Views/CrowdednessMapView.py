@@ -343,18 +343,22 @@ class CrowdednessMapView(BaseView):
                      text_color=COL_TXT3, fg_color=BG_PANEL).pack(anchor="w")
 
         # Horizontally scrollable chip row — canvas + inner frame
-        chip_outer = tk.Frame(ctrl, bg=BG_PANEL, height=34)
-        chip_outer.pack(fill=tk.X, pady=(4, 2))
-        chip_outer.pack_propagate(False)
+        chip_outer = tk.Frame(ctrl, bg="#e8f0fe")
+        chip_outer.pack(fill=tk.X, pady=(6, 2))
+
+        # Visible scrollbar: plain tk.Scrollbar with accent colours
+        chip_hsb = tk.Scrollbar(
+            chip_outer, orient="horizontal",
+            bg=COL_ACCENT, troughcolor="#dbeafe",
+            activebackground="#3a8fe8",
+            relief="flat", bd=0, width=10,
+        )
+        chip_hsb.pack(side=tk.BOTTOM, fill=tk.X, padx=2, pady=(0, 2))
 
         self._chip_cv = tk.Canvas(chip_outer, bg=BG_PANEL,
-                                  highlightthickness=0, height=34)
-        chip_hsb = ctk.CTkScrollbar(chip_outer, orientation="horizontal",
-                                    height=6,
-                                    button_color=COL_BORDER,
-                                    button_hover_color=COL_ACCENT)
-        chip_hsb.pack(side=tk.BOTTOM, fill=tk.X)
-        self._chip_cv.pack(side=tk.LEFT, fill=tk.BOTH, expand=True)
+                                  highlightthickness=0, height=36)
+        self._chip_cv.pack(side=tk.LEFT, fill=tk.BOTH, expand=True,
+                           padx=2, pady=(2, 0))
         self._chip_cv.configure(xscrollcommand=chip_hsb.set)
         chip_hsb.configure(command=self._chip_cv.xview)
 
@@ -1277,16 +1281,16 @@ class CrowdednessMapView(BaseView):
         if bar_id is None:
             return
 
-        occ= bar.get("occupancy", "empty")
-        col= OCC_COLOR.get(occ, COL_GREEN)
+        occ      = bar.get("occupancy", "empty")
+        col      = OCC_COLOR.get(occ, COL_GREEN)
         badge_lbl, badge_col = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
-        pct= bar.get("occupancy_pct", 0)
-        people= bar.get("people_count", "—")
-        cap= bar.get("capacity", "—")
-        name= bar.get("name", "—")
-        address= bar.get("address", "—")
-        district= bar.get("district", "—")
-        trend= "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
+        pct      = bar.get("occupancy_pct", 0)
+        people   = bar.get("people_count", "—")
+        cap      = bar.get("capacity", "—")
+        name     = bar.get("name", "—")
+        address  = bar.get("address", "—")
+        district = bar.get("district", "—")
+        trend    = "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
 
         POPUP_MIN_W, POPUP_MIN_H = 200, 180
         POPUP_MAX_W, POPUP_MAX_H = 420, 480
