@@ -644,7 +644,7 @@ class CrowdednessMapView(BaseView):
                 cr[0], cr[1], cr[2], cr[3],
                 self._zoom, self._pan_x, self._pan_y)
 
-            # Clamp strictly: no overflow bleed
+            # Clamp strictly — no overflow bleed
             sx1, sy1 = max(0.0, sx1), max(0.0, sy1)
             sx2, sy2 = min(float(w), sx2), min(float(h), sy2)
 
@@ -662,6 +662,8 @@ class CrowdednessMapView(BaseView):
             )
 
     def _draw_district_labels(self, c, w, h):
+        """Draw district name labels centred horizontally near the top of each tile,
+        with a backing pill so the label always reads clearly over streets."""
         cr = self._coord_range()
         dists = ([self._active_filter]
                  if self._active_filter
@@ -1169,6 +1171,13 @@ class CrowdednessMapView(BaseView):
         self._tt_dist = tk.Label(self._tt, bg="#ffffff", fg=COL_TXT2,
                                  font=("Helvetica", 8), anchor="w")
         self._tt_dist.pack(fill=tk.X)
+        # Separator + pin hint
+        tk.Frame(self._tt, bg=COL_BORDER, height=1).pack(fill=tk.X, pady=(8, 4))
+        tk.Label(
+            self._tt, text="🖈  Click to pin details",
+            font=("Helvetica", 7), bg="#ffffff", fg=COL_TXT2,
+            anchor="w",
+        ).pack(fill=tk.X)
 
     # Canvas events
     def _on_resize(self, e):
@@ -1257,6 +1266,10 @@ class CrowdednessMapView(BaseView):
         trend   = "▲" if pct >= 70 else ("▼" if pct <= 20 else "─")
         tc      = COL_RED if pct >= 70 else (COL_GREEN if pct <= 20 else COL_YELLOW)
 
+        # Size limits for resize
+        POPUP_MIN_W, POPUP_MIN_H = 200, 180
+        POPUP_MAX_W, POPUP_MAX_H = 420, 480
+
         popup = tk.Frame(
             self._canvas, bg=BG_CARD,
             highlightbackground=col, highlightthickness=2,
@@ -1285,7 +1298,7 @@ class CrowdednessMapView(BaseView):
 
         # ── Body ──────────────────────────────────────────────────
         body = tk.Frame(popup, bg=BG_CARD, padx=12, pady=10)
-        body.pack(fill=tk.BOTH)
+        body.pack(fill=tk.BOTH, expand=True)
 
         # Occupancy badge row
         badge_row = tk.Frame(body, bg=BG_CARD)
@@ -1332,6 +1345,64 @@ class CrowdednessMapView(BaseView):
         _row("Address:", address)
         _row("District:", district)
 
+        # ── Resize handle (SE corner) ─────────────────────────────
+        resize_bar = tk.Frame(popup, bg="#f7fafc", pady=2)
+        resize_bar.pack(fill=tk.X, side=tk.BOTTOM)
+
+        resize_grip = tk.Label(
+            resize_bar,
+            text="⠿",
+            font=("Helvetica", 9),
+            bg="#f7fafc", fg=COL_TXT2,
+            cursor="size_nw_se",
+            anchor="e",
+        )
+        resize_grip.pack(side=tk.RIGHT, padx=(0, 4))
+
+        tk.Label(
+            resize_bar, text="drag corner to resize",
+            font=("Helvetica", 8), bg="#f7fafc", fg=COL_TXT2, anchor="w",
+        ).pack(side=tk.LEFT, padx=(6, 0))
+
+        # Resize state: (start_x_root, start_y_root, start_w, start_h)
+        _resize_state = {}
+
+        def _resize_start(e, bid=bar_id):
+            p = self._pinned_popups.get(bid)
+            if not p:
+                return
+            p.update_idletasks()
+            _resize_state["x0"]  = e.x_root
+            _resize_state["y0"]  = e.y_root
+            _resize_state["w0"]  = p.winfo_width()
+            _resize_state["h0"]  = p.winfo_height()
+            _resize_state["px0"] = p.winfo_x()
+            _resize_state["py0"] = p.winfo_y()
+
+        def _resize_move(e, bid=bar_id):
+            if not _resize_state:
+                return
+            p = self._pinned_popups.get(bid)
+            if not p:
+                return
+            dx = e.x_root - _resize_state["x0"]
+            dy = e.y_root - _resize_state["y0"]
+            new_w = max(POPUP_MIN_W, min(POPUP_MAX_W, _resize_state["w0"] + dx))
+            new_h = max(POPUP_MIN_H, min(POPUP_MAX_H, _resize_state["h0"] + dy))
+            # Also keep within canvas
+            px = _resize_state["px0"]
+            py = _resize_state["py0"]
+            new_w = min(new_w, self._canvas_w - px - 4)
+            new_h = min(new_h, self._canvas_h - py - 4)
+            p.place(x=px, y=py, width=int(new_w), height=int(new_h))
+
+        def _resize_end(e):
+            _resize_state.clear()
+
+        resize_grip.bind("<ButtonPress-1>",   _resize_start)
+        resize_grip.bind("<B1-Motion>",       _resize_move)
+        resize_grip.bind("<ButtonRelease-1>", _resize_end)
+
         # Position popup near click, nudging inside canvas bounds
         popup.update_idletasks()
         pw = max(popup.winfo_reqwidth(), 220)
@@ -1358,12 +1429,11 @@ class CrowdednessMapView(BaseView):
             ex0, ey0, fx0, fy0 = state
             nx = fx0 + (e.x_root - ex0)
             ny = fy0 + (e.y_root - ey0)
-            # Keep popup inside canvas
             p = self._pinned_popups.get(bid)
             if p:
                 p.update_idletasks()
-                pw2 = p.winfo_reqwidth()
-                ph2 = p.winfo_reqheight()
+                pw2 = p.winfo_width()
+                ph2 = p.winfo_height()
                 nx = max(0, min(nx, self._canvas_w - pw2))
                 ny = max(0, min(ny, self._canvas_h - ph2))
                 p.place(x=nx, y=ny)
@@ -1374,7 +1444,6 @@ class CrowdednessMapView(BaseView):
         title_bar.bind("<ButtonPress-1>",   _drag_start)
         title_bar.bind("<B1-Motion>",       _drag_move)
         title_bar.bind("<ButtonRelease-1>", _drag_end)
-        # Also bind on the title label so dragging the text works
         for child in title_bar.winfo_children():
             child.bind("<ButtonPress-1>",   _drag_start)
             child.bind("<B1-Motion>",       _drag_move)
