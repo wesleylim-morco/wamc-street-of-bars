@@ -266,7 +266,7 @@ class Controller:
         success = self.model.approve_bar_request(request_id, user.email)
         if success:
             return True, "Request approved successfully."
-        detail = getattr(self.model.bar_model, "last_error", None)
+        detail = getattr(self.model.requests_model, "last_error", None)
         if detail:
             return False, f"Could not approve request. DB error: {detail}"
         return False, "Could not approve request."
