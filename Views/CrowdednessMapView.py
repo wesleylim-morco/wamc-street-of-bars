@@ -20,13 +20,32 @@ class CrowdednessMapView(BaseView):
         self.header_wrap.configure(bg="#f0f4f8")
         self.inner.configure(bg="#4da6ff")
 
-        self.role_label.config(
+        for widget in self.inner.winfo_children():
+            widget.grid_forget()
+            widget.pack_forget()
+
+        self.inner.grid_rowconfigure(0, weight=1)
+        self.inner.grid_columnconfigure(0, weight=1)
+        self.inner.grid_columnconfigure(1, weight=0)
+        self.inner.grid_columnconfigure(2, weight=0)
+
+        self.role_label = tk.Label(
+            self.inner,
             text="Live Bar Crowdedness Map",
             font=("Helvetica", 20, "bold"),
             bg="#4da6ff",
             fg="white"
         )
-        self.role_label.pack(side=tk.LEFT, padx=20, pady=10)
+        self.role_label.grid(row=0, column=0, sticky="w", padx=20, pady=10)
+
+        self.update_label = tk.Label(
+            self.inner,
+            text="Last updated: --:--:--",
+            font=("Helvetica", 10),
+            bg="#4da6ff",
+            fg="#cce5ff",
+        )
+        self.update_label.grid(row=0, column=1, sticky="e", padx=(0, 10), pady=10)
 
         self.back_btn = ctk.CTkButton(
             self.inner,
@@ -40,20 +59,15 @@ class CrowdednessMapView(BaseView):
             width=100,
             command=self.on_back_clicked
         )
-        self.back_btn.pack(side=tk.RIGHT, padx=(10, 5), pady=10)
-
-        self.update_label = tk.Label(
-            self.inner,
-            text="Last updated: --:--:--",
-            font=("Helvetica", 10),
-            bg="#4da6ff",
-            fg="#cce5ff",
-        )
-        self.update_label.pack(side=tk.RIGHT, padx=(0, 10), pady=10)
+        self.back_btn.grid(row=0, column=2, sticky="e", padx=(10, 5), pady=10)
 
         # Main body
         self.main_container.config(bg="#f0f4f8")
         self.main_frame.config(bg="#f0f4f8")
+
+        self.main_container.grid_rowconfigure(0, weight=1)
+        self.main_container.grid_columnconfigure(0, weight=4)
+        self.main_container.grid_columnconfigure(1, weight=1)
 
         # Map frame
         self.map_frame = ctk.CTkFrame(
@@ -63,7 +77,7 @@ class CrowdednessMapView(BaseView):
             border_width=1,
             border_color="#e2e8f0"
         )
-        self.map_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 12))
+        self.map_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
 
         # Canvas for the map
         self.canvas = tk.Canvas(
@@ -96,8 +110,8 @@ class CrowdednessMapView(BaseView):
             border_color="#e2e8f0",
             width=300
         )
-        self.sidebar_frame.pack(side=tk.RIGHT, fill=tk.Y)
-        self.sidebar_frame.pack_propagate(False)
+        self.sidebar_frame.grid(row=0, column=1, sticky="nsew")
+        self.sidebar_frame.grid_propagate(False)
 
         # Crowdedness Levels title
         tk.Label(

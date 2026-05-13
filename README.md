@@ -30,7 +30,6 @@ Project setup
 
    * In `model/db.py`: change line 11 to personal MYSQL password
 
-
 7. Run the application:
 
-   * `python app/main.py`
+   * `python main.py`

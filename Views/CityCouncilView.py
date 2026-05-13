@@ -6,7 +6,7 @@ from Views.BaseView import BaseView
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
-
+# Thresholds
 def _occupancy_color(pct: int) -> str:
     if pct < 20:
         return "#10b981"
@@ -19,18 +19,11 @@ def _occupancy_color(pct: int) -> str:
     return "#ef4444"
 
 
-def _light_color(lux: int) -> str:
-    if lux < 40:
-        return "#fecaca"
-    if lux <= 70:
-        return "#fef08a"
-    return "#bbf7d0"
 
-
-def _bar_status(occupancy: int, light: int) -> str:
-    if occupancy >= 80 or light < 40:
+def _bar_status(occupancy: int, aqi: int) -> str:
+    if occupancy >= 80 or aqi > 150:
         return "alert"
-    if occupancy >= 60 or light < 70:
+    if occupancy >= 60 or aqi > 100:
         return "warning"
     return "normal"
 
@@ -53,6 +46,12 @@ class CityCouncilView(BaseView):
         self._bars_cache: list[dict] = []
 
         self.clear_main()
+
+        self.main_container.grid_rowconfigure(0, weight=0)
+        self.main_container.grid_rowconfigure(1, weight=1)
+        self.main_container.grid_columnconfigure(0, weight=4)
+        self.main_container.grid_columnconfigure(1, weight=1)
+
         self._build_stats_row()
         self._build_sidebar()
         self._build_content_area()
@@ -60,13 +59,17 @@ class CityCouncilView(BaseView):
 
     def _add_report_buttons(self):
         right_frame = self.map_button.master
-        self.map_button.pack_forget()
 
-        btn_row = tk.Frame(right_frame, bg="#4da6ff")
-        btn_row.pack(anchor="e")
+        for widget in right_frame.winfo_children():
+            widget.destroy()
+
+        right_frame.grid_columnconfigure(0, weight=0)
+        right_frame.grid_columnconfigure(1, weight=0)
+        right_frame.grid_columnconfigure(2, weight=0)
+        right_frame.grid_columnconfigure(3, weight=0)
 
         ctk.CTkButton(
-            btn_row,
+            right_frame,
             text="Incoming Requests",
             fg_color="#f59e0b",
             hover_color="#d97706",
@@ -75,10 +78,10 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self.open_requests_popup,
-        ).pack(side="left", padx=(0, 8))
+        ).grid(row=0, column=0, padx=(0, 8), pady=10)
 
         ctk.CTkButton(
-            btn_row,
+            right_frame,
             text="📋  All-Time Report",
             fg_color="#22c55e",
             hover_color="#16a34a",
@@ -87,10 +90,10 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self._on_all_time_report,
-        ).pack(side="left", padx=(0, 8))
+        ).grid(row=0, column=1, padx=(0, 8), pady=10)
 
         ctk.CTkButton(
-            btn_row,
+            right_frame,
             text="📊  Weekly Report",
             fg_color="#22c55e",
             hover_color="#16a34a",
@@ -99,26 +102,36 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self._on_weekly_report,
-        ).pack(side="left", padx=(0, 8))
+        ).grid(row=0, column=2, padx=(0, 8), pady=10)
 
-        self.map_button = ctk.CTkButton(
-            btn_row,
-            text="Crowdedness Map",
-            fg_color="#1e88e5",
-            hover_color="#1669c1",
+        self.logout_button = ctk.CTkButton(
+            right_frame,
+            text="Logout",
+            fg_color="#e74c3c",
+            hover_color="#c0392b",
             text_color="white",
             corner_radius=12,
             height=36,
             border_width=1,
-            border_color="#90caf9",
+            border_color="#ec7063",
             font=("Helvetica", 12),
-            command=lambda: self.controller.nav.route("Map"),
+            command=self.logout
         )
-        self.map_button.pack(side="left")
+        self.logout_button.grid(row=0, column=3, padx=(8, 0), pady=10, sticky="e")
 
     def _build_stats_row(self):
         stats_row = tk.Frame(self.main_container, bg="#f0f4f8")
-        stats_row.pack(fill="x", pady=(0, 16))
+        stats_row.grid(
+            row=0,
+            column=0,
+            columnspan=2,
+            sticky="ew",
+            pady=(0, 16)
+        )
+
+        stats_row.columnconfigure(0, weight=1)
+        stats_row.columnconfigure(1, weight=1)
+        stats_row.columnconfigure(2, weight=1)
 
         self._stat_labels: dict[str, tk.Label] = {}
 
@@ -134,7 +147,12 @@ class CityCouncilView(BaseView):
                 border_width=1,
                 border_color="#e2e8f0"
             )
-            card.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 12, 0))
+            card.grid(
+                row=0,
+                column=i,
+                sticky="nsew",
+                padx=(0 if i == 0 else 12, 0)
+            )
 
             tk.Label(
                 card,
@@ -152,31 +170,74 @@ class CityCouncilView(BaseView):
                 font=("Helvetica", 28, "bold")
             )
             lbl.pack(pady=(0, 16))
-            self._stat_labels[key] = lbl
 
-        stats_row.columnconfigure(0, weight=1)
-        stats_row.columnconfigure(1, weight=1)
-        stats_row.columnconfigure(2, weight=1)
+            self._stat_labels[key] = lbl
 
     def _build_sidebar(self):
         self.info_box = tk.Frame(
             self.main_container,
             bg="white",
-            width=300,
             relief="solid",
             borderwidth=1,
         )
-        self.info_box.pack(side="right", fill="y")
+
+        self.info_box.grid(
+            row=1,
+            column=1,
+            sticky="nsew"
+        )
+
+        self.info_box.grid_rowconfigure(0, weight=1)
+        self.info_box.grid_columnconfigure(0, weight=1)
+
+        # Scroll canvas
+        sidebar_canvas = tk.Canvas(
+            self.info_box,
+            bg="white",
+            highlightthickness=0
+        )
+        sidebar_canvas.grid(row=0, column=0, sticky="nsew")
+
+        sidebar_scroll = tk.Scrollbar(
+            self.info_box,
+            orient="vertical",
+            command=sidebar_canvas.yview
+        )
+        sidebar_scroll.grid(row=0, column=1, sticky="ns")
+
+        sidebar_canvas.configure(yscrollcommand=sidebar_scroll.set)
+
+        content = tk.Frame(sidebar_canvas, bg="white")
+
+        sidebar_window = sidebar_canvas.create_window(
+            (0, 0),
+            window=content,
+            anchor="nw"
+        )
+
+        def on_sidebar_configure(event):
+            sidebar_canvas.configure(
+                scrollregion=sidebar_canvas.bbox("all")
+            )
+
+        def on_sidebar_canvas(event):
+            sidebar_canvas.itemconfig(
+                sidebar_window,
+                width=event.width
+            )
+
+        content.bind("<Configure>", on_sidebar_configure)
+        sidebar_canvas.bind("<Configure>", on_sidebar_canvas)
 
         tk.Label(
-            self.info_box,
+            content,
             text="Signals & Thresholds",
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 13, "bold"),
         ).pack(anchor="w", padx=20, pady=(20, 12))
 
-        occ_wrap = tk.Frame(self.info_box, bg="white")
+        occ_wrap = tk.Frame(content, bg="white")
         occ_wrap.pack(fill="x", padx=20, pady=(0, 4))
 
         tk.Label(
@@ -208,6 +269,7 @@ class CityCouncilView(BaseView):
                 bg="white",
                 font=("Helvetica", 10, "bold")
             ).pack(side="left")
+
             tk.Label(
                 row,
                 text=rng,
@@ -218,23 +280,23 @@ class CityCouncilView(BaseView):
 
             tk.Frame(occ_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
 
-        ll_wrap = tk.Frame(self.info_box, bg="white")
-        ll_wrap.pack(fill="x", padx=20, pady=(10, 4))
+        aq_wrap = tk.Frame(content, bg="white")
+        aq_wrap.pack(fill="x", padx=20, pady=(10, 4))
 
         tk.Label(
-            ll_wrap,
-            text="💡  Light Level",
+            aq_wrap,
+            text="🌿  Air Quality (AQI)",
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 11, "bold")
         ).pack(anchor="w", pady=(0, 4))
 
         for color, label, rng in [
-            ("#fecaca", "Low", "<40"),
-            ("#fef08a", "Medium", "40–70"),
-            ("#bbf7d0", "High", ">70"),
+            ("#bbf7d0", "Good", "≤ 50"),
+            ("#fef08a", "Moderate", "51–100"),
+            ("#fecaca", "Poor", "> 100"),
         ]:
-            row = tk.Frame(ll_wrap, bg="white")
+            row = tk.Frame(aq_wrap, bg="white")
             row.pack(fill="x", pady=1)
 
             dot = tk.Canvas(row, width=10, height=10, bg="white", highlightthickness=0)
@@ -248,6 +310,7 @@ class CityCouncilView(BaseView):
                 bg="white",
                 font=("Helvetica", 10, "bold")
             ).pack(side="left")
+
             tk.Label(
                 row,
                 text=rng,
@@ -256,12 +319,12 @@ class CityCouncilView(BaseView):
                 font=("Helvetica", 10)
             ).pack(side="right")
 
-            tk.Frame(ll_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
+            tk.Frame(aq_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
 
-        tk.Frame(self.info_box, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(12, 0))
+        tk.Frame(content, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(12, 0))
 
         ctk.CTkButton(
-            self.info_box,
+            content,
             text="🔄  Refresh Data",
             fg_color="#4da6ff",
             hover_color="#3d96ef",
@@ -274,22 +337,29 @@ class CityCouncilView(BaseView):
 
     def _build_content_area(self):
         self.content_wrap = tk.Frame(self.main_container, bg="#f0f4f8")
-        self.content_wrap.pack(side="left", fill="both", expand=True, padx=(0, 20))
+
+        self.content_wrap.grid(row=1, column=0, sticky="nsew", padx=(0, 20))
+        self.content_wrap.grid_rowconfigure(1, weight=1)
+        self.content_wrap.grid_columnconfigure(0, weight=1)
 
         self._build_tabs()
 
         self.canvas = tk.Canvas(self.content_wrap, bg="#f0f4f8", highlightthickness=0)
-        self.canvas.pack(side="left", fill="both", expand=True)
+        self.canvas.grid(row=1, column=0, sticky="nsew")
 
         self.scroll_bar = tk.Scrollbar(self.content_wrap, orient="vertical", command=self.canvas.yview)
-        self.scroll_bar.pack(side="right", fill="y")
+        self.scroll_bar.grid(row=1, column=1, sticky="ns")
+
         self.canvas.configure(yscrollcommand=self.scroll_bar.set)
 
         self.cards_container = tk.Frame(self.canvas, bg="#f0f4f8")
+
         self.cards_window = self.canvas.create_window((0, 0), window=self.cards_container, anchor="nw")
 
         self.cards_container.bind("<Configure>", self._on_cards_configure)
+
         self.canvas.bind("<Configure>", self._on_canvas_configure)
+
         self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
     def _on_cards_configure(self, _e):
@@ -303,12 +373,13 @@ class CityCouncilView(BaseView):
 
     def _build_tabs(self):
         tab_row = tk.Frame(self.content_wrap, bg="#f0f4f8")
-        tab_row.pack(fill="x", pady=(0, 8))
+        tab_row.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
 
         self._tab_btns: dict[str, ctk.CTkButton] = {}
 
-        for name in ("All Bars", "Alerts", "Warnings"):
+        for i, name in enumerate(("All Bars", "Alerts", "Warnings")):
             active = name == self.active_tab
+
             btn = ctk.CTkButton(
                 tab_row,
                 text=name,
@@ -323,7 +394,8 @@ class CityCouncilView(BaseView):
                 font=("Helvetica", 11),
                 command=lambda n=name: self._on_tab_click(n),
             )
-            btn.pack(side="left", padx=(0, 8))
+
+            btn.grid(row=0, column=i, padx=(0, 8), sticky="w")
             self._tab_btns[name] = btn
 
     def _on_tab_click(self, name: str):
@@ -346,15 +418,23 @@ class CityCouncilView(BaseView):
         else:
             raw = self.controller.load_bars_from_json()
 
+        occupancy_pct_map = {
+            "empty": 10,
+            "quiet": 30,
+            "moderate": 55,
+            "busy": 75,
+            "packed": 95,
+        }
+
         enriched: list[dict] = []
         for b in raw:
-            sensor = self.controller.get_sensor_data_by_district(b.get("district", ""))
+            sensor = self.controller.load_bar_sensor_data(b["id"])
+            occupancy_label = (sensor.get("occupancy") or "empty").strip().lower()
+            occupancy = occupancy_pct_map.get(occupancy_label, 0)
+            # aqi_value: lower is better (good ≤50, moderate ≤100, poor >100)
+            # light_level reused as aqi for the card display; keep field name as-is
             try:
-                occupancy = int(sensor.get("crowd_density", 0))
-            except (TypeError, ValueError):
-                occupancy = 0
-            try:
-                light = int(sensor.get("air_quality", 75))
+                light = int(sensor.get("aqi_value", 75))
             except (TypeError, ValueError):
                 light = 75
 
@@ -414,8 +494,9 @@ class CityCouncilView(BaseView):
 
     def _build_bar_card(self, bar: dict, row: int, col: int):
         occupancy: int = bar["occupancy"]
-        light: int = bar["light_level"]
         status: str = bar["status"]
+
+        aqi: int = bar["light_level"]   # holds aqi_value from real sensor data
 
         badge_cfg = {
             "alert": ("🚨  ALERT", "#c53030", "#fed7d7"),
@@ -424,7 +505,7 @@ class CityCouncilView(BaseView):
         }
         badge_text, badge_fg, badge_bg = badge_cfg[status]
         occ_pct = min(occupancy, 100) / 100
-        light_pct = min(light, 200) / 200
+        aqi_pct = min(aqi, 200) / 200
 
         card = ctk.CTkFrame(
             self.cards_container,
@@ -492,27 +573,38 @@ class CityCouncilView(BaseView):
             font=("Helvetica", 10)
         ).pack(anchor="w", padx=20, pady=(0, 10))
 
-        ll_hdr = tk.Frame(card, bg="white")
-        ll_hdr.pack(fill="x", padx=20)
+        # Air Quality row
+        if aqi <= 50:
+            aqi_color = "#38a169"
+            aqi_note = "Good"
+        elif aqi <= 100:
+            aqi_color = "#d69e2e"
+            aqi_note = "Moderate"
+        else:
+            aqi_color = "#e53e3e"
+            aqi_note = "Poor"
+
+        aq_hdr = tk.Frame(card, bg="white")
+        aq_hdr.pack(fill="x", padx=20)
         tk.Label(
-            ll_hdr,
-            text="💡  Light Level",
+            aq_hdr,
+            text="🌿  Air Quality",
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 11, "bold")
         ).pack(side="left")
         tk.Label(
-            ll_hdr,
-            text=str(light),
+            aq_hdr,
+            text=f"{aqi} AQI  ({aqi_note})",
             fg="#a0aec0",
             bg="white",
             font=("Helvetica", 10)
         ).pack(side="right")
 
-        ll_bg = tk.Frame(card, bg="#e2e8f0", height=6)
-        ll_bg.pack(fill="x", padx=20, pady=(4, 2))
-        ll_bg.pack_propagate(False)
-        tk.Frame(ll_bg, bg=_light_color(light), height=6).place(relwidth=light_pct, relheight=1)
+        aq_bg = tk.Frame(card, bg="#e2e8f0", height=6)
+        aq_bg.pack(fill="x", padx=20, pady=(4, 2))
+        aq_bg.pack_propagate(False)
+        tk.Frame(aq_bg, bg=aqi_color, height=6).place(relwidth=aqi_pct, relheight=1)
 
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(8, 8))
 
