@@ -15,10 +15,10 @@ class PoliceOfficerView(BaseView):
 
         print("Police Officer Loaded")
 
-        self.sub_role_label.config(text="Smart City · Downtown, Old Town")
-        self.role_label.config(text="Police Surveillance")
+        self.sub_role_label.config(text=self._t("sub_role", default="Smart City · Downtown, Old Town"))
+        self.role_label.config(text=self._t("role", default="Police Surveillance"))
         self.subtitle_label.config(
-            text="Camera frame inventory, recent captures, and quick actions for Street of Bars"
+            text=self._t("subtitle", default="Camera frame inventory, recent captures, and quick actions for Street of Bars")
         )
 
         self._scroll_canvas = None
@@ -27,7 +27,7 @@ class PoliceOfficerView(BaseView):
 
         # State
         self._all_cameras = []
-        self._filter_var = tk.StringVar(value="All Bars")
+        self._filter_var = tk.StringVar(value=self._t("all_bars", default="All Bars"))
         self._camera_list_frame = None
         self._captures_list_frame = None
 
@@ -103,6 +103,22 @@ class PoliceOfficerView(BaseView):
 
         self.content_frame = self._scroll_frame
 
+    def _t(self, key: str, default: str = "") -> str:
+        return self.controller.t("police", key, default=default)
+
+    def _translate_location(self, location: str) -> str:
+        if not location:
+            return ""
+        return self._t(f"location_{location.strip().lower()}", default=location)
+
+    def set_language(self, lang: str) -> None:
+        self.sub_role_label.config(text=self._t("sub_role", default="Smart City · Downtown, Old Town"))
+        self.role_label.config(text=self._t("role", default="Police Surveillance"))
+        self.subtitle_label.config(
+            text=self._t("subtitle", default="Camera frame inventory, recent captures, and quick actions for Street of Bars")
+        )
+        super().set_language(lang)
+
     def on_show(self):
         super().on_show()
         self.update_district_badge()
@@ -129,8 +145,8 @@ class PoliceOfficerView(BaseView):
         row.columnconfigure(1, weight=1)
 
         cards = [
-            ("Active Cameras", stats.get("active_cameras", 0), "#378ADD"),
-            ("Recent Captures", stats.get("recent_captures", 0), "#378ADD"),
+            (self._t("active_cameras", default="Active Cameras"), stats.get("active_cameras", 0), "#378ADD"),
+            (self._t("recent_captures", default="Recent Captures"), stats.get("recent_captures", 0), "#378ADD"),
         ]
 
         for i, (label, value, color) in enumerate(cards):
@@ -203,19 +219,21 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(parent, bg="white")
         header.pack(fill="x", padx=16, pady=(14, 10))
 
-        tk.Label(header, text="Camera Frames", fg="#2d3748", bg="white",
-                 font=("Helvetica", 13, "bold")).pack(side="left")
+        tk.Label(header, text=self._t("camera_frames", default="Camera Frames"), fg="#2d3748", bg="white",
+             font=("Helvetica", 13, "bold")).pack(side="left")
 
         # Filter row
         filter_row = tk.Frame(parent, bg="white")
         filter_row.pack(fill="x", padx=16, pady=(0, 10))
 
-        tk.Label(filter_row, text="Filter by bar", fg="#4a5568", bg="white",
-                 font=("Helvetica", 10)).pack(side="left", padx=(0, 8))
+        tk.Label(filter_row, text=self._t("filter_by_bar", default="Filter by bar"), fg="#4a5568", bg="white",
+             font=("Helvetica", 10)).pack(side="left", padx=(0, 8))
 
         # Build bar options
-        bar_names = ["All Bars"] + sorted(set(c["bar_name"] for c in self._all_cameras))
-        self._filter_var.set("All Bars")
+        # build dropdown values; keep the translated "All Bars" as the first item
+        all_label = self._t("all_bars", default="All Bars")
+        bar_names = [all_label] + sorted(set(c["bar_name"] for c in self._all_cameras))
+        self._filter_var.set(all_label)
 
         dropdown = ctk.CTkOptionMenu(
             filter_row,
@@ -236,7 +254,7 @@ class PoliceOfficerView(BaseView):
 
         view_btn = ctk.CTkButton(
             filter_row,
-            text="View Details",
+            text=self._t("view_details", default="View Details"),
             fg_color="#f0f4f8",
             hover_color="#e2e8f0",
             text_color="#4a5568",
@@ -265,12 +283,13 @@ class PoliceOfficerView(BaseView):
             w.destroy()
 
         selected = self._filter_var.get()
-        cameras = self._all_cameras if selected == "All Bars" else [
+        all_label = self._t("all_bars", default="All Bars")
+        cameras = self._all_cameras if selected == all_label or selected == "All Bars" else [
             c for c in self._all_cameras if c["bar_name"] == selected
         ]
 
         if not cameras:
-            tk.Label(self._camera_list_frame, text="No cameras found.",
+            tk.Label(self._camera_list_frame, text=self._t("no_cameras_found", default="No cameras found."),
                      fg="#a0aec0", bg="white", font=("Helvetica", 11)).pack(pady=20)
             return
 
@@ -310,7 +329,7 @@ class PoliceOfficerView(BaseView):
         if is_active:
             hover_lbl = tk.Label(
                 feed_frame,
-                text="🎥  Click to view camera feed",
+                text=self._t("click_to_view", default="🎥  Click to view camera feed"),
                 fg="white", bg="#378ADD",
                 font=("Helvetica", 10),
                 padx=10, pady=4
@@ -343,24 +362,24 @@ class PoliceOfficerView(BaseView):
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
 
-        status_text = "Status: Live" if is_active else "Status: Offline"
+        status_text = f"{self._t('status_prefix', default='Status:')} {self._t('status_live', default='Live')}" if is_active else f"{self._t('status_prefix', default='Status:')} {self._t('status_offline', default='Offline')}"
         status_color = "#48bb78" if is_active else "#e53e3e"
         detail_row = tk.Frame(left, bg="white")
         detail_row.pack(anchor="w")
         tk.Label(detail_row,
-                 text=f"Camera {cam['sensor_id']} • {cam.get('location', '')} • ",
+                 text=f"Camera {cam['sensor_id']} • {self._translate_location(cam.get('location', ''))} • ",
                  fg="#48bb78", bg="white",
                  font=("Helvetica", 10)).pack(side="left")
         tk.Label(detail_row, text=status_text, fg=status_color, bg="white",
                  font=("Helvetica", 10)).pack(side="left")
 
-        tk.Label(left, text=f"Latest frame: {cam.get('latest_frame', '')}",
-                 fg="#a0aec0", bg="white", font=("Helvetica", 9)).pack(anchor="w")
+        tk.Label(left, text=f"{self._t('latest_frame', default='Latest frame:')} {cam.get('latest_frame', '')}",
+             fg="#a0aec0", bg="white", font=("Helvetica", 9)).pack(anchor="w")
 
         # Take Picture button — greyed out if offline
         take_btn = ctk.CTkButton(
             info_row,
-            text="Take Picture",
+            text=self._t('take_picture', default='Take Picture'),
             fg_color="#378ADD" if is_active else "#a0aec0",
             hover_color="#2b6cb0" if is_active else "#a0aec0",
             text_color="white",
@@ -392,10 +411,11 @@ class PoliceOfficerView(BaseView):
 
     def _on_view_details(self):
         selected = self._filter_var.get()
-        if selected == "All Bars":
+        all_label = self._t("all_bars", default="All Bars")
+        if selected == all_label or selected == "All Bars":
             messagebox.showinfo(
-                "Select a bar",
-                "Please filter by a specific bar first, then click View Details."
+                self._t("select_a_bar", default="Select a bar"),
+                self._t("select_a_bar_message", default="Please filter by a specific bar first, then click View Details.")
             )
             return
         cameras = [c for c in self._all_cameras if c["bar_name"] == selected]
@@ -408,7 +428,7 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(parent, bg="white")
         header.pack(fill="x", padx=16, pady=(14, 10))
 
-        tk.Label(header, text="Recent Captures", fg="#2d3748", bg="white",
+        tk.Label(header, text=self._t("recent_captures_title", default="Recent Captures"), fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
 
         tk.Frame(parent, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 6))
@@ -427,7 +447,7 @@ class PoliceOfficerView(BaseView):
         captures = self.controller.get_police_recent_captures()
 
         if not captures:
-            tk.Label(self._captures_list_frame, text="No recent captures.",
+            tk.Label(self._captures_list_frame, text=self._t('no_recent_captures', default='No recent captures.'),
                      fg="#a0aec0", bg="white", font=("Helvetica", 11)).pack(pady=20)
             return
 
@@ -444,10 +464,10 @@ class PoliceOfficerView(BaseView):
 
         # Bar name (bold)
         tk.Label(inner, text=cap["bar_name"], fg="#2d3748", bg="#f8fafc",
-                 font=("Helvetica", 11, "bold")).pack(anchor="w")
+             font=("Helvetica", 11, "bold")).pack(anchor="w")
 
         # District • sensor • location
-        meta = f"{cap['district_name']} • Camera {cap['sensor_id']} • {cap.get('location', '')}"
+        meta = f"{cap['district_name']} • Camera {cap['sensor_id']} • {self._translate_location(cap.get('location', ''))}"
         tk.Label(inner, text=meta, fg="#718096", bg="#f8fafc",
                  font=("Helvetica", 9)).pack(anchor="w")
 
@@ -456,13 +476,13 @@ class PoliceOfficerView(BaseView):
                  font=("Helvetica", 10)).pack(anchor="w", pady=(2, 0))
 
         # Timestamp
-        tk.Label(inner, text=f"Captured: {cap.get('timestamp', '')}", fg="#a0aec0", bg="#f8fafc",
-                 font=("Helvetica", 9)).pack(anchor="w")
+        tk.Label(inner, text=f"{self._t('captured', default='Captured:')} {cap.get('timestamp', '')}", fg="#a0aec0", bg="#f8fafc",
+             font=("Helvetica", 9)).pack(anchor="w")
 
         # Preview button
         preview_btn = ctk.CTkButton(
             inner,
-            text="Preview",
+            text=self._t('preview', default='Preview'),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -486,12 +506,12 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(modal, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 0))
 
-        tk.Label(header, text=f"{cam['bar_name']} — Camera Details",
-                 fg="#2d3748", bg="white",
-                 font=("Helvetica", 13, "bold")).pack(side="left")
+        tk.Label(header, text=f"{cam['bar_name']} — {self._t('camera_details', default='Camera Details')}",
+             fg="#2d3748", bg="white",
+             font=("Helvetica", 13, "bold")).pack(side="left")
         tk.Button(header, text="✕", fg="#718096", bg="white",
-                  font=("Helvetica", 12), bd=0, cursor="hand2",
-                  command=modal.destroy).pack(side="right")
+              font=("Helvetica", 12), bd=0, cursor="hand2",
+              command=modal.destroy).pack(side="right")
 
         tk.Frame(modal, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(12, 12))
 
@@ -511,7 +531,9 @@ class PoliceOfficerView(BaseView):
         for label, value in fields:
             field_row = tk.Frame(info, bg="white")
             field_row.pack(fill="x", pady=3)
-            tk.Label(field_row, text=f"{label}:", fg="#718096", bg="white",
+            # label is in English keys for fields; map to translation keys where possible
+            translated_label = self._t(f'field_{label.lower().replace(" ", "_")}', default=f"{label}:")
+            tk.Label(field_row, text=f"{translated_label}:", fg="#718096", bg="white",
                      font=("Helvetica", 10), width=14, anchor="w").pack(side="left")
             status_color = "#48bb78" if (label == "Status" and cam.get("is_active")) else "#2d3748"
             tk.Label(field_row, text=value, fg=status_color, bg="white",
@@ -560,15 +582,15 @@ class PoliceOfficerView(BaseView):
 
         header = tk.Frame(modal, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 0))
-        tk.Label(header, text=f"{bar_name} — Camera Feed",
-                 fg="#2d3748", bg="white",
-                 font=("Helvetica", 13, "bold")).pack(side="left")
+        tk.Label(header, text=f"{bar_name} — {self._t('camera_feed', default='Camera Feed')}",
+             fg="#2d3748", bg="white",
+             font=("Helvetica", 13, "bold")).pack(side="left")
         tk.Button(header, text="✕", fg="#718096", bg="white",
-                  font=("Helvetica", 12), bd=0, cursor="hand2",
-                  command=modal.destroy).pack(side="right")
+              font=("Helvetica", 12), bd=0, cursor="hand2",
+              command=modal.destroy).pack(side="right")
 
-        tk.Label(modal, text="Camera feed preview", fg="#a0aec0", bg="white",
-                 font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(2, 12))
+        tk.Label(modal, text=self._t('camera_feed_preview', default='Camera feed preview'), fg="#a0aec0", bg="white",
+             font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(2, 12))
 
         img_frame = tk.Frame(modal, bg="#1a1a2e", width=480, height=240)
         img_frame.pack(padx=20)
@@ -598,8 +620,8 @@ class PoliceOfficerView(BaseView):
         dot = tk.Canvas(footer, width=8, height=8, bg="white", highlightthickness=0)
         dot.pack(side="left", padx=(0, 6))
         dot.create_oval(1, 1, 7, 7, fill="#48bb78", outline="")
-        tk.Label(footer, text="Feed active", fg="#718096", bg="white",
-                 font=("Helvetica", 10)).pack(side="left")
+        tk.Label(footer, text=self._t('feed_active', default='Feed active'), fg="#718096", bg="white",
+             font=("Helvetica", 10)).pack(side="left")
 
         if occupancy and occupancy != "—":
             occ_colors = {
@@ -610,7 +632,7 @@ class PoliceOfficerView(BaseView):
                 "packed": ("#791F1F", "#FCEBEB"),
             }
             occ_fg, occ_bg = occ_colors.get(occupancy, ("#718096", "#f0f4f8"))
-            tk.Label(footer, text=occupancy.title(),
+            tk.Label(footer, text=self._t(f'level_{occupancy}', default=occupancy.title()),
                      fg=occ_fg, bg=occ_bg,
                      font=("Helvetica", 11, "bold"),
                      padx=8, pady=3).pack(side="right")
