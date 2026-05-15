@@ -4,6 +4,9 @@ from Views.BaseView import BaseView
 import customtkinter as ctk
 
 class CrowdednessMapView(BaseView):
+    def _t(self, key: str, default: str = "") -> str:
+        return self.controller.t("map", key, default=default)
+
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
@@ -31,7 +34,7 @@ class CrowdednessMapView(BaseView):
 
         self.role_label = tk.Label(
             self.inner,
-            text="Live Bar Crowdedness Map",
+            text=self._t('header_title', default='🗺️  Live Bar Crowdedness Map'),
             font=("Helvetica", 20, "bold"),
             bg="#4da6ff",
             fg="white"
@@ -40,7 +43,7 @@ class CrowdednessMapView(BaseView):
 
         self.update_label = tk.Label(
             self.inner,
-            text="Last updated: --:--:--",
+            text=self._t('last_updated', default='Last updated: --:--:--'),
             font=("Helvetica", 10),
             bg="#4da6ff",
             fg="#cce5ff",
@@ -49,7 +52,7 @@ class CrowdednessMapView(BaseView):
 
         self.back_btn = ctk.CTkButton(
             self.inner,
-            text="← Back",
+            text=self._t('back', default='← Back'),
             font=("Helvetica", 11),
             fg_color="#1e88e5",
             hover_color="#1669c1",
@@ -116,7 +119,7 @@ class CrowdednessMapView(BaseView):
         # Crowdedness Levels title
         tk.Label(
             self.sidebar_frame,
-            text="Crowdedness Levels",
+            text=self._t('crowdedness_levels_title', default='📊 Crowdedness Levels'),
             font=("Helvetica", 13, "bold"),
             bg="white",
             fg="#2d3748",
@@ -124,14 +127,16 @@ class CrowdednessMapView(BaseView):
 
         # Legend
         crowd_levels = [
-            {"color": "#10b981", "label": "Empty",    "range": "0–20%"},
-            {"color": "#34d399", "label": "Quiet",    "range": "20–40%"},
-            {"color": "#fbbf24", "label": "Moderate", "range": "40–60%"},
-            {"color": "#fb923c", "label": "Busy",     "range": "60–80%"},
-            {"color": "#ef4444", "label": "Packed",   "range": "80–100%"},
+            {"color": "#10b981", "label_key": "level_empty",    "range_key": "range_empty"},
+            {"color": "#34d399", "label_key": "level_quiet",    "range_key": "range_quiet"},
+            {"color": "#fbbf24", "label_key": "level_moderate", "range_key": "range_moderate"},
+            {"color": "#fb923c", "label_key": "level_busy",     "range_key": "range_busy"},
+            {"color": "#ef4444", "label_key": "level_packed",   "range_key": "range_packed"},
         ]
+        self._crowd_levels = crowd_levels
+        self._legend_widgets = []
 
-        for level in crowd_levels:
+        for level in self._crowd_levels:
             row = tk.Frame(self.sidebar_frame, bg="white")
             row.pack(fill=tk.X, padx=16, pady=4)
 
@@ -140,21 +145,25 @@ class CrowdednessMapView(BaseView):
             dot.pack(side=tk.LEFT, padx=(0, 10))
             dot.create_oval(1, 1, 11, 11, fill=level["color"], outline="")
 
-            tk.Label(
+            lbl = tk.Label(
                 row,
-                text=level["label"],
+                text=self._t(level["label_key"], default=level["label_key"].replace("_", " ").title()),
                 font=("Helvetica", 11, "bold"),
                 bg="white",
                 fg="#2d3748"
-            ).pack(side=tk.LEFT)
+            )
+            lbl.pack(side=tk.LEFT)
 
-            tk.Label(
+            rng_lbl = tk.Label(
                 row,
-                text=level["range"],
+                text=self._t(level["range_key"], default=level["range_key"]),
                 font=("Helvetica", 10),
                 bg="white",
                 fg="#a0aec0"
-            ).pack(side=tk.RIGHT)
+            )
+            rng_lbl.pack(side=tk.RIGHT)
+
+            self._legend_widgets.append((lbl, rng_lbl))
 
             tk.Frame(self.sidebar_frame, bg="#e2e8f0", height=1).pack(
                 fill=tk.X, padx=16
@@ -168,7 +177,7 @@ class CrowdednessMapView(BaseView):
         # Bars list label
         self.bars_label = tk.Label(
             self.sidebar_frame,
-            text="All Bars",
+            text=self._t('all_bars', default='All Bars'),
             font=("Helvetica", 13, "bold"),
             bg="white",
             fg="#2d3748",
@@ -204,7 +213,7 @@ class CrowdednessMapView(BaseView):
         user_role = current_user.role if current_user else ""
 
         self.bars_label.config(
-            text="Your Bar(s)" if user_role == "bar_owner" else "All Bars"
+            text=self._t('your_bars', default='Your Bar(s)') if user_role == "bar_owner" else self._t('all_bars', default='All Bars')
         )
 
         self._bars_data = self.controller.load_bars_for_map()
@@ -213,7 +222,17 @@ class CrowdednessMapView(BaseView):
         for bar in self._bars_data:
             self.mylist.insert(END, bar.get("name"))
 
+        # update timestamp label when shown
+        from datetime import datetime
+        now = datetime.now().strftime('%H:%M:%S')
+        self.update_label.config(text=self._t('last_updated', default='Last updated: {time}').format(time=now))
+
         self._draw_map()
+        # Ensure legend and other labels are updated for current language
+        try:
+            self.set_language(self.controller.lang)
+        except Exception:
+            pass
 
     def _get_color(self, pct):
         if pct < 20:  return "#10b981"
@@ -223,11 +242,36 @@ class CrowdednessMapView(BaseView):
         return "#ef4444"
 
     def _get_level(self, pct):
-        if pct < 20:  return "Empty"
-        if pct < 40:  return "Quiet"
-        if pct < 60:  return "Moderate"
-        if pct < 80:  return "Busy"
-        return "Packed"
+        if pct < 20:  return self._t('level_empty', default='Empty')
+        if pct < 40:  return self._t('level_quiet', default='Quiet')
+        if pct < 60:  return self._t('level_moderate', default='Moderate')
+        if pct < 80:  return self._t('level_busy', default='Busy')
+        return self._t('level_packed', default='Packed')
+
+    def set_language(self, lang: str) -> None:
+        # Update header/back/buttons
+        try:
+            self.role_label.config(text=self._t('header_title', default='🗺️  Live Bar Crowdedness Map'))
+        except Exception:
+            pass
+        try:
+            self.back_btn.configure(text=self._t('back', default='← Back'))
+        except Exception:
+            pass
+
+        # Update legend labels and ranges
+        for level, widgets in zip(self._crowd_levels, self._legend_widgets):
+            label_key = level.get('label_key')
+            range_key = level.get('range_key')
+            lbl, rng_lbl = widgets
+            lbl.config(text=self._t(label_key, default=label_key.replace('_', ' ').title()))
+            rng_lbl.config(text=self._t(range_key, default=range_key))
+
+        # Update bars list label
+        user_role = getattr(self.controller.model.current_user, 'role', '') if self.controller.model.current_user else ''
+        self.bars_label.config(
+            text=self._t('your_bars', default='Your Bar(s)') if (user_role == 'bar_owner') else self._t('all_bars', default='All Bars')
+        )
 
     def _draw_map(self):
         self.canvas.delete("all")
@@ -235,7 +279,7 @@ class CrowdednessMapView(BaseView):
             self.canvas.create_text(
                 self.canvas.winfo_width() / 2,
                 self.canvas.winfo_height() / 2,
-                text="No bars to display",
+                text=self._t('no_bars', default='No bars to display'),
                 fill="#a0aec0",
                 font=("Helvetica", 13)
             )
@@ -255,7 +299,7 @@ class CrowdednessMapView(BaseView):
         )
         self.canvas.create_text(
             w // 2, street_y,
-            text="STREET OF BARS",
+            text=self._t('street_name', default='STREET OF BARS'),
             fill="#6b7280",
             font=("Helvetica", 9)
         )
@@ -308,7 +352,7 @@ class CrowdednessMapView(BaseView):
             )
             self.canvas.create_text(
                 x, y1 + 56,
-                text=f"{bar['people_count']}/{bar['capacity']} guests",
+                text=self._t('people_over_capacity', default='{people}/{capacity} guests').format(people=bar['people_count'], capacity=bar['capacity']),
                 fill="#64748b",
                 font=("Helvetica", 8)
             )
@@ -325,9 +369,9 @@ class CrowdednessMapView(BaseView):
                 pct = bar.get("occupancy_pct", 0)
                 self.tooltip.config(
                     text=f"{bar['name']}\n"
-                         f"People: {bar['people_count']} / {bar['capacity']}\n"
-                         f"Occupancy: {pct}%\n"
-                         f"Status: {self._get_level(pct)}"
+                         f"{self._t('people_label', default='People')}: {bar['people_count']} / {bar['capacity']}\n"
+                         f"{self._t('occupancy_label', default='Occupancy')}: {pct}%\n"
+                         f"{self._t('status_prefix', default='Status')}: {self._get_level(pct)}"
                 )
                 self.tooltip.place(x=event.x + 12, y=event.y + 12)
                 return

@@ -92,10 +92,16 @@ class BaseView(tk.Frame):
             pass
 
         button_row = tk.Frame(right, bg="#4da6ff")
-        button_row.pack(anchor="e")
+        button_row.pack(fill="x", anchor="e")
+
+        self.button_left_frame = tk.Frame(button_row, bg="#4da6ff")
+        self.button_left_frame.pack(side="left")
+
+        self.button_right_frame = tk.Frame(button_row, bg="#4da6ff")
+        self.button_right_frame.pack(side="right")
 
         self.map_button = ctk.CTkButton(
-            button_row,
+            self.button_left_frame,
             text="Crowdedness Map",
             fg_color="#1e88e5",
             hover_color="#1669c1",
@@ -114,7 +120,7 @@ class BaseView(tk.Frame):
         self.language_buttons: dict[str, ctk.CTkButton] = {}
         for code, label in [("en", "EN"), ("es", "ES")]:
             btn = ctk.CTkButton(
-                button_row,
+                self.button_right_frame,
                 text=label,
                 command=functools.partial(self.controller.set_language, code),
                 fg_color="#d1d5db",
@@ -129,7 +135,7 @@ class BaseView(tk.Frame):
             self.language_buttons[code] = btn
 
         self.logout_button = ctk.CTkButton(
-            button_row,
+            self.button_right_frame,
             text="Logout",
             fg_color="#e74c3c",
             hover_color="#c0392b",

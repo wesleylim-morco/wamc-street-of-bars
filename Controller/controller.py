@@ -264,9 +264,6 @@ class Controller:
         if hasattr(frame, "set_language"):
             frame.set_language(lang)
 
-        if hasattr(frame, "on_show"):
-            frame.on_show()
-
     # --------------------------------------------------
     # City Council Reports
     # --------------------------------------------------

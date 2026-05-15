@@ -1,218 +1,376 @@
 {
-    "en":
-    {
-        "common":
-        {
-            "hello_guest": "Hello Guest",
-            "hello_user": "Hello Dear {role} {name}",
-            "crowdedness_map": "Crowdedness Map",
-            "login_success_title": "Login Successful",
-            "login_success_message": "Login successful.\n\nEmail: {email}\nRole: {role}",
-            "login_error_title": "Login Error",
-            "login_error_message": "Invalid email or password",
-            "registration_error_title": "Registration Error",
-            "registration_error_message": "Registration failed",
-            "account_created_title": "Account Created",
-            "account_created_message": "Account created successfully.\n\nName: {name}\nEmail: {email}\nRole: {role}"
-        },
-        "login":
-        {
-            "title": "Login",
-            "subtitle": "Log in to continue",
-            "email_label": "Email",
-            "password_label": "Password",
-            "show_password": "Show Password",
-            "hide_password": "Hide Password",
-            "primary_button": "Login",
-            "secondary_button": "Create an Account"
-        },
-        "signup":
-        {
-            "title": "Register",
-            "subtitle": "Join us to discover the Best Bars",
-            "username_label": "Username",
-            "email_label": "Email",
-            "password_label": "Password",
-            "confirm_password_label": "Confirm Password",
-            "role_label": "Role",
-            "role_options": ["Customer", "Bar Owner", "City Council", "Police Officer"],
-            "show_password": "Show Password",
-            "hide_password": "Hide Password",
-            "primary_button": "Create Account",
-            "secondary_button": "Login"
-        },
-        "customer":
-        {
-            "sub_role": "Discover",
-            "role": "Bars",
-            "subtitle": "Live traffic and air quality data to plan your perfect evening",
-            "info_title": "Understanding the Data",
-            "traffic_flow_title": "Traffic Flow",
-            "traffic_flow_desc": "Distance proxy from sensors indicates \ncrowd density",
-            "air_quality_title": "Air Quality Index",
-            "air_quality_desc": "0-50 Good, 51-100, Moderate, 100+ Poor",
-            "view_details": "View Details",
-            "no_bars": "No bars available. Check your bars.json file."
-        },
-        "bar_owner":
-        {
-            "header": {
-                "sub_role": "Smart Venue Dashboard",
-                "role": "Bar Owner"
-            },
-            "sidebar": {},
-            "main": {
-                "subtitle": "📡 Automatic monitoring from the sensor hub.\nDisplay-only dashboard."
-            }
-        },
-        "city_council":
-        {
-            "header": {
-                "sub_role": "Smart City",
-                "role": "City Council"
-            },
-            "sidebar": {},
-            "main": {
-                "subtitle": "Monitor occupancy and lighting levels across all registered venues"
-            }
-        },
-        "police":
-        {
-            "header": {
-                "sub_role": "Smart City",
-                "role": "Police Surveillance"
-            },
-            "sidebar": {},
-            "main": {
-                "subtitle": "Live camera inventory, alert triage, and quick actions for Street of Bars"
-            }
-        },
-        "map":
-        {
-            "header_title": "🗺️  Live Bar Crowdedness Map",
-            "last_updated": "Last updated: {time}",
-            "back": "← Back",
-            "crowdedness_levels_title": "📊 Crowdedness Levels",
-            "all_bars": "📍 All Bars",
-            "map_label": "Map",
-            "level_empty": "Empty",
-            "level_quiet": "Quiet",
-            "level_moderate": "Moderate",
-            "level_busy": "Busy",
-            "level_packed": "Packed",
-            "range_empty": "0-20%",
-            "range_quiet": "20-40%",
-            "range_moderate": "40-60%",
-            "range_busy": "60-80%",
-            "range_packed": "80-100%"
-        }
+  "en": {
+    "common": {
+      "hello_guest": "Hello Guest",
+      "hello_user": "Hello Dear {role} {name}",
+      "crowdedness_map": "Crowdedness Map",
+      "login_success_title": "Login Successful",
+      "login_success_message": "Login successful.\n\nEmail: {email}\nRole: {role}",
+      "login_error_title": "Login Error",
+      "login_error_message": "Invalid email or password",
+      "registration_error_title": "Registration Error",
+      "registration_error_message": "Registration failed",
+      "account_created_title": "Account Created",
+      "account_created_message": "Account created successfully.\n\nName: {name}\nEmail: {email}\nRole: {role}"
     },
-    "es":
-    {
-        "common":
-        {
-            "hello_guest": "Hola invitado",
-            "hello_user": "Hola estimado {role} {name}",
-            "crowdedness_map": "Mapa de concurrencia",
-            "login_success_title": "Inicio de sesión exitoso",
-            "login_success_message": "Inicio de sesión exitoso.\n\nCorreo: {email}\nRol: {role}",
-            "login_error_title": "Error de inicio de sesión",
-            "login_error_message": "Correo electrónico o contraseña inválidos",
-            "registration_error_title": "Error de registro",
-            "registration_error_message": "Error en el registro",
-            "account_created_title": "Cuenta creada",
-            "account_created_message": "Cuenta creada con éxito.\n\nNombre: {name}\nCorreo: {email}\nRol: {role}"
-        },
-        "login":
-        {
-            "title": "Iniciar Sesión",
-            "subtitle": "Inicia sesión para continuar",
-            "email_label": "Correo electrónico",
-            "password_label": "Contraseña",
-            "show_password": "Mostrar contraseña",
-            "hide_password": "Ocultar contraseña",
-            "primary_button": "Iniciar Sesión",
-            "secondary_button": "Crear una cuenta"
-        },
-        "signup":
-        {
-            "title": "Registro",
-            "subtitle": "Únete a nosotros para descubrir los mejores bares",
-            "username_label": "Nombre de usuario",
-            "email_label": "Correo electrónico",
-            "password_label": "Contraseña",
-            "confirm_password_label": "Confirmar contraseña",
-            "role_label": "Rol",
-            "role_options": ["Cliente", "Propietario de bar", "Consejo de la ciudad", "Oficial de policía"],
-            "show_password": "Mostrar contraseña",
-            "hide_password": "Ocultar contraseña",
-            "primary_button": "Crear cuenta",
-            "secondary_button": "Iniciar sesión"
-        },
-        "customer":
-        {
-            "sub_role": "Descubrir",
-            "role": "Bares",
-            "subtitle": "Datos de tráfico y calidad del aire en vivo para planear tu noche perfecta",
-            "info_title": "Entendiendo los datos",
-            "traffic_flow_title": "Flujo de tráfico",
-            "traffic_flow_desc": "Proxi de distancia de los sensores indica \ndensidad de la multitud",
-            "air_quality_title": "Índice de calidad del aire",
-            "air_quality_desc": "0-50 Bueno, 51-100 Moderado, 100+ Malo",
-            "view_details": "Ver detalles",
-            "no_bars": "No hay bares disponibles. Revisa tu archivo bars.json."
-        },
-        "bar_owner":
-        {
-            "header": {
-                "sub_role": "Panel de lugar inteligente",
-                "role": "Propietario de bar"
-            },
-            "sidebar": {},
-            "main": {
-                "subtitle": "📡 Monitoreo automático desde el hub de sensores.\nPanel solo de visualización."
-            }
-        },
-        "city_council":
-        {
-            "header": {
-                "sub_role": "Ciudad inteligente",
-                "role": "Consejo de la ciudad"
-            },
-            "sidebar": {},
-            "main": {
-                "subtitle": "Monitorea ocupación y niveles de iluminación en todos los locales registrados"
-            }
-        },
-        "police":
-        {
-            "header": {
-                "sub_role": "Ciudad inteligente",
-                "role": "Vigilancia policial"
-            },
-            "sidebar": {},
-            "main": {
-                "subtitle": "Inventario de cámaras en vivo, clasificación de alertas y acciones rápidas para la Calle de Bares"
-            }
-        },
-        "map":
-        {
-            "header_title": "🗺️  Mapa de concurrencia en vivo",
-            "last_updated": "Última actualización: {time}",
-            "back": "← Volver",
-            "crowdedness_levels_title": "📊 Niveles de concurrencia",
-            "all_bars": "📍 Todos los bares",
-            "map_label": "Mapa",
-            "level_empty": "Vacío",
-            "level_quiet": "Tranquilo",
-            "level_moderate": "Moderado",
-            "level_busy": "Ocupado",
-            "level_packed": "Lleno",
-            "range_empty": "0-20%",
-            "range_quiet": "20-40%",
-            "range_moderate": "40-60%",
-            "range_busy": "60-80%",
-            "range_packed": "80-100%"
-        }
+    "login": {
+      "title": "Login",
+      "subtitle": "Log in to continue",
+      "email_label": "Email",
+      "password_label": "Password",
+      "show_password": "Show Password",
+      "hide_password": "Hide Password",
+      "primary_button": "Login",
+      "secondary_button": "Create an Account"
+    },
+    "signup": {
+      "title": "Register",
+      "subtitle": "Join us to discover the Best Bars",
+      "username_label": "Username",
+      "email_label": "Email",
+      "password_label": "Password",
+      "confirm_password_label": "Confirm Password",
+      "role_label": "Role",
+      "role_options": ["Customer", "Bar Owner", "City Council", "Police Officer"],
+      "show_password": "Show Password",
+      "hide_password": "Hide Password",
+      "primary_button": "Create Account",
+      "secondary_button": "Login"
+    },
+    "customer": {
+      "sub_role": "Discover",
+      "role": "Bars",
+      "subtitle": "Live traffic and air quality data to plan your perfect evening",
+      "info_title": "Understanding the Data",
+      "district_label": "District:",
+      "all_label": "All",
+      "search_placeholder": "🔍  Search bars by name...",
+      "showing_bars": "Showing {count} bar(s)",
+      "traffic_flow_title": "Traffic Flow",
+      "traffic_flow_desc": "Distance proxy from sensors indicates \ncrowd density",
+      "busy_badge": "📈 Busy",
+      "quiet_badge": "🍃 Quiet",
+      "crowd_desc_busy": "Popular time",
+      "crowd_desc_quiet": "Relaxed atmosphere",
+      "air_quality_title": "Air Quality Index",
+      "air_quality_desc": "0-50 Good, 51-100, Moderate, 100+ Poor",
+      "air_quality_level_good": "Good",
+      "air_quality_level_moderate": "Moderate",
+      "air_quality_level_poor": "Poor",
+      "air_desc_good": "Fresh and pleasant",
+      "air_desc_moderate": "Acceptable air quality",
+      "air_desc_poor": "Poor air quality",
+      "view_details": "View Details",
+      "no_bars_found": "No bars found matching your search.",
+      "no_bars": "No bars available. Check your bars.json file."
+    },
+    "bar_owner": {
+      "header": { "sub_role": "Smart Venue Dashboard", "role": "Bar Owner" },
+      "sidebar": {},
+      "main": { "subtitle": "📡 Automatic monitoring from the sensor hub.\nDisplay-only dashboard." }
+    },
+    "city_council": {
+      "header": { "sub_role": "Smart City", "role": "City Council" },
+      "sidebar": {},
+      "main": { "subtitle": "Monitor occupancy and lighting levels across all registered venues" },
+      "sub_role": "Smart City",
+      "role": "City Council",
+      "subtitle": "Monitor occupancy and lighting levels across all registered venues",
+      "signals_thresholds": "Signals & Thresholds",
+      "occupancy_title": "👥  Occupancy",
+      "empty_label": "Empty",
+      "quiet_label": "Quiet",
+      "moderate_label": "Moderate",
+      "busy_label": "Busy",
+      "packed_label": "Packed",
+      "range_empty": "0-20%",
+      "range_quiet": "20-40%",
+      "range_moderate": "40-60%",
+      "range_busy": "60-80%",
+      "range_packed": "80-100%",
+      "air_quality_chart_title": "🌿  Air Quality (AQI)",
+      "aq_range_good": "0–50: Good",
+      "aq_range_moderate": "51–100: Moderate",
+      "aq_range_poor": "100+: Poor",
+      "aq_section_title": "🌿  Air Quality",
+      "crowd_desc_busy": "Popular time",
+      "crowd_desc_quiet": "Relaxed atmosphere",
+      "aq_section_title": "🌿  Calidad del aire",
+      "crowd_desc_busy": "Horario popular",
+      "crowd_desc_quiet": "Ambiente relajado",
+      "refresh_data": "🔄  Refresh Data",
+      "all_bars": "All Bars",
+      "total_bars_card": "Total Bars",
+      "alerts_card": "Alerts",
+      "warnings_card": "Warnings",
+      "alerts_tab": "Alerts",
+      "warnings_tab": "Warnings",
+      "no_bars_filtered": "No bars to display for this filter.",
+      "aq_good": "Good",
+      "aq_moderate": "Moderate",
+      "aq_poor": "Poor",
+      "status_prefix": "Status:",
+      "status_alert": "🚨  ALERT",
+      "status_warning": "⚠️  WARNING",
+      "status_normal": "✔  NORMAL",
+      "just_now": "Just now"
+    },
+    "police": {
+      "header": { "sub_role": "Smart City", "role": "Police Surveillance" },
+      "sidebar": {},
+      "main": { "subtitle": "Live camera inventory, alert triage, and quick actions for Street of Bars" }
+    },
+    "map": {
+      "header_title": "🗺️  Live Bar Crowdedness Map",
+      "last_updated": "Last updated: {time}",
+      "back": "← Back",
+      "crowdedness_levels_title": "📊 Crowdedness Levels",
+      "all_bars": "📍 All Bars",
+      "map_label": "Map",
+      "level_empty": "Empty",
+      "level_quiet": "Quiet",
+      "level_moderate": "Moderate",
+      "level_busy": "Busy",
+      "level_packed": "Packed",
+      "range_empty": "0-20%",
+      "range_quiet": "20-40%",
+      "range_moderate": "40-60%",
+      "range_busy": "60-80%",
+      "range_packed": "80-100%",
+      "no_bars": "No bars to display",
+      "people_label": "People",
+      "guests": "guests",
+      "your_bars": "Your Bar(s)",
+      "people_over_capacity": "{people}/{capacity} guests",
+      "street_name": "STREET OF BARS",
+      "occupancy_label": "Occupancy"
+      ,"status_prefix": "Status:"
+    },
+    "report": {
+      "back": "← Back",
+      "historical_report": "Historical Report",
+      "all_time_report": "📋  All-Time Report",
+      "weekly_report": "📊  Weekly Report",
+      "all_time_subtitle": "All available historical sensor data for bars in {district}",
+      "weekly_subtitle": "Sensor data from the last {days} days for bars in {district}",
+      "historical_data": "Historical sensor data",
+      "total_bars": "Total Bars",
+      "total_readings": "Total Readings",
+      "avg_occupancy": "Avg Occupancy",
+      "peak_aqi": "Peak AQI",
+      "peak_hour": "Peak Hour",
+      "busiest_bar": "Busiest Bar",
+      "avg_occupancy_by_hour": "⏱  Average Occupancy by Hour  (18:00 – 03:00, bar hours only)",
+      "night_time_note": "Night-time readings only — daytime (04:00–17:59) excluded to reflect actual bar hours",
+      "district_overview": "🗺  District Overview",
+      "district_note": "Bar filled to Peak occupancy — the busiest individual bar, not the district average.",
+      "bars": "bars",
+      "readings": "readings",
+      "peak_label": "Peak",
+      "avg_label": "avg",
+      "bar_breakdown": "🍺  Bar-by-Bar Breakdown",
+      "no_report_data": "No report data available for this district.",
+      "no_data": "No data",
+      "capacity": "Capacity",
+      "hist_avg_occupancy": "Hist. Avg Occupancy",
+      "peak_air_quality": "Peak Air Quality",
+      "tooltip_district": "📍 District",
+      "tooltip_readings": "📡 Readings",
+      "tooltip_avg_occ": "👥 Avg Occ.",
+      "tooltip_air_quality": "🌿 Air Quality",
+      "tooltip_peak": "🔥 Peak",
+      "driven_by": "↑ driven by {bar}",
+      "close": "Close",
+      "status_prefix": "Status:",
+      "status_alert": "🚨  ALERT",
+      "status_warning": "⚠️  WARNING",
+      "status_normal": "✔  NORMAL",
+      "just_now": "Just now",
+      "peak_N/A": "N/A"
     }
+  },
+  "es": {
+    "common": {
+      "hello_guest": "Hola invitado",
+      "hello_user": "Hola estimado {role} {name}",
+      "crowdedness_map": "Mapa de concurrencia",
+      "login_success_title": "Inicio de sesión exitoso",
+      "login_success_message": "Inicio de sesión exitoso.\n\nCorreo: {email}\nRol: {role}",
+      "login_error_title": "Error de inicio de sesión",
+      "login_error_message": "Correo electrónico o contraseña inválidos",
+      "registration_error_title": "Error de registro",
+      "registration_error_message": "Error en el registro",
+      "account_created_title": "Cuenta creada",
+      "account_created_message": "Cuenta creada con éxito.\n\nNombre: {name}\nCorreo: {email}\nRol: {role}"
+    },
+    "login": {
+      "title": "Iniciar Sesión",
+      "subtitle": "Inicia sesión para continuar",
+      "email_label": "Correo electrónico",
+      "password_label": "Contraseña",
+      "show_password": "Mostrar contraseña",
+      "hide_password": "Ocultar contraseña",
+      "primary_button": "Iniciar Sesión",
+      "secondary_button": "Crear una cuenta"
+    },
+    "signup": {
+      "title": "Registro",
+      "subtitle": "Únete a nosotros para descubrir los mejores bares",
+      "username_label": "Nombre de usuario",
+      "email_label": "Correo electrónico",
+      "password_label": "Contraseña",
+      "confirm_password_label": "Confirmar contraseña",
+      "role_label": "Rol",
+      "role_options": ["Cliente", "Propietario de bar", "Consejo de la ciudad", "Oficial de policía"],
+      "show_password": "Mostrar contraseña",
+      "hide_password": "Ocultar contraseña",
+      "primary_button": "Crear cuenta",
+      "secondary_button": "Iniciar sesión"
+    },
+    "customer": {
+      "sub_role": "Descubrir",
+      "role": "Bares",
+      "subtitle": "Datos de tráfico y calidad del aire en vivo para planear tu noche perfecta",
+      "info_title": "Entendiendo los datos",
+      "district_label": "Distrito:",
+      "all_label": "Todos",
+      "search_placeholder": "🔍  Busca bares por nombre...",
+      "showing_bars": "Mostrando {count} bar(s)",
+      "traffic_flow_title": "Flujo de tráfico",
+      "traffic_flow_desc": "Proxi de distancia de los sensores indica \ndensidad de la multitud",
+      "busy_badge": "📈 Ocupado",
+      "quiet_badge": "🍃 Tranquilo",
+      "crowd_desc_busy": "Horario popular",
+      "crowd_desc_quiet": "Ambiente relajado",
+      "air_quality_title": "Índice de calidad del aire",
+      "air_quality_desc": "0-50 Bueno, 51-100 Moderado, 100+ Malo",
+      "air_quality_level_good": "Bueno",
+      "air_quality_level_moderate": "Moderado",
+      "air_quality_level_poor": "Malo",
+      "air_desc_good": "Fresco y agradable",
+      "air_desc_moderate": "Calidad de aire aceptable",
+      "air_desc_poor": "Mala calidad de aire",
+      "view_details": "Ver detalles",
+      "no_bars_found": "No se encontraron bares que coincidan con tu búsqueda.",
+      "no_bars": "No hay bares disponibles. Revisa tu archivo bars.json."
+    },
+    "bar_owner": {
+      "header": { "sub_role": "Panel de lugar inteligente", "role": "Propietario de bar" },
+      "sidebar": {},
+      "main": { "subtitle": "📡 Monitoreo automático desde el hub de sensores.\nPanel solo de visualización." }
+    },
+    "city_council": {
+      "header": { "sub_role": "Ciudad inteligente", "role": "Consejo de la ciudad" },
+      "sidebar": {},
+      "main": { "subtitle": "Monitorea ocupación y niveles de iluminación en todos los locales registrados" },
+      "sub_role": "Ciudad inteligente",
+      "role": "Consejo de la ciudad",
+      "subtitle": "Monitorea ocupación y niveles de iluminación en todos los locales registrados",
+      "signals_thresholds": "Señales y Umbrales",
+      "occupancy_title": "👥  Ocupación",
+      "empty_label": "Vacío",
+      "quiet_label": "Tranquilo",
+      "moderate_label": "Moderado",
+      "busy_label": "Ocupado",
+      "packed_label": "Lleno",
+      "range_empty": "0-20%",
+      "range_quiet": "20-40%",
+      "range_moderate": "40-60%",
+      "range_busy": "60-80%",
+      "range_packed": "80-100%",
+      "air_quality_chart_title": "🌿  Calidad del aire (AQI)",
+      "aq_range_good": "0–50: Bueno",
+      "aq_range_moderate": "51–100: Moderado",
+      "aq_range_poor": "100+: Malo",
+      "refresh_data": "🔄  Actualizar datos",
+      "all_bars": "Todos los bares",
+      "total_bars_card": "Total de bares",
+      "alerts_card": "Alertas",
+      "warnings_card": "Advertencias",
+      "alerts_tab": "Alertas",
+      "warnings_tab": "Advertencias",
+      "no_bars_filtered": "No hay bares para mostrar con este filtro.",
+      "aq_good": "Bueno",
+      "aq_moderate": "Moderado",
+      "aq_poor": "Malo",
+      "status_prefix": "Estado:",
+      "status_alert": "🚨  ALERTA",
+      "status_warning": "⚠️  ADVERTENCIA",
+      "status_normal": "✔  NORMAL",
+      "just_now": "Justo ahora"
+    },
+    "police": {
+      "header": { "sub_role": "Ciudad inteligente", "role": "Vigilancia policial" },
+      "sidebar": {},
+      "main": { "subtitle": "Inventario de cámaras en vivo, clasificación de alertas y acciones rápidas para la Calle de Bares" }
+    },
+    "map": {
+      "header_title": "🗺️  Mapa de concurrencia en vivo",
+      "last_updated": "Última actualización: {time}",
+      "back": "← Volver",
+      "crowdedness_levels_title": "📊 Niveles de concurrencia",
+      "all_bars": "📍 Todos los bares",
+      "map_label": "Mapa",
+      "level_empty": "Vacío",
+      "level_quiet": "Tranquilo",
+      "level_moderate": "Moderado",
+      "level_busy": "Ocupado",
+      "level_packed": "Lleno",
+      "range_empty": "0-20%",
+      "range_quiet": "20-40%",
+      "range_moderate": "40-60%",
+      "range_busy": "60-80%",
+      "range_packed": "80-100%",
+      "no_bars": "No hay bares para mostrar",
+      "people_label": "Personas",
+      "guests": "invitados",
+      "your_bars": "Tus Bar(es)",
+      "people_over_capacity": "{people}/{capacity} invitados",
+      "street_name": "CALLE DE BARES",
+      "occupancy_label": "Ocupación"
+      ,"status_prefix": "Estado:"
+    },
+    "report": {
+      "back": "← Volver",
+      "historical_report": "Informe histórico",
+      "all_time_report": "📋  Informe de todos los tiempos",
+      "weekly_report": "📊  Informe semanal",
+      "all_time_subtitle": "Todos los datos históricos de sensores disponibles para bares en {district}",
+      "weekly_subtitle": "Datos de sensores de los últimos {days} días para bares en {district}",
+      "historical_data": "Datos históricos de sensores",
+      "total_bars": "Total de bares",
+      "total_readings": "Total de lecturas",
+      "avg_occupancy": "Ocupación media",
+      "peak_aqi": "AQI máximo",
+      "peak_hour": "Hora pico",
+      "busiest_bar": "Bar más concurrido",
+      "avg_occupancy_by_hour": "⏱  Ocupación media por hora  (18:00 – 03:00, sólo horas de bar)",
+      "night_time_note": "Lecturas nocturnas solamente — lecturas diurnas (04:00–17:59) excluidas para reflejar horas reales de bar",
+      "district_overview": "🗺  Resumen del distrito",
+      "district_note": "Bar lleno hasta la ocupación máxima — el bar individual más concurrido, no el promedio del distrito.",
+      "bars": "bares",
+      "readings": "lecturas",
+      "peak_label": "Pico",
+      "avg_label": "promedio",
+      "bar_breakdown": "🍺  Desglose por bar",
+      "no_report_data": "No hay datos de informe disponibles para este distrito.",
+      "no_data": "Sin datos",
+      "capacity": "Capacidad",
+      "hist_avg_occupancy": "Prom. hist. de ocupación",
+      "peak_air_quality": "Calidad del aire máxima",
+      "tooltip_district": "📍 Distrito",
+      "tooltip_readings": "📡 Lecturas",
+      "tooltip_avg_occ": "👥 Prom. ocup.",
+      "tooltip_air_quality": "🌿 Calidad del aire",
+      "tooltip_peak": "🔥 Pico",
+      "driven_by": "↑ impulsado por {bar}",
+      "close": "Cerrar",
+      "status_prefix": "Estado:",
+      "status_alert": "🚨  ALERTA",
+      "status_warning": "⚠️  ADVERTENCIA",
+      "status_normal": "✔  NORMAL",
+      "just_now": "Justo ahora",
+      "peak_N/A": "N/A"
+    }
+  }
 }
