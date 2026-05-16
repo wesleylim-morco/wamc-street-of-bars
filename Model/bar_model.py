@@ -135,6 +135,31 @@ class BarModel:
             if conn:
                 conn.close()
 
+    def get_district_id_by_name(self, district_name: str):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+
+            cursor.execute(
+                "SELECT district_id FROM districts WHERE name = %s",
+                (district_name,),
+            )
+            row = cursor.fetchone()
+            return row[0] if row else None
+
+        except Error as e:
+            print(f"Database error while getting district_id: {e}")
+            return None
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
     def get_report_rows(self, district: str, days: int) -> list[dict]:
         conn = None
         cursor = None

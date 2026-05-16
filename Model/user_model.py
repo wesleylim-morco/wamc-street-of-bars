@@ -108,11 +108,12 @@ class UserModel:
                 cursor.execute(
                     """
                     SELECT d.name AS district
-                    FROM bar_ownership_history bo
-                    JOIN bars b ON b.bar_id = bo.bar_id
-                    JOIN districts d ON d.district_id = b.district_id
-                    WHERE bo.email = %s
-                    AND bo.is_owned = 1
+                    FROM bar_ownership_history boh
+                    JOIN bars        b  ON b.bar_id      = boh.bar_id
+                    JOIN districts   d  ON d.district_id = b.district_id
+                    WHERE boh.email = %s
+                      AND boh.is_owned = 1
+                      AND boh.end_date IS NULL
                     LIMIT 1
                     """,
                     (email,)

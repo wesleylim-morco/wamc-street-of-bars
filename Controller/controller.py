@@ -231,6 +231,137 @@ class Controller:
         return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
 
     # --------------------------------------------------
+    # Requests
+    # --------------------------------------------------
+    def submit_bar_request(self, data):
+        bar_name = data.get("bar_name", "").strip()
+        bar_address = data.get("bar_address", "").strip()
+        license_type = data.get("license_type", "").strip()
+        district_name = data.get("district", "").strip()
+
+        if not bar_name or not bar_address or not license_type or not district_name:
+            return False, "Please fill in all fields."
+
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        district_id = self.model.get_district_id_by_name(district_name)
+        if not district_id:
+            return False, "Selected district was not found."
+
+        success = self.model.create_bar_request(
+            customer_email=user.email,
+            bar_name=bar_name,
+            bar_address=bar_address,
+            license_type=license_type,
+            district_id=district_id,
+        )
+
+        if success:
+            return True, "Request submitted successfully."
+        return False, "Could not submit request."
+
+    def get_pending_bar_requests(self):
+        return self.model.get_pending_bar_requests()
+
+    def approve_bar_request(self, request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_bar_request(request_id, user.email)
+        if success:
+            return True, "Request approved successfully."
+        detail = getattr(self.model.requests_model, "last_error", None)
+        if detail:
+            return False, f"Could not approve request. DB error: {detail}"
+        return False, "Could not approve request."
+
+    def reject_bar_request(self, request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_bar_request(request_id, user.email)
+        if success:
+            return True, "Request rejected successfully."
+        return False, "Could not reject request."
+
+    def submit_bar_transfer_request(self, new_owner_email):
+        new_owner_email = (new_owner_email or "").strip()
+        if not new_owner_email:
+            return False, "Please enter an email."
+
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        return self.model.create_transfer_request(
+            current_owner_email=user.email,
+            new_owner_email=new_owner_email,
+        )
+
+    def get_pending_transfer_requests(self):
+        return self.model.get_pending_transfer_requests()
+
+    def approve_transfer_request(self, transfer_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_transfer_request(transfer_id, user.email)
+        if success:
+            return True, "Transfer request approved successfully."
+        return False, "Could not approve transfer request."
+
+    def reject_transfer_request(self, transfer_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_transfer_request(transfer_id, user.email)
+        if success:
+            return True, "Transfer request rejected successfully."
+        return False, "Could not reject transfer request."
+
+    def submit_update_request(self, new_name, new_address, new_capacity, reason):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        return self.model.create_update_request(
+            owner_email=user.email,
+            new_name=new_name,
+            new_address=new_address,
+            new_capacity=new_capacity,
+            reason=reason,
+        )
+
+    def get_pending_update_requests(self):
+        return self.model.get_pending_update_requests()
+
+    def approve_update_request(self, update_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_update_request(update_id, user.email)
+        if success:
+            return True, "Update request approved successfully."
+        return False, "Could not approve update request."
+
+    def reject_update_request(self, update_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_update_request(update_id, user.email)
+        if success:
+            return True, "Update request rejected successfully."
+        return False, "Could not reject update request."
+
+    # --------------------------------------------------
     # City Council Reports
     # --------------------------------------------------
     def _occupancy_label_to_pct(self, label: str) -> int:
@@ -446,7 +577,7 @@ class Controller:
         }]
 
     # --------------------------------------------------
-    # Bar Owner
+    # Bar Owner - LIVE DATA ONLY
     # --------------------------------------------------
     def load_sensors_per_bar(self):
         return self.model.get_all_sensors()
@@ -507,11 +638,11 @@ class Controller:
     def get_police_bars_by_district(self) -> list[dict]:
         return self.police_model.get_bars_by_district()
 
-    def get_active_alerts(self) -> list[dict]:
-        return self.model.get_active_alerts()
-
     def get_police_cameras(self) -> list[dict]:
         return self.model.get_police_cameras()
+
+    def get_active_alerts(self) -> list[dict]:
+        return self.model.get_active_alerts()
 
     def get_police_all_cameras(self) -> list[dict]:
         return self.police_model.get_all_cameras()
@@ -521,46 +652,3 @@ class Controller:
 
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)
-
-    # --------------------------------------------------
-    # Messaging
-    # --------------------------------------------------
-    def send_message(self, receiver_email: str, subject: str, body: str) -> dict:
-        user = self.model.current_user
-        if not user:
-            return {"ok": False, "error": "Not logged in"}
-        return self.message_model.send_message(user.email, receiver_email, subject, body)
-
-    def get_inbox(self) -> list[dict]:
-        user = self.model.current_user
-        if not user:
-            return []
-        return self.message_model.get_inbox(user.email)
-
-    def get_sent_messages(self) -> list[dict]:
-        user = self.model.current_user
-        if not user:
-            return []
-        return self.message_model.get_sent(user.email)
-
-    def get_unread_count(self) -> int:
-        user = self.model.current_user
-        if not user:
-            return 0
-        return self.message_model.get_unread_count(user.email)
-
-    def mark_message_read(self, message_id: int) -> bool:
-        return self.message_model.mark_as_read(message_id)
-
-    def get_message_recipients(self) -> list[dict]:
-        user = self.model.current_user
-        if not user:
-            return []
-        role = (user.role or "").strip().lower()
-        return self.message_model.get_recipients_for_role(role)
-
-    def delete_message(self, message_id: int) -> dict:
-        user = self.model.current_user
-        if not user:
-            return {"ok": False, "error": "Not logged in"}
-        return self.message_model.delete_message(message_id, user.email)

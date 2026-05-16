@@ -170,6 +170,55 @@ CREATE TABLE messages (
     FOREIGN KEY (receiver_email) REFERENCES users(email)
 );
 
+CREATE TABLE bar_requests (
+    request_id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_email VARCHAR(100) NOT NULL,
+    bar_name VARCHAR(100) NOT NULL,
+    bar_address VARCHAR(255) NOT NULL,
+    license_type VARCHAR(100) NOT NULL,
+    district_id VARCHAR(10) NOT NULL,
+    status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+    submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME,
+    reviewed_by VARCHAR(100),
+    FOREIGN KEY (customer_email) REFERENCES users(email),
+    FOREIGN KEY (district_id) REFERENCES districts(district_id),
+    FOREIGN KEY (reviewed_by) REFERENCES users(email)
+);
+
+CREATE TABLE bar_transfer_requests (
+    transfer_id INT AUTO_INCREMENT PRIMARY KEY,
+    bar_id VARCHAR(10) NOT NULL,
+    current_owner_email VARCHAR(100) NOT NULL,
+    new_owner_email VARCHAR(100) NOT NULL,
+    status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+    requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME,
+    reviewed_by VARCHAR(100),
+    notes TEXT,
+    FOREIGN KEY (bar_id) REFERENCES bars(bar_id),
+    FOREIGN KEY (current_owner_email) REFERENCES users(email),
+    FOREIGN KEY (new_owner_email) REFERENCES users(email),
+    FOREIGN KEY (reviewed_by) REFERENCES users(email)
+);
+
+CREATE TABLE bar_update_requests (
+    update_id INT AUTO_INCREMENT PRIMARY KEY,
+    bar_id VARCHAR(10) NOT NULL,
+    owner_email VARCHAR(100) NOT NULL,
+    new_name VARCHAR(100),
+    new_address VARCHAR(255),
+    new_capacity INT,
+    reason TEXT,
+    status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+    requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME,
+    reviewed_by VARCHAR(100),
+    FOREIGN KEY (bar_id) REFERENCES bars(bar_id),
+    FOREIGN KEY (owner_email) REFERENCES users(email),
+    FOREIGN KEY (reviewed_by) REFERENCES users(email)
+);
+
 INSERT INTO users (email, username, password, role, approval_status, created_at, approved_at) VALUES
 ('alex@gmail.com','Alex','12345','customer','approved',NOW(),NOW()),
 ('chris@gmail.com','Chris','12345','bar_owner','approved',NOW(),NOW()),
