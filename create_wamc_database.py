@@ -176,7 +176,7 @@ CREATE TABLE bar_requests (
     bar_name VARCHAR(100) NOT NULL,
     bar_address VARCHAR(255) NOT NULL,
     license_type VARCHAR(100) NOT NULL,
-    district_id VARCHAR(10) NOT NULL,
+    district_id INT(10) NOT NULL,
     status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
     submitted_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     reviewed_at DATETIME,
@@ -188,7 +188,7 @@ CREATE TABLE bar_requests (
 
 CREATE TABLE bar_transfer_requests (
     transfer_id INT AUTO_INCREMENT PRIMARY KEY,
-    bar_id VARCHAR(10) NOT NULL,
+    bar_id INT NOT NULL,
     current_owner_email VARCHAR(100) NOT NULL,
     new_owner_email VARCHAR(100) NOT NULL,
     status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
@@ -204,7 +204,7 @@ CREATE TABLE bar_transfer_requests (
 
 CREATE TABLE bar_update_requests (
     update_id INT AUTO_INCREMENT PRIMARY KEY,
-    bar_id VARCHAR(10) NOT NULL,
+    bar_id INT NOT NULL,
     owner_email VARCHAR(100) NOT NULL,
     new_name VARCHAR(100),
     new_address VARCHAR(255),
