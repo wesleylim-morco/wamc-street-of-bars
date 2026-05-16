@@ -20,10 +20,9 @@ class BaseView(tk.Frame):
         self.main_frame = tk.Frame(self, bg="#f0f4f8")
         self.main_frame.pack(fill="both", expand=True)
 
-        self.main_frame.grid_rowconfigure(0, weight=0)  # header
-        self.main_frame.grid_rowconfigure(1, weight=0)  # subtitle
-        self.main_frame.grid_rowconfigure(2, weight=1)  # content
-
+        self.main_frame.grid_rowconfigure(0, weight=0)
+        self.main_frame.grid_rowconfigure(1, weight=0)
+        self.main_frame.grid_rowconfigure(2, weight=1)
         self.main_frame.grid_columnconfigure(0, weight=1)
 
     def build_header(self):
@@ -108,6 +107,37 @@ class BaseView(tk.Frame):
             command=lambda: self.controller.nav.route("Map")
         )
         self.map_button.pack(side="left", padx=(0, 8))
+
+        # Inbox button with unread badge
+        inbox_container = tk.Frame(button_row, bg="#4da6ff")
+        inbox_container.pack(side="left", padx=(0, 8))
+
+        self.inbox_button = ctk.CTkButton(
+            inbox_container,
+            text="✉  Inbox",
+            fg_color="#1e88e5",
+            hover_color="#1669c1",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            border_width=1,
+            border_color="#90caf9",
+            font=("Helvetica", 12),
+            command=self._on_inbox_click
+        )
+        self.inbox_button.pack()
+
+        self._badge_var = tk.StringVar(value="")
+        self._badge_label = tk.Label(
+            inbox_container,
+            textvariable=self._badge_var,
+            fg="white",
+            bg="#e74c3c",
+            font=("Helvetica", 8, "bold"),
+            padx=4,
+            pady=0
+        )
+        self._badge_label.place_forget()
 
         self.logout_button = ctk.CTkButton(
             button_row,
@@ -198,9 +228,58 @@ class BaseView(tk.Frame):
         else:
             self.sub_role_label.config(text=base)
 
+    def update_inbox_badge(self):
+        try:
+            count = self.controller.get_unread_count()
+        except Exception:
+            count = 0
+
+        if count > 0:
+            self._badge_var.set(str(count))
+            self._badge_label.place(relx=1.0, rely=0.0, anchor="ne", x=4, y=-4)
+        else:
+            self._badge_label.place_forget()
+
+    def _on_inbox_click(self):
+        from Views.MessageView import MessageView
+
+        self.clear_main()
+
+        self.main_container.grid_rowconfigure(0, weight=1)
+        self.main_container.grid_columnconfigure(0, weight=1)
+
+        panel = MessageView(
+            self.main_container,
+            controller=self.controller,
+            on_close=self._restore_dashboard
+        )
+        panel.grid(row=0, column=0, sticky="nsew")
+
+        self._badge_label.place_forget()
+
+    def _restore_dashboard(self):
+        """Called by MessageView when user clicks Back."""
+        self.clear_main()
+        self._rebuild_after_inbox()
+
+    def _rebuild_after_inbox(self):
+        """
+        Called after returning from the inbox.
+        Default implementation calls on_show() — safe for views that fully
+        rebuild in on_show (BarOwnerView, PoliceOfficerView).
+        CityCouncilView overrides this because it caches widget references
+        in _stat_labels which get destroyed by clear_main().
+        """
+        self.on_show()
+
     def on_show(self):
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
+        self.update_inbox_badge()
+
+    def on_hide(self):
+        """Called by NavigationController before switching away. Override to unbind scroll etc."""
+        pass
 
     def logout(self):
         self.controller.model.user_model.current_user = None

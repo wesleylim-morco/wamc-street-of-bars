@@ -39,22 +39,15 @@ class CityCouncilView(BaseView):
             text="Monitor occupancy and lighting levels across all registered venues"
         )
 
+        # Must be set before _add_report_buttons so the badge label can reference it
+        self._badge_var = tk.StringVar(value="")
+
         self._add_report_buttons()
 
         self.active_tab = "All Bars"
         self._bars_cache: list[dict] = []
 
-        self.clear_main()
-
-        self.main_container.grid_rowconfigure(0, weight=0)
-        self.main_container.grid_rowconfigure(1, weight=1)
-        self.main_container.grid_columnconfigure(0, weight=4)
-        self.main_container.grid_columnconfigure(1, weight=1)
-
-        self._build_stats_row()
-        self._build_sidebar()
-        self._build_content_area()
-        self.reload_bars()
+        self._rebuild_after_inbox()
 
     def _add_report_buttons(self):
         right_frame = self.map_button.master
@@ -91,6 +84,36 @@ class CityCouncilView(BaseView):
             command=self._on_weekly_report,
         ).grid(row=0, column=1, padx=(0, 8), pady=10)
 
+        # Inbox button with unread badge
+        inbox_container = tk.Frame(right_frame, bg="#4da6ff")
+        inbox_container.grid(row=0, column=2, padx=(0, 8), pady=10)
+
+        self.inbox_button = ctk.CTkButton(
+            inbox_container,
+            text="✉  Inbox",
+            fg_color="#1e88e5",
+            hover_color="#1669c1",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            border_width=1,
+            border_color="#90caf9",
+            font=("Helvetica", 12),
+            command=self._on_inbox_click
+        )
+        self.inbox_button.pack()
+
+        self._badge_label = tk.Label(
+            inbox_container,
+            textvariable=self._badge_var,
+            fg="white",
+            bg="#e74c3c",
+            font=("Helvetica", 8, "bold"),
+            padx=4,
+            pady=0
+        )
+        self._badge_label.place_forget()
+
         self.logout_button = ctk.CTkButton(
             right_frame,
             text="Logout",
@@ -105,6 +128,27 @@ class CityCouncilView(BaseView):
             command=self.logout
         )
         self.logout_button.grid(row=0, column=3, padx=(8, 0), pady=10, sticky="e")
+
+    # --------------------------------------------------
+    # Override: fully rebuild dashboard after returning
+    # from inbox, so _stat_labels always points to fresh
+    # widgets (clear_main() destroys the old ones)
+    # --------------------------------------------------
+    def _rebuild_after_inbox(self):
+        self.clear_main()
+
+        self.main_container.grid_rowconfigure(0, weight=0)
+        self.main_container.grid_rowconfigure(1, weight=1)
+        self.main_container.grid_columnconfigure(0, weight=4)
+        self.main_container.grid_columnconfigure(1, weight=1)
+
+        self._stat_labels = {}
+        self._build_stats_row()
+        self._build_sidebar()
+        self._build_content_area()
+        self.reload_bars()
+        self.update_district_badge()
+        self.update_inbox_badge()
 
     def _build_stats_row(self):
         stats_row = tk.Frame(self.main_container, bg="#f0f4f8")
@@ -356,7 +400,11 @@ class CityCouncilView(BaseView):
         self.canvas.itemconfig(self.cards_window, width=e.width)
 
     def _on_mousewheel(self, e):
-        self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+        try:
+            if self.canvas and self.canvas.winfo_exists():
+                self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+        except Exception:
+            pass
 
     def _build_tabs(self):
         tab_row = tk.Frame(self.content_wrap, bg="#f0f4f8")
