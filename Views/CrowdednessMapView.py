@@ -1,8 +1,12 @@
 import tkinter as tk
 import math
+import sys
 import customtkinter as ctk
 from datetime import datetime
 from Views.BaseView import BaseView
+from compat import (IS_MAC, CURSOR_HAND, CURSOR_RESIZE,
+                    flat_btn, scroll_delta,
+                    bind_mousewheel, bind_mousewheel_all, unbind_mousewheel_all)
 
 # ---------------------------------------------------------------------------
 # Palette
@@ -320,7 +324,7 @@ class CrowdednessMapView(BaseView):
         self._canvas.pack(fill=tk.BOTH, expand=True)
         self._canvas.bind("<Configure>",       self._on_resize)
         self._canvas.bind("<Motion>",          self._on_motion)
-        self._canvas.bind("<MouseWheel>",      self._on_scroll)
+        bind_mousewheel(self._canvas,          self._on_scroll)
         self._canvas.bind("<ButtonPress-1>",   self._on_drag_start)
         self._canvas.bind("<B1-Motion>",       self._on_drag)
         self._canvas.bind("<ButtonRelease-1>", self._on_drag_end)
@@ -345,13 +349,10 @@ class CrowdednessMapView(BaseView):
         # Horizontally scrollable chip row — canvas + inner frame
         chip_outer = tk.Frame(ctrl, bg="#e8f0fe")
         chip_outer.pack(fill=tk.X, pady=(6, 2))
-
-        # Visible scrollbar: plain tk.Scrollbar with accent colours
-        chip_hsb = tk.Scrollbar(
-            chip_outer, orient="horizontal",
-            bg=COL_ACCENT, troughcolor="#dbeafe",
-            activebackground="#3a8fe8",
-            relief="flat", bd=0, width=10,
+        chip_hsb = ctk.CTkScrollbar(
+            chip_outer, orientation="horizontal",
+            button_color=COL_ACCENT,
+            button_hover_color="#3a8fe8",
         )
         chip_hsb.pack(side=tk.BOTTOM, fill=tk.X, padx=2, pady=(0, 2))
 
@@ -370,8 +371,8 @@ class CrowdednessMapView(BaseView):
         ))
         # Mouse-wheel horizontal scroll on chip row
         for w in (self._chip_cv, self._chip_frame):
-            w.bind("<MouseWheel>", lambda e: self._chip_cv.xview_scroll(
-                int(-1 * (e.delta / 120)), "units"))
+            bind_mousewheel(w, lambda e: self._chip_cv.xview_scroll(
+                scroll_delta(e), "units"))
 
         ctk.CTkFrame(sb, fg_color=COL_BORDER, height=1,
                      corner_radius=0).pack(fill=tk.X)
@@ -418,8 +419,8 @@ class CrowdednessMapView(BaseView):
         self._list_cv.bind("<Configure>", lambda e: self._list_cv.itemconfig(
             self._li_win, width=e.width))
         for w in (self._li, self._list_cv):
-            w.bind("<MouseWheel>", lambda e: self._list_cv.yview_scroll(
-                int(-1 * (e.delta / 120)), "units"))
+            bind_mousewheel(w, lambda e: self._list_cv.yview_scroll(
+                scroll_delta(e), "units"))
 
     def _refresh_sort_styles(self):
         for mode, btn in self._sort_btns.items():
@@ -454,13 +455,13 @@ class CrowdednessMapView(BaseView):
         text = label if district is None else label.split()[0]
         bg   = col if active else COL_BORDER
         fg   = "#ffffff" if active else COL_TXT2
-        tk.Button(
+        flat_btn(
             self._chip_frame,
             text=text,
             font=("Helvetica", 9, "bold" if active else "normal"),
             bg=bg, fg=fg,
             activebackground=col, activeforeground="#ffffff",
-            relief="flat", bd=0, padx=8, pady=4, cursor="hand2",
+            padx=8, pady=4, cursor=CURSOR_HAND,
             command=lambda d=district: self._set_filter(d),
         ).pack(side=tk.LEFT, padx=2, pady=2)
 
@@ -1145,9 +1146,9 @@ class CrowdednessMapView(BaseView):
         btn_cfg = dict(font=("Helvetica", 14, "bold"),
                        bg=BG_CARD, fg=COL_TXT,
                        activebackground="#f0f4f8", activeforeground=COL_ACCENT,
-                       relief="flat", bd=0, width=2, cursor="hand2")
+                       cursor=CURSOR_HAND)
 
-        tk.Button(zc, text="+", **btn_cfg,
+        flat_btn(zc, text="+", **btn_cfg,
                   command=lambda: self._zoom_by(1.25)).pack(
                       padx=6, pady=(6, 2))
 
@@ -1160,7 +1161,7 @@ class CrowdednessMapView(BaseView):
 
         tk.Frame(zc, bg=COL_BORDER, height=1).pack(fill=tk.X, padx=6)
 
-        tk.Button(zc, text="−", **btn_cfg,
+        flat_btn(zc, text="−", **btn_cfg,
                   command=lambda: self._zoom_by(0.8)).pack(
                       padx=6, pady=(2, 6))
 
@@ -1229,7 +1230,9 @@ class CrowdednessMapView(BaseView):
         self._reposition_zoom_controls()
 
     def _on_scroll(self, e):
-        factor = 1.12 if e.delta > 0 else 0.88
+        # scroll_delta() normalises across Mac/Windows (e.delta) and Linux (Button-4/5)
+        direction = scroll_delta(e)
+        factor = 1.12 if direction < 0 else 0.88
         new_zoom = max(0.5, min(5.0, self._zoom * factor))
         mx, my = e.x, e.y
         ratio = new_zoom / max(self._zoom, 1e-6)
@@ -1309,13 +1312,13 @@ class CrowdednessMapView(BaseView):
             bg=col, fg="#ffffff", anchor="w",
         ).pack(side=tk.LEFT, fill=tk.X, expand=True)
 
-        close_btn = tk.Button(
+        close_btn = flat_btn(
             title_bar, text="✕",
             font=("Helvetica", 9, "bold"),
             bg=col, fg="#ffffff",
             activebackground=_blend(col, "#000000", 0.2),
             activeforeground="#ffffff",
-            relief="flat", bd=0, padx=6, pady=0, cursor="hand2",
+            padx=6, pady=0, cursor=CURSOR_HAND,
             command=lambda bid=bar_id: self._close_popup(bid),
         )
         close_btn.pack(side=tk.RIGHT)
@@ -1372,7 +1375,7 @@ class CrowdednessMapView(BaseView):
             resize_bar, text="⠿",
             font=("Helvetica", 9),
             bg="#f7fafc", fg=COL_TXT2,
-            cursor="size_nw_se", anchor="e",
+            cursor=CURSOR_RESIZE, anchor="e",
         )
         resize_grip.pack(side=tk.RIGHT, padx=(0, 4))
 
