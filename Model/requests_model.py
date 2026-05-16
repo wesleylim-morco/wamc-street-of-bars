@@ -305,7 +305,7 @@ class RequestsModel:
 
             cursor.execute(
                 """
-                SELECT email, role, approval_status
+                SELECT email, role
                 FROM users
                 WHERE email = %s
                 """,
@@ -318,9 +318,6 @@ class RequestsModel:
 
             if new_owner_email == current_owner_email:
                 return False, "You cannot transfer the bar to yourself"
-
-            if new_user["approval_status"] != "approved":
-                return False, "Target user is not approved"
 
             if new_user["role"] != "customer":
                 return False, "Target user must be a customer"
