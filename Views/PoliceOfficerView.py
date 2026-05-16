@@ -83,37 +83,66 @@ class PoliceOfficerView(BaseView):
         self._scroll_frame.bind("<Configure>", on_frame_configure)
         self._scroll_canvas.bind("<Configure>", on_canvas_configure)
 
+        # NOTE: bind_all is intentionally NOT used here.
+        # Scroll is bound/unbound via on_show/on_hide to avoid
+        # firing on destroyed canvases when navigating between views.
+        self.content_frame = self._scroll_frame
+
+    def _bind_scroll(self):
         self._scroll_canvas.bind_all(
             "<MouseWheel>",
-            lambda e: self._scroll_canvas.yview_scroll(
-                int(-1 * (e.delta / 120)),
-                "units"
-            )
+            self._safe_scroll
         )
-
         self._scroll_canvas.bind_all(
             "<Button-4>",
-            lambda e: self._scroll_canvas.yview_scroll(-1, "units")
+            lambda e: self._safe_scroll_direction(-1)
         )
-
         self._scroll_canvas.bind_all(
             "<Button-5>",
-            lambda e: self._scroll_canvas.yview_scroll(1, "units")
+            lambda e: self._safe_scroll_direction(1)
         )
 
-        self.content_frame = self._scroll_frame
+    def _unbind_scroll(self):
+        try:
+            if self._scroll_canvas and self._scroll_canvas.winfo_exists():
+                self._scroll_canvas.unbind_all("<MouseWheel>")
+                self._scroll_canvas.unbind_all("<Button-4>")
+                self._scroll_canvas.unbind_all("<Button-5>")
+        except Exception:
+            pass
+
+    def _safe_scroll(self, e):
+        try:
+            if self._scroll_canvas and self._scroll_canvas.winfo_exists():
+                self._scroll_canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+        except Exception:
+            pass
+
+    def _safe_scroll_direction(self, direction: int):
+        try:
+            if self._scroll_canvas and self._scroll_canvas.winfo_exists():
+                self._scroll_canvas.yview_scroll(direction, "units")
+        except Exception:
+            pass
 
     def on_show(self):
         super().on_show()
         self.update_district_badge()
 
-        if self._scroll_canvas is None:
-            self._setup_scroll()
+        # Always rebuild the scroll area fresh on every show
+        self._scroll_canvas = None
+        self._scroll_frame = None
+        self._setup_scroll()
 
         for widget in self.content_frame.winfo_children():
             widget.destroy()
+
         self._all_cameras = self.controller.get_police_all_cameras()
         self.build_dashboard()
+        self._bind_scroll()
+
+    def on_hide(self):
+        self._unbind_scroll()
 
     def build_dashboard(self):
         self._build_stats_row()
@@ -199,21 +228,18 @@ class PoliceOfficerView(BaseView):
         self._build_captures_panel(right)
 
     def _build_camera_panel(self, parent):
-        # Header
         header = tk.Frame(parent, bg="white")
         header.pack(fill="x", padx=16, pady=(14, 10))
 
         tk.Label(header, text="Camera Frames", fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
 
-        # Filter row
         filter_row = tk.Frame(parent, bg="white")
         filter_row.pack(fill="x", padx=16, pady=(0, 10))
 
         tk.Label(filter_row, text="Filter by bar", fg="#4a5568", bg="white",
                  font=("Helvetica", 10)).pack(side="left", padx=(0, 8))
 
-        # Build bar options
         bar_names = ["All Bars"] + sorted(set(c["bar_name"] for c in self._all_cameras))
         self._filter_var.set("All Bars")
 
@@ -251,7 +277,6 @@ class PoliceOfficerView(BaseView):
 
         tk.Frame(parent, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 6))
 
-        # Scrollable camera list
         self._camera_list_frame = tk.Frame(parent, bg="white")
         self._camera_list_frame.pack(fill="both", expand=True, padx=16, pady=(0, 14))
 
@@ -306,7 +331,6 @@ class PoliceOfficerView(BaseView):
         else:
             self._feed_placeholder(feed_frame, cam.get("image_ref", ""))
 
-        # "Click to view" hover label — only for active cameras
         if is_active:
             hover_lbl = tk.Label(
                 feed_frame,
@@ -357,7 +381,6 @@ class PoliceOfficerView(BaseView):
         tk.Label(left, text=f"Latest frame: {cam.get('latest_frame', '')}",
                  fg="#a0aec0", bg="white", font=("Helvetica", 9)).pack(anchor="w")
 
-        # Take Picture button — greyed out if offline
         take_btn = ctk.CTkButton(
             info_row,
             text="Take Picture",
@@ -383,7 +406,6 @@ class PoliceOfficerView(BaseView):
         result = self.controller.police_take_picture(cam["sensor_id"])
         if result.get("ok"):
             messagebox.showinfo("Picture Captured", result["message"])
-            # Refresh data
             self._all_cameras = self.controller.get_police_all_cameras()
             self._render_camera_list()
             self._render_captures_list()
@@ -442,24 +464,19 @@ class PoliceOfficerView(BaseView):
         inner = tk.Frame(row, bg="#f8fafc")
         inner.pack(fill="x", padx=12, pady=10)
 
-        # Bar name (bold)
         tk.Label(inner, text=cap["bar_name"], fg="#2d3748", bg="#f8fafc",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
 
-        # District • sensor • location
         meta = f"{cap['district_name']} • Camera {cap['sensor_id']} • {cap.get('location', '')}"
         tk.Label(inner, text=meta, fg="#718096", bg="#f8fafc",
                  font=("Helvetica", 9)).pack(anchor="w")
 
-        # image_ref filename
         tk.Label(inner, text=cap.get("image_ref", ""), fg="#4a5568", bg="#f8fafc",
                  font=("Helvetica", 10)).pack(anchor="w", pady=(2, 0))
 
-        # Timestamp
         tk.Label(inner, text=f"Captured: {cap.get('timestamp', '')}", fg="#a0aec0", bg="#f8fafc",
                  font=("Helvetica", 9)).pack(anchor="w")
 
-        # Preview button
         preview_btn = ctk.CTkButton(
             inner,
             text="Preview",
@@ -603,11 +620,11 @@ class PoliceOfficerView(BaseView):
 
         if occupancy and occupancy != "—":
             occ_colors = {
-                "empty": ("#27500A", "#EAF3DE"),
-                "quiet": ("#27500A", "#EAF3DE"),
+                "empty":    ("#27500A", "#EAF3DE"),
+                "quiet":    ("#27500A", "#EAF3DE"),
                 "moderate": ("#633806", "#FAEEDA"),
-                "busy": ("#791F1F", "#FCEBEB"),
-                "packed": ("#791F1F", "#FCEBEB"),
+                "busy":     ("#791F1F", "#FCEBEB"),
+                "packed":   ("#791F1F", "#FCEBEB"),
             }
             occ_fg, occ_bg = occ_colors.get(occupancy, ("#718096", "#f0f4f8"))
             tk.Label(footer, text=occupancy.title(),

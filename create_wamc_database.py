@@ -158,6 +158,17 @@ CREATE TABLE aqi_readings(
     timestamp DATETIME,
     FOREIGN KEY (sensor_id) REFERENCES sensors(sensor_id)
 );
+CREATE TABLE messages (
+    message_id     INT AUTO_INCREMENT PRIMARY KEY,
+    sender_email   VARCHAR(100) NOT NULL,
+    receiver_email VARCHAR(100) NOT NULL,
+    subject        VARCHAR(200),
+    body           TEXT,
+    is_read        BOOLEAN DEFAULT FALSE,
+    timestamp      DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (sender_email)   REFERENCES users(email),
+    FOREIGN KEY (receiver_email) REFERENCES users(email)
+);
 
 CREATE TABLE bar_requests (
     request_id INT AUTO_INCREMENT PRIMARY KEY,
@@ -1128,7 +1139,7 @@ def create_database():
         connection = mysql.connector.connect(
             host="localhost",
             user="root",
-            password="12345678",
+            password="wassemcraft12",
         )
 
         cursor = connection.cursor()
