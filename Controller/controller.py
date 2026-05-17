@@ -493,6 +493,13 @@ class Controller:
         if hasattr(frame, "set_language"):
             frame.set_language(lang)
 
+        if hasattr(frame, "update_language_buttons"):
+            frame.update_language_buttons()
+
+        message_panel = getattr(frame, "_message_panel", None)
+        if message_panel and message_panel.winfo_exists() and hasattr(message_panel, "set_language"):
+            message_panel.set_language(lang)
+
     # --------------------------------------------------
     # City Council Reports
     # --------------------------------------------------

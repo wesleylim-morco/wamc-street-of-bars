@@ -59,6 +59,8 @@ class CityCouncilView(BaseView):
         return self.controller.t("city_council", key, default=default)
 
     def set_language(self, lang: str) -> None:
+        self.update_language_buttons()
+
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
 
@@ -86,7 +88,14 @@ class CityCouncilView(BaseView):
         if hasattr(self, "inbox_button"):
             self.inbox_button.configure(text=self._t("inbox", default="✉  Inbox"))
         if hasattr(self, "logout_button"):
-            self.logout_button.configure(text=self._t("logout", default="Logout"))
+            self.logout_button.configure(
+                text=self.controller.t("common", "logout", default="Logout")
+            )
+
+        message_panel = getattr(self, "_message_panel", None)
+        if message_panel and message_panel.winfo_exists() and hasattr(message_panel, "set_language"):
+            message_panel.set_language(lang)
+            return
 
         self._rebuild_after_inbox()
 

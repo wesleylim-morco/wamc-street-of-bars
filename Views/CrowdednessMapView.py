@@ -170,7 +170,7 @@ class CrowdednessMapView(BaseView):
         except Exception:
             return default
 
-PULSE_MS = 60
+    PULSE_MS = 60
 
     def __init__(self, parent, controller):
         super().__init__(parent, controller)

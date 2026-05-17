@@ -132,6 +132,9 @@ class BaseView(tk.Frame):
             command=self._on_inbox_click
         )
         self.inbox_button.pack()
+        self.inbox_button.configure(
+            text=self.controller.t("common", "inbox", default="Inbox")
+        )
 
         self._badge_var = tk.StringVar(value="")
         self._badge_label = tk.Label(
@@ -176,6 +179,9 @@ class BaseView(tk.Frame):
             command=self.logout
         )
         self.logout_button.pack(side="left")
+        self.logout_button.configure(
+            text=self.controller.t("common", "logout", default="Logout")
+        )
 
     def build_subtitle(self):
         self.subtitle_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
@@ -281,11 +287,13 @@ class BaseView(tk.Frame):
             controller=self.controller,
             on_close=self._restore_dashboard
         )
+        self._message_panel = panel
         panel.grid(row=0, column=0, sticky="nsew")
 
         self._badge_label.place_forget()
 
     def _restore_dashboard(self):
+        self._message_panel = None
         self.clear_main()
         self._rebuild_after_inbox()
 
@@ -309,6 +317,16 @@ class BaseView(tk.Frame):
                 )
             )
 
+        if hasattr(self, "inbox_button") and self.inbox_button.winfo_exists():
+            self.inbox_button.configure(
+                text=self.controller.t("common", "inbox", default="Inbox")
+            )
+
+        if hasattr(self, "logout_button") and self.logout_button.winfo_exists():
+            self.logout_button.configure(
+                text=self.controller.t("common", "logout", default="Logout")
+            )
+
         self.update_language_buttons()
         self.update_inbox_badge()
         self.reload_view()
@@ -318,6 +336,20 @@ class BaseView(tk.Frame):
         pass
 
     def set_language(self, lang: str) -> None:
+        message_panel = getattr(self, "_message_panel", None)
+        if message_panel and message_panel.winfo_exists() and hasattr(message_panel, "set_language"):
+            self.update_language_buttons()
+            if hasattr(self, "inbox_button") and self.inbox_button.winfo_exists():
+                self.inbox_button.configure(
+                    text=self.controller.t("common", "inbox", default="Inbox")
+                )
+            if hasattr(self, "logout_button") and self.logout_button.winfo_exists():
+                self.logout_button.configure(
+                    text=self.controller.t("common", "logout", default="Logout")
+                )
+            message_panel.set_language(lang)
+            return
+
         if hasattr(self, "on_show"):
             self.on_show()
 

@@ -58,6 +58,8 @@ class BarOwnerView(BaseView):
         )
 
     def set_language(self, lang: str) -> None:
+        self.update_language_buttons()
+
         self.sub_role_label.config(
             text=self._t("sub_role", default="Smart Venue Dashboard", area="header")
         )
@@ -73,6 +75,11 @@ class BarOwnerView(BaseView):
                 area="main",
             )
         )
+
+        message_panel = getattr(self, "_message_panel", None)
+        if message_panel and message_panel.winfo_exists() and hasattr(message_panel, "set_language"):
+            message_panel.set_language(lang)
+            return
 
         self.clear_main()
         self.build_dashboard()

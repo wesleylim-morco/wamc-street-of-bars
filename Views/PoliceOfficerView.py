@@ -46,7 +46,7 @@ class PoliceOfficerView(BaseView):
         except Exception:
             return default
 
-def _setup_scroll(self):
+    def _setup_scroll(self):
         for widget in self.main_container.winfo_children():
             widget.destroy()
 

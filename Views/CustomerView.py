@@ -40,7 +40,7 @@ class CustomerView(BaseView):
         except Exception:
             return default
 
-def __init__(self, parent, controller):
+    def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
         print("Customer Loaded")
