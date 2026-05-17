@@ -87,17 +87,21 @@ class UserModel:
                     WHERE mpc.email = %s LIMIT 1
                     """, (email,)
                 )
-            
+
             elif role == "bar_owner":
                 # bar_ownership_history -> bars -> districts
                 cursor.execute(
                     """
                     SELECT d.name AS district
                     FROM bar_ownership_history boh
-                    JOIN bars b ON b.bar_id = boh.bar_id
-                    JOIN districts d ON d.district_id = b.district_id
-                    WHERE boh.email = %s AND boh.is_owned = 1 LIMIT 1
-                    """, (email,)
+                    JOIN bars        b  ON b.bar_id      = boh.bar_id
+                    JOIN districts   d  ON d.district_id = b.district_id
+                    WHERE boh.email = %s
+                      AND boh.is_owned = 1
+                      AND boh.end_date IS NULL
+                    LIMIT 1
+                    """,
+                    (email,)
                 )
 
             elif role == "officer":
@@ -175,7 +179,7 @@ class UserModel:
             cursor.execute(
                 """
                 INSERT INTO users (
-                    email, username, password, role, 
+                    email, username, password, role,
                     approval_status, created_at
                 )
                 VALUES (%s, %s, %s, %s, 'pending', NOW())

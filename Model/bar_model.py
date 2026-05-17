@@ -3,12 +3,65 @@ from typing import Any
 from mysql.connector import Error
 from Model.db import Database
 
+
+# ADC to AQI conversion table
+# Based on standard AQI breakpoints mapped to typical ADC sensor range 0-1023.
+ADC_TO_AQI_TABLE = [
+    (0,    0),    # ADC 0   → AQI 0   (Good)
+    (100,  50),   # ADC 100 → AQI 50  (Good boundary)
+    (200,  100),  # ADC 200 → AQI 100 (Moderate boundary)
+    (350,  150),  # ADC 350 → AQI 150 (Unhealthy for sensitive)
+    (500,  200),  # ADC 500 → AQI 200 (Unhealthy)
+    (700,  300),  # ADC 700 → AQI 300 (Very Unhealthy)
+    (1023, 500),  # ADC 1023→ AQI 500 (Hazardous)
+]
+
+AQI_CATEGORY_TABLE = [
+    (50,  "Good",                    "#10b981"),
+    (100, "Moderate",                "#fbbf24"),
+    (150, "Unhealthy for Sensitive", "#fb923c"),
+    (200, "Unhealthy",               "#ef4444"),
+    (300, "Very Unhealthy",          "#9b2c2c"),
+    (500, "Hazardous",               "#6b21a8"),
+]
+
+# Operating hours: bars are considered open 18:00–03:00 (next day).
+BAR_OPEN_HOURS = set(range(18, 24)) | {0, 1, 2, 3}
+
+
+def adc_to_aqi(adc_value) -> int:
+    """Convert raw ADC reading to AQI via the breakpoint table."""
+    if adc_value is None:
+        return 0
+    v = int(adc_value)
+    table = ADC_TO_AQI_TABLE
+    if v <= table[0][0]:
+        return table[0][1]
+    if v >= table[-1][0]:
+        return table[-1][1]
+    for i in range(1, len(table)):
+        x0, y0 = table[i - 1]
+        x1, y1 = table[i]
+        if x0 <= v <= x1:
+            ratio = (v - x0) / (x1 - x0)
+            return round(y0 + ratio * (y1 - y0))
+    return 0
+
+
+def aqi_category(aqi: int) -> tuple[str, str]:
+    for threshold, label, colour in AQI_CATEGORY_TABLE:
+        if aqi <= threshold:
+            return label, colour
+    return "Hazardous", "#6b21a8"
+
+
 @dataclass
 class Bar:
     id: Any
     name: str
     address: str
     district: str
+
 
 class BarModel:
     def __init__(self):
@@ -51,35 +104,118 @@ class BarModel:
         finally:
             self._close(conn, cursor)
 
+    def get_district_id_by_name(self, district_name: str):
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT district_id FROM districts WHERE name = %s",
+                (district_name,),
+            )
+            row = cursor.fetchone()
+            return row[0] if row else None
+        except Error as e:
+            print(f"Database error while getting district_id: {e}")
+            return None
+        finally:
+            self._close(conn, cursor)
+
     def get_report_rows(self, district: str, days: int) -> list[dict]:
         conn = None
         cursor = None
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-            
-            # Refactored to join with aqi_readings instead of adc_readings
-            query = """
-                SELECT b.bar_id, b.name AS bar_name, d.name AS district, 
-                       dr.timestamp, dr.occupancy AS occupancy_label, aq.adc_value AS air_quality
+
+            district_input = (district or "").strip()
+            if not district_input:
+                return []
+
+            # Accept both "Downtown" and "Downtown District" style labels.
+            district_key = district_input.lower().replace(" district", "").strip()
+            cursor.execute(
+                """
+                SELECT district_id
+                FROM districts
+                WHERE REPLACE(LOWER(name), ' district', '') = %s
+                LIMIT 1
+                """,
+                (district_key,),
+            )
+            district_row = cursor.fetchone()
+            if not district_row:
+                return []
+
+            district_id = district_row["district_id"]
+
+            base_query = """
+                SELECT
+                    b.bar_id,
+                    b.name AS bar_name,
+                    d.name AS district,
+                    dr.timestamp AS timestamp,
+                    dr.occupancy AS occupancy_label,
+                    (
+                        SELECT aq.adc_value
+                        FROM aqi_readings aq
+                        JOIN sensors s_air
+                            ON s_air.sensor_id = aq.sensor_id
+                           AND s_air.bar_id = b.bar_id
+                           AND s_air.sensor_type IN ('air quality', 'air_quality')
+                           AND s_air.is_active = 1
+                        WHERE aq.timestamp <= dr.timestamp
+                        ORDER BY aq.timestamp DESC
+                        LIMIT 1
+                    ) AS air_quality
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
-                JOIN sensors s_dist ON s_dist.bar_id = b.bar_id AND s_dist.sensor_type = 'distance'
-                JOIN distance_readings dr ON dr.sensor_id = s_dist.sensor_id
-                LEFT JOIN sensors s_air ON s_air.bar_id = b.bar_id AND s_air.sensor_type = 'air quality'
-                LEFT JOIN aqi_readings aq ON aq.sensor_id = s_air.sensor_id AND aq.timestamp = dr.timestamp
-                WHERE d.name = %s
+                JOIN sensors s_dist
+                    ON s_dist.bar_id = b.bar_id
+                   AND s_dist.sensor_type = 'distance'
+                   AND s_dist.is_active = 1
+                JOIN distance_readings dr
+                    ON dr.sensor_id = s_dist.sensor_id
+                WHERE b.district_id = %s
             """
-            params = [district]
-            if days > 0:
-                query += " AND dr.timestamp >= NOW() - INTERVAL %s DAY"
-                params.append(days)
-            
-            query += " ORDER BY b.name, dr.timestamp"
-            cursor.execute(query, tuple(params))
-            return cursor.fetchall()
+
+            if days == 0:
+                query = base_query + " ORDER BY b.name, dr.timestamp"
+                cursor.execute(query, (district_id,))
+            else:
+                # Anchor the rolling window to the newest reading available in DB.
+                # This keeps "last 7 days" meaningful for seeded/static datasets.
+                query = base_query + """
+                      AND dr.timestamp >= DATE_SUB(
+                          (
+                              SELECT MAX(dr2.timestamp)
+                              FROM distance_readings dr2
+                              JOIN sensors s2
+                                ON s2.sensor_id = dr2.sensor_id
+                               AND s2.bar_id = b.bar_id
+                               AND s2.sensor_type = 'distance'
+                               AND s2.is_active = 1
+                          ),
+                          INTERVAL %s DAY
+                      )
+                    ORDER BY b.name, dr.timestamp
+                """
+                cursor.execute(query, (district_id, days))
+
+            rows = cursor.fetchall()
+
+            # --- operating-hours filter -----------------------------------
+            # Discard readings from 04:00–17:59 (bars are closed).
+            filtered = [
+                r for r in rows
+                if r.get("timestamp") is None
+                or r["timestamp"].hour in BAR_OPEN_HOURS
+            ]
+            return filtered
+
         except Error as e:
-            print(f"Error: {e}")
+            print(f"Database error while loading report rows: {e}")
             return []
         finally:
             self._close(conn, cursor)
@@ -93,7 +229,8 @@ class BarModel:
 
             # 1. LDR (Light) Reading
             cursor.execute("""
-                SELECT lr.adc_value FROM ldr_readings lr
+                SELECT lr.adc_value
+                FROM ldr_readings lr
                 JOIN sensors s ON lr.sensor_id = s.sensor_id
                 WHERE s.bar_id = %s AND s.sensor_type = 'ldr'
                 ORDER BY lr.timestamp DESC LIMIT 1
@@ -102,9 +239,10 @@ class BarModel:
 
             # 2. AQI (Air) Reading
             cursor.execute("""
-                SELECT aq.adc_value FROM aqi_readings aq
+                SELECT aq.adc_value
+                FROM aqi_readings aq
                 JOIN sensors s ON aq.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND s.sensor_type = 'air quality'
+                WHERE s.bar_id = %s AND s.sensor_type IN ('air quality', 'air_quality')
                 ORDER BY aq.timestamp DESC LIMIT 1
             """, (bar_id,))
             air_row = cursor.fetchone()
@@ -118,9 +256,10 @@ class BarModel:
             """, (bar_id,))
             dist_row = cursor.fetchone()
 
-            # 4. Camera Reading
+            # 4. Camera Reading — fetch image_blob directly
             cursor.execute("""
-                SELECT cr.image_ref FROM camera_readings cr
+                SELECT cr.image_blob
+                FROM camera_readings cr
                 JOIN sensors s ON cr.sensor_id = s.sensor_id
                 WHERE s.bar_id = %s AND s.sensor_type = 'camera'
                 ORDER BY cr.timestamp DESC LIMIT 1
@@ -130,20 +269,33 @@ class BarModel:
             # Calculations
             occupancy = (dist_row.get("occupancy") if dist_row else "empty")
             occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
-            cap_res = cursor.fetchone()
-            capacity = cap_res["capacity"] if cap_res else 100
+            pct = occupancy_map.get(occupancy, 0.1)
+            capacity = 100  # default; extend if capacity column is queried
+            people_count = int(pct * capacity)
+            aqi_raw = air_row.get("adc_value") if air_row else 50
 
             return {
-                "lux_value": ldr_row["adc_value"] if ldr_row else 1000,
-                "aqi_value": air_row["adc_value"] if air_row else 50,
-                "distance_cm": float(dist_row["distance_cm"]) if dist_row else 100.0,
-                "occupancy": occupancy,
-                "people_count": int(occupancy_map.get(occupancy, 0) * capacity),
-                "image_ref": cam_row["image_ref"] if cam_row else None,
+                "lux_value":     ldr_row.get("adc_value") if ldr_row else 1000,
+                "aqi_raw":       aqi_raw,
+                "aqi_value":     adc_to_aqi(aqi_raw),
+                "distance_cm":   float(dist_row.get("distance_cm")) if dist_row else 100.0,
+                "occupancy":     occupancy,
+                "occupancy_pct": round(pct * 100),
+                "people_count":  people_count,
+                "capacity":      capacity,
+                "image_blob":    cam_row.get("image_blob") if cam_row else None,
             }
         except Error as e:
-            print(f"Error: {e}")
-            return {"occupancy": "empty", "people_count": 0}
+            print(f"Database error while loading sensor data: {e}")
+            return {
+                "lux_value":    1000,
+                "aqi_raw":      50,
+                "aqi_value":    50,
+                "distance_cm":  100.0,
+                "occupancy":    "empty",
+                "people_count": 0,
+                "image_blob":   None,
+            }
         finally:
             self._close(conn, cursor)
 
@@ -154,19 +306,19 @@ class BarModel:
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-            
+
             query = """
-                SELECT 
-                    b.bar_id, b.name, b.address, d.name AS district, 
+                SELECT
+                    b.bar_id, b.name, b.address, d.name AS district,
                     b.capacity, b.map_x, b.map_y,
-                    dr.occupancy, 
+                    dr.occupancy,
                     (SELECT COALESCE(
-                        CASE 
-                            WHEN dr.occupancy = 'empty' THEN 10
-                            WHEN dr.occupancy = 'quiet' THEN 30
+                        CASE
+                            WHEN dr.occupancy = 'empty'    THEN 10
+                            WHEN dr.occupancy = 'quiet'    THEN 30
                             WHEN dr.occupancy = 'moderate' THEN 50
-                            WHEN dr.occupancy = 'busy' THEN 70
-                            WHEN dr.occupancy = 'packed' THEN 90
+                            WHEN dr.occupancy = 'busy'     THEN 70
+                            WHEN dr.occupancy = 'packed'   THEN 90
                             ELSE 0
                         END, 0)
                     ) AS occupancy_pct
@@ -174,11 +326,11 @@ class BarModel:
                 JOIN districts d ON b.district_id = d.district_id
                 LEFT JOIN sensors s ON s.bar_id = b.bar_id AND s.sensor_type = 'distance'
                 LEFT JOIN (
-                    SELECT sensor_id, occupancy 
-                    FROM distance_readings 
+                    SELECT sensor_id, occupancy
+                    FROM distance_readings
                     WHERE (sensor_id, timestamp) IN (
-                        SELECT sensor_id, MAX(timestamp) 
-                        FROM distance_readings 
+                        SELECT sensor_id, MAX(timestamp)
+                        FROM distance_readings
                         GROUP BY sensor_id
                     )
                 ) dr ON dr.sensor_id = s.sensor_id
@@ -186,27 +338,27 @@ class BarModel:
             """
             cursor.execute(query)
             rows = cursor.fetchall()
-            
+
             result = []
             occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
-            
+
             for row in rows:
                 occupancy = row.get("occupancy") or "empty"
                 capacity = row.get("capacity") or 100
                 occupancy_pct = row.get("occupancy_pct") or 10
                 people_count = int(occupancy_map.get(occupancy, 0) * capacity)
-                
+
                 result.append({
-                    "bar_id": row["bar_id"],
-                    "name": row["name"],
-                    "address": row["address"],
-                    "district": row["district"],
-                    "capacity": capacity,
-                    "occupancy": occupancy,
+                    "bar_id":        row["bar_id"],
+                    "name":          row["name"],
+                    "address":       row["address"],
+                    "district":      row["district"],
+                    "capacity":      capacity,
+                    "occupancy":     occupancy,
                     "occupancy_pct": occupancy_pct,
-                    "people_count": people_count,
-                    "map_x": row.get("map_x") or 0.5,
-                    "map_y": row.get("map_y") or 0.5,
+                    "people_count":  people_count,
+                    "map_x":         row.get("map_x") or 0.5,
+                    "map_y":         row.get("map_y") or 0.5,
                 })
             return result
         except Error as e:
@@ -222,9 +374,9 @@ class BarModel:
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-            
+
             query = """
-                SELECT b.bar_id, b.name, b.address, d.name AS district, 
+                SELECT b.bar_id, b.name, b.address, d.name AS district,
                        b.capacity, b.map_x, b.map_y
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
@@ -247,7 +399,7 @@ class BarModel:
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-            
+
             query = """
                 SELECT s.sensor_id, s.bar_id, s.sensor_type, s.is_active,
                        b.name AS bar_name
@@ -270,7 +422,7 @@ class BarModel:
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-            
+
             query = """
                 SELECT s.sensor_id, s.bar_id, b.name AS bar_name, d.name AS district,
                        b.address, s.is_active
@@ -295,27 +447,27 @@ class BarModel:
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-            
+
             query = """
-                SELECT b.bar_id, b.name, d.name AS district, 
+                SELECT b.bar_id, b.name, d.name AS district,
                        dr.occupancy, dr.timestamp,
-                       (CASE 
-                           WHEN dr.occupancy = 'empty' THEN 10
-                           WHEN dr.occupancy = 'quiet' THEN 30
+                       (CASE
+                           WHEN dr.occupancy = 'empty'    THEN 10
+                           WHEN dr.occupancy = 'quiet'    THEN 30
                            WHEN dr.occupancy = 'moderate' THEN 55
-                           WHEN dr.occupancy = 'busy' THEN 75
-                           WHEN dr.occupancy = 'packed' THEN 95
+                           WHEN dr.occupancy = 'busy'     THEN 75
+                           WHEN dr.occupancy = 'packed'   THEN 95
                            ELSE 0
                        END) AS occupancy_pct
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
                 JOIN sensors s ON s.bar_id = b.bar_id AND s.sensor_type = 'distance'
                 JOIN (
-                    SELECT sensor_id, occupancy, timestamp 
-                    FROM distance_readings 
+                    SELECT sensor_id, occupancy, timestamp
+                    FROM distance_readings
                     WHERE (sensor_id, timestamp) IN (
-                        SELECT sensor_id, MAX(timestamp) 
-                        FROM distance_readings 
+                        SELECT sensor_id, MAX(timestamp)
+                        FROM distance_readings
                         GROUP BY sensor_id
                     )
                 ) dr ON dr.sensor_id = s.sensor_id
@@ -337,25 +489,54 @@ class BarModel:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
-            # Count Active Cameras
-            cursor.execute("SELECT COUNT(*) as count FROM sensors WHERE sensor_type='camera' AND is_active=1")
-            cameras = cursor.fetchone()["count"]
-
-            # Count Crowd Alerts (using subquery logic from your SQL)
             cursor.execute("""
-                SELECT COUNT(*) as count FROM (
-                    SELECT (SELECT occupancy FROM distance_readings dr 
-                            WHERE dr.sensor_id = s.sensor_id ORDER BY timestamp DESC LIMIT 1) as latest_occ
-                    FROM sensors s WHERE sensor_type = 'distance'
-                ) t WHERE latest_occ IN ('busy', 'packed')
+                SELECT COUNT(*) AS total_cameras
+                FROM sensors
+                WHERE sensor_type = 'camera' AND is_active = 1
             """)
-            crowds = cursor.fetchone()["count"]
+            camera_row = cursor.fetchone()
+
+            cursor.execute("""
+                SELECT COUNT(*) AS crowd_alerts
+                FROM (
+                    SELECT b.bar_id,
+                           (SELECT dr.occupancy
+                            FROM distance_readings dr
+                            JOIN sensors s ON dr.sensor_id = s.sensor_id
+                            WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
+                            ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy
+                    FROM bars b
+                ) latest_distance
+                WHERE occupancy IN ('busy', 'packed')
+            """)
+            crowd_row = cursor.fetchone()
+
+            cursor.execute("""
+                SELECT COUNT(*) AS air_alerts
+                FROM (
+                    SELECT b.bar_id,
+                           (SELECT aq.adc_value
+                            FROM aqi_readings aq
+                            JOIN sensors s ON aq.sensor_id = s.sensor_id
+                            WHERE s.bar_id = b.bar_id
+                              AND s.sensor_type IN ('air quality', 'air_quality')
+                            ORDER BY aq.timestamp DESC
+                            LIMIT 1) AS air_value
+                    FROM bars b
+                ) latest_air
+                WHERE air_value > 100
+            """)
+            air_row = cursor.fetchone()
+
+            active_cameras = camera_row.get("total_cameras", 0) if camera_row else 0
+            crowd_alerts   = crowd_row.get("crowd_alerts", 0)   if crowd_row   else 0
+            air_alerts     = air_row.get("air_alerts", 0)        if air_row     else 0
 
             return {
-                "active_cameras": cameras,
-                "open_alerts": crowds,
-                "units_nearby": 0,
-                "reports_today": 0
+                "active_cameras": active_cameras,
+                "open_alerts":    crowd_alerts + air_alerts,
+                "units_nearby":   0,
+                "reports_today":  0,
             }
         except Error as e:
             print(f"Error: {e}")
@@ -365,4 +546,4 @@ class BarModel:
 
     def _close(self, conn, cursor):
         if cursor: cursor.close()
-        if conn: conn.close()
+        if conn:   conn.close()
