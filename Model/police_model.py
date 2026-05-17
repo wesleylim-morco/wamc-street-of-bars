@@ -28,10 +28,9 @@ class PoliceModel:
                          WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
                          ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy,
                         (SELECT ar.adc_value
-                         FROM adc_readings ar
+                         FROM aqi_readings ar
                          JOIN sensors s ON ar.sensor_id = s.sensor_id
                          WHERE s.bar_id = b.bar_id AND s.sensor_type = 'air quality'
-                           AND ar.sensor_type = 'air_quality'
                          ORDER BY ar.timestamp DESC LIMIT 1) AS aqi
                     FROM bars b
                 ) latest
@@ -45,7 +44,6 @@ class PoliceModel:
             cursor.execute("SELECT COUNT(*) AS total FROM bars")
             total_bars = cursor.fetchone()
 
-            # Recent captures count
             cursor.execute("""
                 SELECT COUNT(*) AS total FROM camera_readings
                 WHERE image_blob IS NOT NULL
@@ -90,6 +88,7 @@ class PoliceModel:
                 SELECT
                     s.sensor_id,
                     s.location,
+                    s.stream_url,
                     s.is_active,
                     b.bar_id,
                     b.name AS bar_name,
@@ -110,7 +109,13 @@ class PoliceModel:
                 JOIN bars b ON s.bar_id = b.bar_id
                 JOIN districts d ON b.district_id = d.district_id
                 WHERE s.sensor_type = 'camera'
-                ORDER BY b.name
+                ORDER BY
+                    b.name,
+                    CASE
+                        WHEN s.stream_url IS NOT NULL AND s.stream_url <> '' THEN 0
+                        ELSE 1
+                    END,
+                    s.sensor_id
             """)
             rows = cursor.fetchall()
 
@@ -123,6 +128,7 @@ class PoliceModel:
                     "bar_name": row["bar_name"],
                     "district_name": row["district_name"],
                     "location": row.get("location") or "",
+                    "stream_url": row.get("stream_url") or "",
                     "is_active": bool(row.get("is_active")),
                     "image_blob": row.get("image_blob"),
                     "image_ref": row.get("image_ref") or "",
@@ -157,6 +163,7 @@ class PoliceModel:
                     cr.image_blob,
                     cr.image_ref,
                     cr.timestamp,
+                    s.stream_url,
                     b.name AS bar_name,
                     d.name AS district_name,
                     s.location
@@ -178,6 +185,7 @@ class PoliceModel:
                     "bar_name": row["bar_name"],
                     "district_name": row["district_name"],
                     "location": row.get("location") or "",
+                    "stream_url": row.get("stream_url") or "",
                     "image_ref": row.get("image_ref") or "",
                     "image_blob": row.get("image_blob"),
                     "timestamp": ts.strftime("%Y-%m-%d %H:%M:%S") if ts else "",
@@ -257,10 +265,9 @@ class PoliceModel:
                      WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
                      ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy,
                     (SELECT ar.adc_value
-                     FROM adc_readings ar
+                     FROM aqi_readings ar
                      JOIN sensors s ON ar.sensor_id = s.sensor_id
                      WHERE s.bar_id = b.bar_id AND s.sensor_type = 'air quality'
-                       AND ar.sensor_type = 'air_quality'
                      ORDER BY ar.timestamp DESC LIMIT 1) AS aqi,
                     (SELECT s.is_active
                      FROM sensors s

@@ -1,11 +1,10 @@
 from dataclasses import dataclass
 from typing import Any
-
 from mysql.connector import Error
 from Model.db import Database
 
 
-# ADC to AQI conversion table 
+# ADC to AQI conversion table
 # Based on standard AQI breakpoints mapped to typical ADC sensor range 0-1023.
 ADC_TO_AQI_TABLE = [
     (0,    0),    # ADC 0   → AQI 0   (Good)
@@ -18,19 +17,20 @@ ADC_TO_AQI_TABLE = [
 ]
 
 AQI_CATEGORY_TABLE = [
-    (50,  "Good",                   "#10b981"),
-    (100, "Moderate",               "#fbbf24"),
-    (150, "Unhealthy for Sensitive","#fb923c"),
-    (200, "Unhealthy",              "#ef4444"),
-    (300, "Very Unhealthy",         "#9b2c2c"),
-    (500, "Hazardous",              "#6b21a8"),
+    (50,  "Good",                    "#10b981"),
+    (100, "Moderate",                "#fbbf24"),
+    (150, "Unhealthy for Sensitive", "#fb923c"),
+    (200, "Unhealthy",               "#ef4444"),
+    (300, "Very Unhealthy",          "#9b2c2c"),
+    (500, "Hazardous",               "#6b21a8"),
 ]
 
 # Operating hours: bars are considered open 18:00–03:00 (next day).
 BAR_OPEN_HOURS = set(range(18, 24)) | {0, 1, 2, 3}
 
-#Convert raw ADC reading to AQI via the breakpoint table.
+
 def adc_to_aqi(adc_value) -> int:
+    """Convert raw ADC reading to AQI via the breakpoint table."""
     if adc_value is None:
         return 0
     v = int(adc_value)
@@ -70,11 +70,9 @@ class BarModel:
     def load_bars(self) -> list[Bar]:
         conn = None
         cursor = None
-
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-
             query = """
                 SELECT b.bar_id, b.name, b.address, d.name AS district
                 FROM bars b
@@ -83,62 +81,50 @@ class BarModel:
             """
             cursor.execute(query)
             rows = cursor.fetchall()
-
-            bars: list[Bar] = []
-
-            for row in rows:
-                bar_id = row.get("bar_id")
-                name = (row.get("name") or "").strip()
-                address = (row.get("address") or "").strip()
-                district = (row.get("district") or "").strip()
-
-                if bar_id is None or not name:
-                    continue
-
-                bars.append(Bar(bar_id, name, address, district))
-
+            bars = [Bar(row["bar_id"], row["name"], row["address"], row["district"]) for row in rows]
             self.bars = bars
             return bars
-
         except Error as e:
             print(f"Database error while loading bars: {e}")
-            self.bars = []
-            return self.bars
-
+            return []
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            self._close(conn, cursor)
 
     def get_all_districts(self) -> list[str]:
         conn = None
         cursor = None
-
         try:
             conn = Database.get_connection()
             cursor = conn.cursor()
-
-            query = "SELECT name FROM districts ORDER BY name"
-            cursor.execute(query)
-            rows = cursor.fetchall()
-
-            return [row[0] for row in rows if row and row[0]]
-
+            cursor.execute("SELECT name FROM districts ORDER BY name")
+            return [row[0] for row in cursor.fetchall()]
         except Error as e:
-            print(f"Database error while loading districts: {e}")
+            print(f"Error: {e}")
             return []
-
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            self._close(conn, cursor)
+
+    def get_district_id_by_name(self, district_name: str):
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT district_id FROM districts WHERE name = %s",
+                (district_name,),
+            )
+            row = cursor.fetchone()
+            return row[0] if row else None
+        except Error as e:
+            print(f"Database error while getting district_id: {e}")
+            return None
+        finally:
+            self._close(conn, cursor)
 
     def get_report_rows(self, district: str, days: int) -> list[dict]:
         conn = None
         cursor = None
-
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
@@ -165,33 +151,33 @@ class BarModel:
             district_id = district_row["district_id"]
 
             base_query = """
-                    SELECT
-                        b.bar_id,
-                        b.name AS bar_name,
-                        d.name AS district,
-                        dr.timestamp AS timestamp,
-                        dr.occupancy AS occupancy_label,
-                        (
-                            SELECT aq.adc_value
-                            FROM aqi_readings aq
-                            JOIN sensors s_air
-                                ON s_air.sensor_id = aq.sensor_id
-                               AND s_air.bar_id = b.bar_id
-                               AND s_air.sensor_type IN ('air quality', 'air_quality')
-                               AND s_air.is_active = 1
-                            WHERE aq.timestamp <= dr.timestamp
-                            ORDER BY aq.timestamp DESC
-                            LIMIT 1
-                        ) AS air_quality
-                    FROM bars b
-                    JOIN districts d ON b.district_id = d.district_id
-                    JOIN sensors s_dist
-                        ON s_dist.bar_id = b.bar_id
-                       AND s_dist.sensor_type = 'distance'
-                       AND s_dist.is_active = 1
-                    JOIN distance_readings dr
-                        ON dr.sensor_id = s_dist.sensor_id
-                    WHERE b.district_id = %s
+                SELECT
+                    b.bar_id,
+                    b.name AS bar_name,
+                    d.name AS district,
+                    dr.timestamp AS timestamp,
+                    dr.occupancy AS occupancy_label,
+                    (
+                        SELECT aq.adc_value
+                        FROM aqi_readings aq
+                        JOIN sensors s_air
+                            ON s_air.sensor_id = aq.sensor_id
+                           AND s_air.bar_id = b.bar_id
+                           AND s_air.sensor_type IN ('air quality', 'air_quality')
+                           AND s_air.is_active = 1
+                        WHERE aq.timestamp <= dr.timestamp
+                        ORDER BY aq.timestamp DESC
+                        LIMIT 1
+                    ) AS air_quality
+                FROM bars b
+                JOIN districts d ON b.district_id = d.district_id
+                JOIN sensors s_dist
+                    ON s_dist.bar_id = b.bar_id
+                   AND s_dist.sensor_type = 'distance'
+                   AND s_dist.is_active = 1
+                JOIN distance_readings dr
+                    ON dr.sensor_id = s_dist.sensor_id
+                WHERE b.district_id = %s
             """
 
             if days == 0:
@@ -221,8 +207,6 @@ class BarModel:
 
             # --- operating-hours filter -----------------------------------
             # Discard readings from 04:00–17:59 (bars are closed).
-            # This prevents early-morning "empty" readings from dragging
-            # occupancy averages down and making busy bars look quiet.
             filtered = [
                 r for r in rows
                 if r.get("timestamp") is None
@@ -233,81 +217,17 @@ class BarModel:
         except Error as e:
             print(f"Database error while loading report rows: {e}")
             return []
-
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            self._close(conn, cursor)
 
-    def get_all_sensors(self) -> list[str]:
-        # ── LIVE DATA SECTION ─────────────────────────────────────────────────
-        # Methods below (get_all_sensors, get_bar_sensor_data, get_bars_for_map,
-        # get_active_alerts, get_police_*) always fetch the LATEST sensor row
-        # via "ORDER BY timestamp DESC LIMIT 1".
-        # They must NEVER be used to populate historical report pages.
-        # ─────────────────────────────────────────────────────────────────────
+    def get_bar_sensor_data(self, bar_id: Any) -> dict:
         conn = None
         cursor = None
-
-        try:
-            conn = Database.get_connection()
-            cursor = conn.cursor()
-
-            query = "SELECT sensor_id FROM sensors WHERE bar_id = 'BAR01'"
-            cursor.execute(query)
-            rows = cursor.fetchall()
-
-            return [row[0] for row in rows if row and row[0]]
-
-        except Error as e:
-            print(f"Database error while loading sensors: {e}")
-            return []
-
-        finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
-
-    def get_bar_by_owner(self, email: str) -> list[dict]:
-        conn = None
-        cursor = None
-
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
-            query = """
-                SELECT b.bar_id, b.name, b.address, b.capacity,
-                       d.name AS district
-                FROM bar_ownership_history boh
-                JOIN bars b ON boh.bar_id = b.bar_id
-                JOIN districts d ON b.district_id = d.district_id
-                WHERE boh.email = %s AND boh.is_owned = 1
-                ORDER BY boh.start_date DESC
-            """
-            cursor.execute(query, (email,))
-            return cursor.fetchall()
-
-        except Error as e:
-            print(f"Database error while getting bars by owner: {e}")
-            return []
-
-        finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
-
-    def get_bar_sensor_data(self, bar_id: str) -> dict:
-        conn = None
-        cursor = None
-
-        try:
-            conn = Database.get_connection()
-            cursor = conn.cursor(dictionary=True)
-
+            # 1. LDR (Light) Reading
             cursor.execute("""
                 SELECT lr.adc_value
                 FROM ldr_readings lr
@@ -317,6 +237,7 @@ class BarModel:
             """, (bar_id,))
             ldr_row = cursor.fetchone()
 
+            # 2. AQI (Air) Reading
             cursor.execute("""
                 SELECT aq.adc_value
                 FROM aqi_readings aq
@@ -326,197 +247,256 @@ class BarModel:
             """, (bar_id,))
             air_row = cursor.fetchone()
 
+            # 3. Distance/Occupancy Reading
             cursor.execute("""
-                SELECT dr.distance_cm, dr.occupancy
-                FROM distance_readings dr
+                SELECT dr.distance_cm, dr.occupancy FROM distance_readings dr
                 JOIN sensors s ON dr.sensor_id = s.sensor_id
                 WHERE s.bar_id = %s AND s.sensor_type = 'distance'
                 ORDER BY dr.timestamp DESC LIMIT 1
             """, (bar_id,))
             dist_row = cursor.fetchone()
 
-            # Fetch image_blob directly — no file path needed
+            # 4. Camera Reading — fetch image_blob and the camera sensor stream URL
             cursor.execute("""
-                SELECT cr.image_blob
-                FROM camera_readings cr
-                JOIN sensors s ON cr.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND s.sensor_type = 'camera'
-                ORDER BY cr.timestamp DESC LIMIT 1
+                SELECT cr.image_blob, s.stream_url
+                FROM sensors s
+                LEFT JOIN camera_readings cr ON cr.sensor_id = s.sensor_id
+                WHERE s.bar_id = %s
+                    AND s.sensor_type = 'camera'
+                    AND s.is_active = 1
+                ORDER BY
+                    CASE
+                        WHEN s.stream_url IS NOT NULL AND s.stream_url <> '' THEN 0
+                        ELSE 1
+                    END,
+                    cr.timestamp DESC
+                LIMIT 1
             """, (bar_id,))
             cam_row = cursor.fetchone()
 
-            occupancy_map = {
-                "empty": 0.10,
-                "quiet": 0.30,
-                "moderate": 0.55,
-                "busy": 0.75,
-                "packed": 0.95,
-            }
-            occupancy = (dist_row.get("occupancy") if dist_row else None) or "empty"
-            pct = occupancy_map.get(occupancy, 0)
-
-            cursor.execute("SELECT capacity FROM bars WHERE bar_id = %s", (bar_id,))
-            cap_row = cursor.fetchone()
-            capacity = (cap_row.get("capacity") if cap_row else None) or 160
+            # Calculations
+            has_sensors = any([ldr_row, air_row, dist_row, cam_row])
+            occupancy = (dist_row.get("occupancy") if dist_row else "empty")
+            occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
+            pct = occupancy_map.get(occupancy, 0.1)
+            capacity = 100  # default; extend if capacity column is queried
             people_count = int(pct * capacity)
+            aqi_raw = air_row.get("adc_value") if air_row else 50
 
             return {
-                "lux_value": ldr_row.get("adc_value") if ldr_row else 1000,
-                "aqi_raw":   air_row.get("adc_value") if air_row else 50,
-                "aqi_value": adc_to_aqi(air_row.get("adc_value") if air_row else 50),
-                "distance_cm": float(dist_row.get("distance_cm")) if dist_row else 100.0,
-                "occupancy": occupancy,
+                "lux_value":     ldr_row.get("adc_value") if ldr_row else 1000,
+                "aqi_raw":       aqi_raw,
+                "aqi_value":     adc_to_aqi(aqi_raw),
+                "distance_cm":   float(dist_row.get("distance_cm")) if dist_row else 100.0,
+                "occupancy":     occupancy,
                 "occupancy_pct": round(pct * 100),
-                "people_count": people_count,
-                "capacity": capacity,
-                "image_blob": cam_row.get("image_blob") if cam_row else None,
+                "people_count":  people_count,
+                "capacity":      capacity,
+                "image_blob":    cam_row.get("image_blob") if cam_row else None,
+                "camera_stream_url": cam_row.get("stream_url") if cam_row else "",
+                "has_sensors":   has_sensors,
             }
-
         except Error as e:
             print(f"Database error while loading sensor data: {e}")
             return {
-                "lux_value": 1000,
-                "aqi_value": 50,
-                "distance_cm": 100.0,
-                "occupancy": "empty",
+                "lux_value":    1000,
+                "aqi_raw":      50,
+                "aqi_value":    50,
+                "distance_cm":  100.0,
+                "occupancy":    "empty",
                 "people_count": 0,
-                "image_blob": None,
+                "image_blob":   None,
+                "camera_stream_url": "",
             }
-
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            self._close(conn, cursor)
 
-    def get_active_alerts(self) -> list[dict]:
+    def get_bars_for_map(self) -> list[dict]:
+        """Get all bars with map data: basic info + latest sensor readings + occupancy."""
         conn = None
         cursor = None
-
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
             query = """
-                SELECT b.name AS bar_name,
-                       d.name AS district,
-                       (SELECT dr.occupancy
-                        FROM distance_readings dr
-                        JOIN sensors s1 ON dr.sensor_id = s1.sensor_id
-                        WHERE s1.bar_id = b.bar_id
-                          AND s1.sensor_type = 'distance'
-                        ORDER BY dr.timestamp DESC
-                        LIMIT 1) AS occupancy,
-                       (SELECT aq.adc_value
-                        FROM aqi_readings aq
-                        JOIN sensors s2 ON aq.sensor_id = s2.sensor_id
-                        WHERE s2.bar_id = b.bar_id
-                          AND s2.sensor_type IN ('air quality', 'air_quality')
-                        ORDER BY aq.timestamp DESC
-                        LIMIT 1) AS air_value
+                SELECT
+                    b.bar_id, b.name, b.address, d.name AS district,
+                    b.capacity, b.map_x, b.map_y,
+                    dr.occupancy,
+                    (SELECT COALESCE(
+                        CASE
+                            WHEN dr.occupancy = 'empty'    THEN 10
+                            WHEN dr.occupancy = 'quiet'    THEN 30
+                            WHEN dr.occupancy = 'moderate' THEN 50
+                            WHEN dr.occupancy = 'busy'     THEN 70
+                            WHEN dr.occupancy = 'packed'   THEN 90
+                            ELSE 0
+                        END, 0)
+                    ) AS occupancy_pct
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
+                LEFT JOIN sensors s ON s.bar_id = b.bar_id AND s.sensor_type = 'distance'
+                LEFT JOIN (
+                    SELECT sensor_id, occupancy
+                    FROM distance_readings
+                    WHERE (sensor_id, timestamp) IN (
+                        SELECT sensor_id, MAX(timestamp)
+                        FROM distance_readings
+                        GROUP BY sensor_id
+                    )
+                ) dr ON dr.sensor_id = s.sensor_id
                 ORDER BY b.name
             """
             cursor.execute(query)
             rows = cursor.fetchall()
 
-            alerts = []
+            result = []
+            occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
+
             for row in rows:
-                bar_name = (row.get("bar_name") or "").strip()
-                district = (row.get("district") or "").strip()
-                occupancy = row.get("occupancy")
-                air_value = row.get("air_value")
+                occupancy = row.get("occupancy") or "empty"
+                capacity = row.get("capacity") or 100
+                occupancy_pct = row.get("occupancy_pct") or 10
+                people_count = int(occupancy_map.get(occupancy, 0) * capacity)
 
-                if occupancy in ("busy", "packed"):
-                    alerts.append({
-                        "message": f"High crowd level detected at {bar_name}",
-                        "source": district
-                    })
-
-                if air_value is not None and air_value > 100:
-                    alerts.append({
-                        "message": f"Poor air quality detected at {bar_name}",
-                        "source": district
-                    })
-
-            return alerts
-
+                result.append({
+                    "bar_id":        row["bar_id"],
+                    "name":          row["name"],
+                    "address":       row["address"],
+                    "district":      row["district"],
+                    "capacity":      capacity,
+                    "occupancy":     occupancy,
+                    "occupancy_pct": occupancy_pct,
+                    "people_count":  people_count,
+                    "map_x":         row.get("map_x") or 0.5,
+                    "map_y":         row.get("map_y") or 0.5,
+                })
+            return result
         except Error as e:
-            print(f"Database error while loading active alerts: {e}")
+            print(f"Error loading bars for map: {e}")
             return []
-
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            self._close(conn, cursor)
 
-    def get_bars_for_map(self) -> list[dict]:
+    def get_bar_by_owner(self, email: str) -> list[dict]:
+        """Get bars owned by a specific user (by email)."""
         conn = None
         cursor = None
-
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
             query = """
-                SELECT b.bar_id, b.name, b.capacity, b.map_x, b.map_y,
-                       d.name AS district,
-                       (SELECT dr.occupancy
-                        FROM distance_readings dr
-                        JOIN sensors s ON dr.sensor_id = s.sensor_id
-                        WHERE s.bar_id = b.bar_id AND s.sensor_type = 'distance'
-                        ORDER BY dr.timestamp DESC LIMIT 1) AS occupancy
-                FROM bars b
-                JOIN districts d ON b.district_id = d.district_id
-                ORDER BY b.bar_id
+                    SELECT b.bar_id, b.name, b.address, d.name AS district,
+                        b.capacity, b.map_x, b.map_y
+                    FROM bars b
+                    JOIN districts d ON b.district_id = d.district_id
+                    JOIN bar_ownership_history boh ON boh.bar_id = b.bar_id
+                    WHERE boh.email = %s AND boh.is_owned = 1
+                    ORDER BY b.name
+                """
+            cursor.execute(query, (email,))
+            return cursor.fetchall()
+        except Error as e:
+            print(f"Error retrieving bars for owner: {e}")
+            return []
+        finally:
+            self._close(conn, cursor)
+
+    def get_all_sensors(self) -> list[dict]:
+        """Get all active sensors in the system."""
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            query = """
+                SELECT s.sensor_id, s.bar_id, s.sensor_type, s.is_active,
+                       b.name AS bar_name
+                FROM sensors s
+                JOIN bars b ON s.bar_id = b.bar_id
+                ORDER BY b.name, s.sensor_type
             """
             cursor.execute(query)
-            rows = cursor.fetchall()
-
-            occupancy_map = {
-                "empty": 0.10,
-                "quiet": 0.30,
-                "moderate": 0.55,
-                "busy": 0.75,
-                "packed": 0.95,
-            }
-
-            result = []
-            for row in rows:
-                occupancy = row.get("occupancy") or "empty"
-                pct = occupancy_map.get(occupancy, 0)
-                capacity = row.get("capacity") or 160
-                people_count = int(pct * capacity)
-
-                result.append({
-                    "bar_id": row["bar_id"],
-                    "name": row["name"],
-                    "capacity": capacity,
-                    "people_count": people_count,
-                    "occupancy_pct": round(pct * 100),
-                    "occupancy": occupancy,
-                    "map_x": row.get("map_x") or 0,
-                    "map_y": row.get("map_y") or 0,
-                    "district": row.get("district") or "",
-                })
-            return result
-
+            return cursor.fetchall()
         except Error as e:
-            print(f"Database error while loading map bars: {e}")
+            print(f"Error retrieving sensors: {e}")
             return []
-
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            self._close(conn, cursor)
+
+    def get_police_cameras(self) -> list[dict]:
+        """Get all active camera sensors for police monitoring."""
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            query = """
+                SELECT s.sensor_id, s.bar_id, b.name AS bar_name, d.name AS district,
+                       b.address, s.is_active
+                FROM sensors s
+                JOIN bars b ON s.bar_id = b.bar_id
+                JOIN districts d ON b.district_id = d.district_id
+                WHERE s.sensor_type = 'camera' AND s.is_active = 1
+                ORDER BY d.name, b.name
+            """
+            cursor.execute(query)
+            return cursor.fetchall()
+        except Error as e:
+            print(f"Error retrieving police cameras: {e}")
+            return []
+        finally:
+            self._close(conn, cursor)
+
+    def get_active_alerts(self) -> list[dict]:
+        """Get active crowdedness alerts (busy/packed venues)."""
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            query = """
+                SELECT b.bar_id, b.name, d.name AS district,
+                       dr.occupancy, dr.timestamp,
+                       (CASE
+                           WHEN dr.occupancy = 'empty'    THEN 10
+                           WHEN dr.occupancy = 'quiet'    THEN 30
+                           WHEN dr.occupancy = 'moderate' THEN 55
+                           WHEN dr.occupancy = 'busy'     THEN 75
+                           WHEN dr.occupancy = 'packed'   THEN 95
+                           ELSE 0
+                       END) AS occupancy_pct
+                FROM bars b
+                JOIN districts d ON b.district_id = d.district_id
+                JOIN sensors s ON s.bar_id = b.bar_id AND s.sensor_type = 'distance'
+                JOIN (
+                    SELECT sensor_id, occupancy, timestamp
+                    FROM distance_readings
+                    WHERE (sensor_id, timestamp) IN (
+                        SELECT sensor_id, MAX(timestamp)
+                        FROM distance_readings
+                        GROUP BY sensor_id
+                    )
+                ) dr ON dr.sensor_id = s.sensor_id
+                WHERE dr.occupancy IN ('busy', 'packed')
+                ORDER BY d.name, b.name
+            """
+            cursor.execute(query)
+            return cursor.fetchall()
+        except Error as e:
+            print(f"Error retrieving active alerts: {e}")
+            return []
+        finally:
+            self._close(conn, cursor)
 
     def get_police_stats(self) -> dict:
         conn = None
         cursor = None
-
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
@@ -561,78 +541,70 @@ class BarModel:
             air_row = cursor.fetchone()
 
             active_cameras = camera_row.get("total_cameras", 0) if camera_row else 0
-            crowd_alerts = crowd_row.get("crowd_alerts", 0) if crowd_row else 0
-            air_alerts = air_row.get("air_alerts", 0) if air_row else 0
+            crowd_alerts   = crowd_row.get("crowd_alerts", 0)   if crowd_row   else 0
+            air_alerts     = air_row.get("air_alerts", 0)        if air_row     else 0
 
             return {
                 "active_cameras": active_cameras,
-                "open_alerts": crowd_alerts + air_alerts,
-                "units_nearby": 0,
-                "reports_today": 0
+                "open_alerts":    crowd_alerts + air_alerts,
+                "units_nearby":   0,
+                "reports_today":  0,
             }
-
         except Error as e:
-            print(f"Database error while loading police stats: {e}")
-            return {
-                "active_cameras": 0,
-                "open_alerts": 0,
-                "units_nearby": 0,
-                "reports_today": 0
-            }
-
+            print(f"Error: {e}")
+            return {}
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            self._close(conn, cursor)
 
-    def get_police_cameras(self) -> list[dict]:
+    def get_districts_detailed(self) -> list[dict]:
         conn = None
         cursor = None
-
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-
-            query = """
-                SELECT s.sensor_id,
-                       b.bar_id,
-                       b.name AS bar_name,
-                       d.name AS district,
-                       s.location,
-                       s.is_active
-                FROM sensors s
-                JOIN bars b ON s.bar_id = b.bar_id
-                JOIN districts d ON b.district_id = d.district_id
-                WHERE s.sensor_type = 'camera'
-                ORDER BY b.name
-            """
-            cursor.execute(query)
-            rows = cursor.fetchall()
-
-            cameras = []
-            for row in rows:
-                sensor_id = row.get("sensor_id")
-                bar_name = (row.get("bar_name") or "").strip()
-                district = (row.get("district") or "").strip()
-                location = (row.get("location") or "").strip()
-                is_active = row.get("is_active")
-
-                cameras.append({
-                    "sensor_id": sensor_id,
-                    "name": f"Camera {sensor_id}",
-                    "location": f"{bar_name} • {district} • {location}",
-                    "status": "Live" if is_active else "Offline"
-                })
-
-            return cameras
-
+            cursor.execute("""
+                SELECT d.district_id, d.name,
+                       d.min_x, d.max_x, d.min_y, d.max_y,
+                       COUNT(b.bar_id) AS bar_count
+                FROM districts d
+                LEFT JOIN bars b ON b.district_id = d.district_id
+                GROUP BY d.district_id, d.name, d.min_x, d.max_x, d.min_y, d.max_y
+                ORDER BY d.name
+            """)
+            return cursor.fetchall()
         except Error as e:
-            print(f"Database error while loading police cameras: {e}")
+            print(f"Error loading districts: {e}")
             return []
-
         finally:
-            if cursor:
-                cursor.close()
-            if conn:
-                conn.close()
+            self._close(conn, cursor)
+
+    def create_district(self, name: str, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
+    # Returns {'ok': True} or {'ok': False, 'error': str}.
+        conn = None
+        cursor = None
+        name = (name or "").strip()
+        if not name:
+            return {"ok": False, "error": "District name is required."}
+        if min_x >= max_x or min_y >= max_y:
+            return {"ok": False, "error": "Invalid bounds: min must be less than max."}
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+            # Check duplicate name
+            cursor.execute("SELECT 1 FROM districts WHERE LOWER(name) = LOWER(%s)", (name,))
+            if cursor.fetchone():
+                return {"ok": False, "error": f"A district named '{name}' already exists."}
+            cursor.execute(
+                "INSERT INTO districts (name, min_x, max_x, min_y, max_y) VALUES (%s, %s, %s, %s, %s)",
+                (name, min_x, max_x, min_y, max_y),
+            )
+            conn.commit()
+            return {"ok": True}
+        except Error as e:
+            return {"ok": False, "error": str(e)}
+        finally:
+            self._close(conn, cursor)
+
+    def _close(self, conn, cursor):
+        if cursor: cursor.close()
+        if conn:   conn.close()

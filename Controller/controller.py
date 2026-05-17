@@ -4,7 +4,7 @@ from tkinter import messagebox
 from Model.model import Model
 from Model.bar_model import adc_to_aqi, aqi_category
 from Model.police_model import PoliceModel
-
+from Model.message_model import MessageModel
 
 from Views.LoginView import LoginView
 from Views.RegisterView import RegisterView
@@ -14,6 +14,9 @@ from Views.CityCouncilView import CityCouncilView
 from Views.PoliceOfficerView import PoliceOfficerView
 from Views.CrowdednessMapView import CrowdednessMapView
 from Views.ReportView import ReportView
+
+
+VALID_SENSOR_TYPES = {"air quality", "ldr", "distance", "camera"}
 
 
 class AuthController:
@@ -113,6 +116,12 @@ class NavigationController:
         self.history: list[str] = []
 
     def show(self, name: str) -> None:
+        # Tell the current view it's being hidden (unbinds scroll etc.)
+        if self.current_view:
+            current_frame = self.app.frames.get(self.current_view)
+            if current_frame and hasattr(current_frame, "on_hide"):
+                current_frame.on_hide()
+
         frame = self.app.frames.get(name)
         if frame is None:
             raise KeyError(
@@ -155,6 +164,7 @@ class Controller:
         self.model = Model()
 
         self.police_model = PoliceModel()
+        self.message_model = MessageModel()
 
         self.nav = NavigationController(self)
         self.auth = AuthController(self)
@@ -239,19 +249,227 @@ class Controller:
     def get_all_districts(self) -> list[str]:
         return self.model.get_all_districts()
 
+    def get_districts_detailed(self) -> list[dict]:
+        return self.model.get_districts_detailed()
+
+    def create_district(self, name: str, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
+        return self.model.create_district(name, min_x, max_x, min_y, max_y)
+
     def load_bars_by_district(self, district: str) -> list[dict]:
         if not district or district == "All":
             return self.load_bars()
         all_bars = self.load_bars()
         return [b for b in all_bars if b.get("district") == district]
 
-    def get_sensor_data_by_district(self, district: str) -> dict:
-        placeholder = {
-            "Downtown": {"crowd_density": 72, "air_quality": 45},
-            "Financial District": {"crowd_density": 30, "air_quality": 110},
-            "Riverside": {"crowd_density": 55, "air_quality": 78},
-        }
-        return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
+    # --------------------------------------------------
+    # Requests
+    # --------------------------------------------------
+    def _validate_sensor_items(self, sensors):
+        cleaned = []
+        for sensor in sensors or []:
+            sensor_type = (sensor.get("sensor_type") or "").strip().lower()
+            location = (sensor.get("location") or "").strip()
+
+            if sensor_type == "air_quality":
+                sensor_type = "air quality"
+
+            if sensor_type not in VALID_SENSOR_TYPES:
+                return None, "Please choose a valid sensor type."
+
+            if not location:
+                return None, "Please enter a location for every sensor."
+
+            cleaned.append({
+                "sensor_type": sensor_type,
+                "location": location,
+            })
+
+        if not cleaned:
+            return None, "Please add at least one sensor."
+
+        return cleaned, None
+
+    def submit_bar_request(self, data):
+        bar_name = data.get("bar_name", "").strip()
+        bar_address = data.get("bar_address", "").strip()
+        license_type = data.get("license_type", "").strip()
+        district_name = data.get("district", "").strip()
+        sensors, sensor_error = self._validate_sensor_items(data.get("sensors"))
+
+        if not bar_name or not bar_address or not license_type or not district_name:
+            return False, "Please fill in all fields."
+
+        if sensor_error:
+            return False, sensor_error
+
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        district_id = self.model.get_district_id_by_name(district_name)
+        if not district_id:
+            return False, "Selected district was not found."
+
+        success = self.model.create_bar_request(
+            customer_email=user.email,
+            bar_name=bar_name,
+            bar_address=bar_address,
+            license_type=license_type,
+            district_id=district_id,
+            sensors=sensors,
+        )
+
+        if success:
+            return True, "Request submitted successfully."
+        return False, "Could not submit request."
+
+    def get_pending_bar_requests(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_bar_requests(user.email)
+
+    def approve_bar_request(self, request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_bar_request(request_id, user.email)
+        if success:
+            return True, "Request approved successfully."
+        detail = getattr(self.model.requests_model, "last_error", None)
+        if detail:
+            return False, f"Could not approve request. DB error: {detail}"
+        return False, "Could not approve request."
+
+    def reject_bar_request(self, request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_bar_request(request_id, user.email)
+        if success:
+            return True, "Request rejected successfully."
+        return False, "Could not reject request."
+
+    def submit_bar_transfer_request(self, new_owner_email):
+        new_owner_email = (new_owner_email or "").strip()
+        if not new_owner_email:
+            return False, "Please enter an email."
+
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        return self.model.create_transfer_request(
+            current_owner_email=user.email,
+            new_owner_email=new_owner_email,
+        )
+
+    def get_pending_transfer_requests(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_transfer_requests(user.email)
+
+    def approve_transfer_request(self, transfer_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_transfer_request(transfer_id, user.email)
+        if success:
+            return True, "Transfer request approved successfully."
+        return False, "Could not approve transfer request."
+
+    def reject_transfer_request(self, transfer_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_transfer_request(transfer_id, user.email)
+        if success:
+            return True, "Transfer request rejected successfully."
+        return False, "Could not reject transfer request."
+
+    def submit_update_request(self, new_name, new_address, new_capacity, reason):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        return self.model.create_update_request(
+            owner_email=user.email,
+            new_name=new_name,
+            new_address=new_address,
+            new_capacity=new_capacity,
+            reason=reason,
+        )
+
+    def get_pending_update_requests(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_update_requests(user.email)
+
+    def approve_update_request(self, update_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_update_request(update_id, user.email)
+        if success:
+            return True, "Update request approved successfully."
+        return False, "Could not approve update request."
+
+    def reject_update_request(self, update_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_update_request(update_id, user.email)
+        if success:
+            return True, "Update request rejected successfully."
+        return False, "Could not reject update request."
+
+    def submit_sensor_add_request(self, sensors):
+        sensor_items, sensor_error = self._validate_sensor_items(sensors)
+        if sensor_error:
+            return False, sensor_error
+
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        return self.model.create_sensor_add_request(
+            owner_email=user.email,
+            sensors=sensor_items,
+        )
+
+    def get_pending_sensor_add_requests(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_sensor_add_requests(user.email)
+
+    def approve_sensor_add_request(self, sensor_request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_sensor_add_request(sensor_request_id, user.email)
+        if success:
+            return True, "Sensor request approved successfully."
+        return False, "Could not approve sensor request."
+
+    def reject_sensor_add_request(self, sensor_request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_sensor_add_request(sensor_request_id, user.email)
+        if success:
+            return True, "Sensor request rejected successfully."
+        return False, "Could not reject sensor request."
 
     # --------------------------------------------------
     # Translations
@@ -291,7 +509,11 @@ class Controller:
     def _get_report_rows(self, days: int, district: str) -> list[dict]:
         if not district:
             return []
-        return self.model.get_report_rows(district, days)
+        districts = [d.strip() for d in district.split(",") if d.strip()]
+        rows = []
+        for d in districts:
+            rows.extend(self.model.get_report_rows(d, days))
+        return rows
 
     def report_get_summary(self, days: int, district: str):
         rows = self._get_report_rows(days, district)
@@ -300,15 +522,10 @@ class Controller:
         total_readings = len(rows)
         occupancy_sum = 0
         occupancy_count = 0
-        peak_aqi = 0          # track worst single reading, not the average
+        peak_aqi = 0
         aqi_count = 0
-
         hour_buckets = {}
-
-        # capacity-weighted busiest bar: track avg (people / capacity) per bar
-        per_bar_occ: dict[str, dict] = {}   # bar_name → {sum_pct, count, capacity}
-
-        # fetch capacities once
+        per_bar_occ: dict[str, dict] = {}
         bar_capacities: dict = {}
         for b in self.model.load_bars():
             bar_capacities[b.name] = getattr(b, "capacity", 160) or 160
@@ -325,10 +542,6 @@ class Controller:
                 bar_ids.add(bar_id)
 
             if occupancy_pct > 0:
-                capacity = bar_capacities.get(bar_name, 160)
-                # capacity-normalised percentage for this reading
-                norm_pct = occupancy_pct / 100   # already 0-1 equivalent
-
                 occupancy_sum += occupancy_pct
                 occupancy_count += 1
 
@@ -339,6 +552,7 @@ class Controller:
                     hour_buckets[hour]["sum"] += occupancy_pct
                     hour_buckets[hour]["count"] += 1
 
+                norm_pct = occupancy_pct / 100
                 if bar_name not in per_bar_occ:
                     per_bar_occ[bar_name] = {"sum_norm": 0, "count": 0}
                 per_bar_occ[bar_name]["sum_norm"] += norm_pct
@@ -362,7 +576,6 @@ class Controller:
                 best_hour_avg = avg
                 peak_hour = f"{hour:02d}:00"
 
-        # capacity-weighted busiest bar
         busiest_bar = "N/A"
         best_norm = -1
         for bar_name, info in per_bar_occ.items():
@@ -387,7 +600,6 @@ class Controller:
     def report_get_bar_stats(self, days: int, district: str):
         rows = self._get_report_rows(days, district)
 
-        # fetch capacities once for capacity-weighted math
         bar_cap_map: dict[str, int] = {}
         for b in self.model.load_bars():
             bar_cap_map[b.name] = getattr(b, "capacity", 160) or 160
@@ -433,7 +645,6 @@ class Controller:
                 g["aqi_count"] += 1
 
         result = []
-
         for _, g in grouped.items():
             avg_occ = round(g["occupancy_sum"] / g["occupancy_count"]) if g["occupancy_count"] else 0
             peak_aqi = g["peak_aqi"] if g["aqi_count"] else 0
@@ -455,13 +666,10 @@ class Controller:
         return result
 
     def report_get_hourly_trend(self, days: int, district: str):
-        """Return avg occupancy per hour, restricted to bar operating hours (18:00–03:00)."""
         from Model.bar_model import BAR_OPEN_HOURS
         rows = self._get_report_rows(days, district)
 
-        # Only chart the hours council members care about (night-time)
-        night_hours = sorted(BAR_OPEN_HOURS)   # 0,1,2,3,18,19,…,23
-
+        night_hours = sorted(BAR_OPEN_HOURS)
         buckets = {h: {"sum": 0, "count": 0} for h in night_hours}
 
         for row in rows:
@@ -477,7 +685,6 @@ class Controller:
             buckets[hour]["sum"] += occupancy_pct
             buckets[hour]["count"] += 1
 
-        # Return in a sensible display order: 18,19,…,23,0,1,2,3
         display_order = list(range(18, 24)) + list(range(0, 4))
         result = []
         for hour in display_order:
@@ -490,7 +697,6 @@ class Controller:
         summary = self.report_get_summary(days, district)
         bar_stats = self.report_get_bar_stats(days, district)
 
-        # Peak district occupancy = the busiest individual bar's avg occupancy.
         peak_bar_pct = max((b["avg_occupancy_pct"] for b in bar_stats), default=0)
         peak_bar_name = next(
             (b["bar_name"] for b in bar_stats if b["avg_occupancy_pct"] == peak_bar_pct),
@@ -498,17 +704,15 @@ class Controller:
         )
 
         return [{
-            "district": district or "N/A",
+            "district": district.replace(",", " · ") if district else "N/A",
             "bar_count": summary["total_bars"],
             "total_readings": summary["total_readings"],
-            "avg_occupancy_pct": summary["avg_occupancy_pct"],   # kept for reference
+            "avg_occupancy_pct": summary["avg_occupancy_pct"],
             "peak_occupancy_pct": peak_bar_pct,
             "peak_bar_name": peak_bar_name,
         }]
 
-    # --------------------------------------------------
-    # Bar Owner - LIVE DATA ONLY 
-    # --------------------------------------------------
+    # Bar Owner - LIVE DATA ONLY
     def load_sensors_per_bar(self):
         return self.model.get_all_sensors()
 
@@ -529,9 +733,7 @@ class Controller:
             result.append({"bar": bar, "sensors": sensor_data})
         return result
 
-    # --------------------------------------------------
     # Map
-    # --------------------------------------------------
     def load_bars_for_map(self) -> list[dict]:
         user = self.model.current_user
         if not user:
@@ -559,27 +761,78 @@ class Controller:
                 break
         return bar_data
 
-    # --------------------------------------------------
     # Police
-    # --------------------------------------------------
     def get_police_stats(self) -> dict:
         return self.police_model.get_stats()
 
     def get_police_bars_by_district(self) -> list[dict]:
         return self.police_model.get_bars_by_district()
 
-    def get_active_alerts(self) -> list[dict]:
-        return self.model.get_active_alerts()
-
     def get_police_cameras(self) -> list[dict]:
         return self.model.get_police_cameras()
 
+    def get_active_alerts(self) -> list[dict]:
+        return self.model.get_active_alerts()
+
     def get_police_all_cameras(self) -> list[dict]:
-        return self.police_model.get_all_cameras()
+        user = self.model.current_user
+        if not user:
+            return []
+        districts = [d.strip() for d in (user.district or "").split(",") if d.strip()]
+        cameras = self.police_model.get_all_cameras()
+        if not districts:
+            return cameras
+        return [c for c in cameras if c["district_name"] in districts]
 
     def get_police_recent_captures(self, limit: int = 10) -> list[dict]:
-        return self.police_model.get_recent_captures(limit)
+        user = self.model.current_user
+        if not user:
+            return []
+        districts = [d.strip() for d in (user.district or "").split(",") if d.strip()]
+        captures = self.police_model.get_recent_captures(limit)
+        if not districts:
+            return captures
+        return [c for c in captures if c["district_name"] in districts]
 
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)
 
+    # Messaging
+    def get_inbox(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.message_model.get_inbox(user.email)
+
+    def get_sent_messages(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.message_model.get_sent(user.email)
+
+    def send_message(self, receiver_email: str, subject: str, body: str) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "Not logged in."}
+        return self.message_model.send_message(user.email, receiver_email, subject, body)
+
+    def mark_message_read(self, message_id: int) -> None:
+        self.message_model.mark_as_read(message_id)
+
+    def delete_message(self, message_id: int) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "Not logged in."}
+        return self.message_model.delete_message(message_id, user.email)
+
+    def get_unread_count(self) -> int:
+        user = self.model.current_user
+        if not user:
+            return 0
+        return self.message_model.get_unread_count(user.email)
+
+    def get_message_recipients(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.message_model.get_recipients_for_role(user.role)

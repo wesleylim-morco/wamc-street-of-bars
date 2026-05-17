@@ -1,5 +1,6 @@
 import tkinter as tk
 import customtkinter as ctk
+import functools
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -20,24 +21,22 @@ class BaseView(tk.Frame):
         self.main_frame = tk.Frame(self, bg="#f0f4f8")
         self.main_frame.pack(fill="both", expand=True)
 
-        self.main_frame.grid_rowconfigure(0, weight=0)  # header
-        self.main_frame.grid_rowconfigure(1, weight=0)  # subtitle
-        self.main_frame.grid_rowconfigure(2, weight=1)  # content
-
+        self.main_frame.grid_rowconfigure(0, weight=0)
+        self.main_frame.grid_rowconfigure(1, weight=0)
+        self.main_frame.grid_rowconfigure(2, weight=1)
         self.main_frame.grid_columnconfigure(0, weight=1)
 
     def build_header(self):
         self.header_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.header_wrap.grid(row=0, column=0, sticky="ew", padx=40, pady=(30, 0))
 
+        # Responsive header. No fixed height, so extra buttons do not get clipped.
         self.header = ctk.CTkFrame(
             self.header_wrap,
             fg_color="#4da6ff",
             corner_radius=16,
-            height=120
         )
         self.header.pack(fill="x")
-        self.header.pack_propagate(False)
 
         self.inner = tk.Frame(self.header, bg="#4da6ff")
         self.inner.pack(fill="both", expand=True, padx=24, pady=16)
@@ -92,7 +91,7 @@ class BaseView(tk.Frame):
             pass
 
         button_row = tk.Frame(right, bg="#4da6ff")
-        button_row.pack(fill="x", anchor="e")
+        button_row.pack(anchor="e")
 
         self.button_left_frame = tk.Frame(button_row, bg="#4da6ff")
         self.button_left_frame.pack(side="left")
@@ -115,7 +114,36 @@ class BaseView(tk.Frame):
         )
         self.map_button.pack(side="left", padx=(0, 8))
 
-        import functools
+        # Inbox button with unread badge.
+        self._inbox_container = tk.Frame(self.button_left_frame, bg="#4da6ff")
+        self._inbox_container.pack(side="left", padx=(0, 8))
+
+        self.inbox_button = ctk.CTkButton(
+            self._inbox_container,
+            text="✉  Inbox",
+            fg_color="#1e88e5",
+            hover_color="#1669c1",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            border_width=1,
+            border_color="#90caf9",
+            font=("Helvetica", 12),
+            command=self._on_inbox_click
+        )
+        self.inbox_button.pack()
+
+        self._badge_var = tk.StringVar(value="")
+        self._badge_label = tk.Label(
+            self._inbox_container,
+            textvariable=self._badge_var,
+            fg="white",
+            bg="#e74c3c",
+            font=("Helvetica", 8, "bold"),
+            padx=4,
+            pady=0
+        )
+        self._badge_label.place_forget()
 
         self.language_buttons: dict[str, ctk.CTkButton] = {}
         for code, label in [("en", "EN"), ("es", "ES")]:
@@ -176,12 +204,12 @@ class BaseView(tk.Frame):
         self.content_area = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.content_area.grid(row=2, column=0, sticky="nsew", padx=40, pady=20)
 
+        # Single full-width content column.
         self.content_area.grid_rowconfigure(0, weight=1)
-        self.content_area.grid_columnconfigure(0, weight=4)
-        self.content_area.grid_columnconfigure(1, weight=1)
+        self.content_area.grid_columnconfigure(0, weight=1)
 
         self.main_container = tk.Frame(self.content_area, bg="#f8fbfe")
-        self.main_container.grid(row=0, column=0, sticky="nsew", padx=(0, 20))
+        self.main_container.grid(row=0, column=0, sticky="nsew")
 
     def build_sidebar(self):
         self.sidebar = ctk.CTkFrame(
@@ -211,6 +239,11 @@ class BaseView(tk.Frame):
         for w in self.main_container.winfo_children():
             w.destroy()
 
+    def hide_inbox_button(self):
+        """Call this from views that should not show the inbox."""
+        if hasattr(self, "_inbox_container") and self._inbox_container.winfo_exists():
+            self._inbox_container.pack_forget()
+
     def update_district_badge(self):
         district = self.controller.get_current_user_district()
 
@@ -223,17 +256,66 @@ class BaseView(tk.Frame):
         else:
             self.sub_role_label.config(text=base)
 
+    def update_inbox_badge(self):
+        try:
+            count = self.controller.get_unread_count()
+        except Exception:
+            count = 0
+
+        if count > 0:
+            self._badge_var.set(str(count))
+            self._badge_label.place(relx=1.0, rely=0.0, anchor="ne", x=4, y=-4)
+        else:
+            self._badge_label.place_forget()
+
+    def _on_inbox_click(self):
+        from Views.MessageView import MessageView
+
+        self.clear_main()
+
+        self.main_container.grid_rowconfigure(0, weight=1)
+        self.main_container.grid_columnconfigure(0, weight=1)
+
+        panel = MessageView(
+            self.main_container,
+            controller=self.controller,
+            on_close=self._restore_dashboard
+        )
+        panel.grid(row=0, column=0, sticky="nsew")
+
+        self._badge_label.place_forget()
+
+    def _restore_dashboard(self):
+        self.clear_main()
+        self._rebuild_after_inbox()
+
+    def _rebuild_after_inbox(self):
+        """
+        Called after returning from the inbox.
+        Subclasses can override this if they need custom rebuilding logic.
+        """
+        self.on_show()
+
     def on_show(self):
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
 
         if hasattr(self, "map_button") and self.map_button.winfo_exists():
             self.map_button.configure(
-                text=self.controller.t("common", "crowdedness_map", default="Crowdedness Map")
+                text=self.controller.t(
+                    "common",
+                    "crowdedness_map",
+                    default="Crowdedness Map"
+                )
             )
 
         self.update_language_buttons()
+        self.update_inbox_badge()
         self.reload_view()
+
+    def on_hide(self):
+        """Called by NavigationController before switching away."""
+        pass
 
     def set_language(self, lang: str) -> None:
         if hasattr(self, "on_show"):
@@ -241,6 +323,7 @@ class BaseView(tk.Frame):
 
     def update_language_buttons(self) -> None:
         current = getattr(self.controller, "lang", "en")
+
         for code, btn in self.language_buttons.items():
             if code == current:
                 btn.configure(fg_color="#1e88e5", text_color="white")
