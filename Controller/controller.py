@@ -105,7 +105,6 @@ class NavigationController:
         self.history: list[str] = []
 
     def show(self, name: str) -> None:
-        # Tell the current view it's being hidden (unbinds scroll etc.)
         if self.current_view:
             current_frame = self.app.frames.get(self.current_view)
             if current_frame and hasattr(current_frame, "on_hide"):
@@ -381,17 +380,58 @@ class Controller:
             return True, "Transfer request rejected successfully."
         return False, "Could not reject transfer request."
 
-    def submit_update_request(self, new_name, new_address, new_capacity, reason):
+    def get_owned_bars(self) -> list[dict]:
+        """Return all bars owned by the current user."""
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_bar_by_owner(user.email)
+
+    def get_bar_info_for_owner(self, bar_id=None) -> dict | None:
+        """Return bar fields + current sensors for the given bar_id (or first owned bar)."""
+        user = self.model.current_user
+        if not user:
+            return None
+        bars = self.model.get_bar_by_owner(user.email)
+        if not bars:
+            return None
+        if bar_id is not None:
+            bar = next((b for b in bars if b["bar_id"] == bar_id), None)
+        else:
+            bar = bars[0]
+        if not bar:
+            return None
+        sensors = self.model.get_sensors_by_bar(bar["bar_id"])
+        return {"bar": bar, "sensors": sensors}
+
+    def submit_update_request(self, bar_id, new_name, new_address, new_capacity, reason,
+                              license_type=None, sensors_to_add=None, sensors_to_remove=None):
         user = self.model.current_user
         if not user:
             return False, "No logged-in user found."
 
+        validated_add = []
+        for s in (sensors_to_add or []):
+            sensor_type = (s.get("sensor_type") or "").strip().lower()
+            if sensor_type == "air_quality":
+                sensor_type = "air quality"
+            if sensor_type not in VALID_SENSOR_TYPES:
+                return False, f"Invalid sensor type: {sensor_type}"
+            location = (s.get("location") or "").strip()
+            if not location:
+                return False, "Each new sensor needs a location."
+            validated_add.append({"sensor_type": sensor_type, "location": location})
+
         return self.model.create_update_request(
             owner_email=user.email,
+            bar_id=bar_id,
             new_name=new_name,
             new_address=new_address,
             new_capacity=new_capacity,
             reason=reason,
+            license_type=license_type,
+            sensors_to_add=validated_add,
+            sensors_to_remove=sensors_to_remove or [],
         )
 
     def get_pending_update_requests(self):
@@ -773,16 +813,6 @@ class Controller:
         user = self.model.current_user
         if not user:
             return []
-
-        role = (user.role or "").strip().lower()
-
-        if role == "bar_owner":
-            bars = self.model.get_bar_by_owner(user.email)
-            if not bars:
-                return []
-            owned_ids = {b["bar_id"] for b in bars}
-            all_bars = self.model.get_bars_for_map()
-            return [b for b in all_bars if b["bar_id"] in owned_ids]
 
         return self.model.get_bars_for_map()
 
