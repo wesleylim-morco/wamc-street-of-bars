@@ -4,6 +4,10 @@ import customtkinter as ctk
 from Views.BaseView import BaseView
 from Views.RequestsView import RequestsView
 from PIL import Image, ImageTk
+import requests
+import cv2
+import numpy as np
+import threading
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -14,6 +18,10 @@ class BarOwnerView(BaseView):
         super().__init__(parent, controller)
 
         print("Bar Owner Loaded")
+
+        self.camera_running = False
+        self.camera_thread = None
+        self.camera_latest_frame = None
 
         self.sub_role_label.config(text="Smart Venue Dashboard")
         self.role_label.config(text="Bar Owner")
@@ -161,6 +169,8 @@ class BarOwnerView(BaseView):
             occupancy = sensor_data.get("occupancy", "empty")
             people_count = sensor_data.get("people_count", 0)
             image_blob = sensor_data.get("image_blob", None)  # ← NEW
+            bar_id = bar.get("bar_id")
+            camera_stream_url = sensor_data.get("camera_stream_url", "")
 
             bar_header = tk.Frame(self.main_container, bg="#f0f4f8")
             bar_header.pack(fill="x", pady=(0, 8))
@@ -181,15 +191,33 @@ class BarOwnerView(BaseView):
                 font=("Helvetica", 11)
             ).pack(side="left", padx=(10, 0))
 
-            grid = tk.Frame(self.main_container, bg="#f0f4f8")
-            grid.pack(fill="x", pady=(0, 8))
-            grid.columnconfigure(0, weight=1)
-            grid.columnconfigure(1, weight=1)
-            grid.columnconfigure(2, weight=1)
+            if not sensor_data.get("has_sensors", True):
+                tk.Label(
+                    self.main_container,
+                    text="⚠️  No sensors assigned to this bar yet. Please contact the system administrator.",
+                    fg="#718096",
+                    bg="#f0f4f8",
+                    font=("Helvetica", 11)
+                ).pack(anchor="w", pady=(0, 8))
+            else:
+                grid = tk.Frame(self.main_container, bg="#f0f4f8")
+                grid.pack(fill="x", pady=(0, 8))
+                grid.columnconfigure(0, weight=1)
+                grid.columnconfigure(1, weight=1)
+                grid.columnconfigure(2, weight=1)
 
-            self.build_light_card(grid, lux_value)
-            self.build_air_card(grid, aqi_value)
-            self.build_crowd_card(grid, people_count, capacity, occupancy, image_blob, bar["name"])  # ← NEW
+                self.build_light_card(grid, lux_value)
+                self.build_air_card(grid, aqi_value)
+                self.build_crowd_card(
+                    grid,
+                    people_count,
+                    capacity,
+                    occupancy,
+                    image_blob,
+                    bar["name"],
+                    bar_id,
+                    camera_stream_url,
+                )
 
             tk.Frame(
                 self.main_container,
@@ -344,7 +372,8 @@ class BarOwnerView(BaseView):
 
     def build_crowd_card(self, parent, people_count: int = 0,
                          capacity: int = 160, occupancy: str = "empty",
-                         image_blob: bytes = None, bar_name: str = ""):  # ← NEW params
+                         image_blob: bytes = None, bar_name: str = "",
+                         bar_id=None, camera_stream_url: str = ""):  # ← NEW params
         card = ctk.CTkFrame(
             parent,
             fg_color="white",
@@ -432,84 +461,81 @@ class BarOwnerView(BaseView):
         )
         cam_label.place(relx=0.5, rely=0.5, anchor="center")
 
-        cam_frame.bind("<Button-1>", lambda e: self.open_camera_modal(bar_name, image_blob, people_count, occupancy))
-        cam_label.bind("<Button-1>", lambda e: self.open_camera_modal(bar_name, image_blob, people_count, occupancy))
+        cam_frame.bind("<Button-1>", lambda e: self.open_camera_modal(bar_name, image_blob, people_count, occupancy, bar_id, camera_stream_url))
+        cam_label.bind("<Button-1>", lambda e: self.open_camera_modal(bar_name, image_blob, people_count, occupancy, bar_id, camera_stream_url))
 
-    def open_camera_modal(self, bar_name: str, image_blob: bytes, people_count: int, occupancy: str):
+    def open_camera_modal(self, bar_name: str, image_blob: bytes, people_count: int, occupancy: str, bar_id=None, camera_stream_url: str = ""):
         modal = tk.Toplevel(self)
         modal.title(f"{bar_name} — Camera Feed")
-        modal.geometry("520x420")
+        modal.geometry("620x500")
         modal.resizable(False, False)
         modal.configure(bg="white")
         modal.grab_set()
 
-        # Header
+        self.camera_running = True
+        self.camera_latest_frame = None
+
         header = tk.Frame(modal, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 0))
 
         tk.Label(
             header,
-            text=f"{bar_name} — Camera Feed",
-            fg="#2d3748", bg="white",
+            text=f"{bar_name} — Live Camera Feed",
+            fg="#2d3748",
+            bg="white",
             font=("Helvetica", 13, "bold")
         ).pack(side="left")
+
+        def close_modal():
+            self.camera_running = False
+            modal.destroy()
 
         tk.Button(
             header,
             text="✕",
-            fg="#718096", bg="white",
+            fg="#718096",
+            bg="white",
             font=("Helvetica", 12),
-            bd=0, cursor="hand2",
-            command=modal.destroy
+            bd=0,
+            cursor="hand2",
+            command=close_modal
         ).pack(side="right")
 
         tk.Label(
             modal,
-            text="Outdoor seating area",
-            fg="#a0aec0", bg="white",
+            text=f"ESP32-CAM live stream · Bar ID {bar_id}",
+            fg="#a0aec0",
+            bg="white",
             font=("Helvetica", 10)
         ).pack(anchor="w", padx=20, pady=(2, 12))
 
-        # Image area
-        img_frame = tk.Frame(modal, bg="#f0f4f8", width=480, height=260)
-        img_frame.pack(padx=20)
-        img_frame.pack_propagate(False)
+        video_label = tk.Label(
+            modal,
+            bg="#f0f4f8",
+            width=560,
+            height=320,
+            text="Connecting to camera...",
+            fg="#718096",
+            font=("Helvetica", 11)
+        )
+        video_label.pack(padx=20)
 
-        if image_blob:
-            try:
-                img = Image.open(io.BytesIO(image_blob))
-                img.thumbnail((480, 260))
-                photo = ImageTk.PhotoImage(img)
-                lbl = tk.Label(img_frame, image=photo, bg="#f0f4f8")
-                lbl.image = photo  # keep reference so it doesn't get garbage collected
-                lbl.place(relx=0.5, rely=0.5, anchor="center")
-            except Exception as e:
-                print(f"Error loading image blob: {e}")
-                tk.Label(
-                    img_frame,
-                    text="⚠️  Could not load image",
-                    fg="#a0aec0", bg="#f0f4f8",
-                    font=("Helvetica", 11)
-                ).place(relx=0.5, rely=0.5, anchor="center")
-        else:
-            tk.Label(
-                img_frame,
-                text="📷  No camera image available",
-                fg="#a0aec0", bg="#f0f4f8",
-                font=("Helvetica", 11)
-            ).place(relx=0.5, rely=0.5, anchor="center")
+        if not camera_stream_url:
+            video_label.config(
+                text=f"No live camera stream configured for Bar ID {bar_id}."
+            )
 
-        # Footer
         footer = tk.Frame(modal, bg="white")
         footer.pack(fill="x", padx=20, pady=(12, 16))
 
-        dot_canvas = tk.Canvas(footer, width=8, height=8, bg="white", highlightthickness=0)
-        dot_canvas.pack(side="left", padx=(0, 6))
-        dot_canvas.create_oval(1, 1, 7, 7, fill="#639922", outline="")
-
-        tk.Label(footer, text="Feed active",
-                 fg="#718096", bg="white",
-                 font=("Helvetica", 10)).pack(side="left")
+        status_label = tk.Label(
+            footer,
+            text="Feed loading...",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10)
+        )
+        status_label.pack(side="left")
 
         occupancy_colors = {
             "empty": ("#27500A", "#EAF3DE"),
@@ -518,15 +544,93 @@ class BarOwnerView(BaseView):
             "busy": ("#791F1F", "#FCEBEB"),
             "packed": ("#791F1F", "#FCEBEB"),
         }
-        badge_fg, badge_bg = occupancy_colors.get(occupancy, ("#718096", "#f0f4f8"))
+
+        badge_fg, badge_bg = occupancy_colors.get(
+            occupancy,
+            ("#718096", "#f0f4f8")
+        )
 
         tk.Label(
             footer,
             text=f"{people_count} people · {occupancy.title()}",
-            fg=badge_fg, bg=badge_bg,
+            fg=badge_fg,
+            bg=badge_bg,
             font=("Helvetica", 11, "bold"),
-            padx=8, pady=3
+            padx=8,
+            pady=3
         ).pack(side="right")
+
+        def read_stream():
+            if not camera_stream_url:
+                status_label.config(text="No stream URL configured")
+                self.camera_running = False
+                return
+
+            try:
+                response = requests.get(
+                    camera_stream_url,
+                    stream=True,
+                    timeout=(5, None)
+                )
+
+                if response.status_code != 200:
+                    status_label.config(text=f"Camera error: HTTP {response.status_code}")
+                    self.camera_running = False
+                    return
+
+                status_label.config(text="Feed active")
+
+                bytes_data = b""
+
+                for chunk in response.iter_content(chunk_size=4096):
+                    if not self.camera_running:
+                        break
+
+                    if not chunk:
+                        continue
+
+                    bytes_data += chunk
+
+                    start = bytes_data.find(b"\xff\xd8")
+                    end = bytes_data.find(b"\xff\xd9")
+
+                    if start != -1 and end != -1 and end > start:
+                        jpg = bytes_data[start:end + 2]
+                        bytes_data = bytes_data[end + 2:]
+
+                        img_array = np.frombuffer(jpg, dtype=np.uint8)
+                        frame = cv2.imdecode(img_array, cv2.IMREAD_COLOR)
+
+                        if frame is not None:
+                            frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+                            self.camera_latest_frame = frame
+
+            except Exception as e:
+                print("Camera stream error:", e)
+                status_label.config(text="Camera connection failed")
+                self.camera_running = False
+
+        def update_video():
+            if self.camera_running and self.camera_latest_frame is not None:
+                frame = cv2.resize(self.camera_latest_frame, (560, 320))
+                image = Image.fromarray(frame)
+                photo = ImageTk.PhotoImage(image=image)
+
+                video_label.config(image=photo, text="")
+                video_label.image = photo
+
+            if self.camera_running and modal.winfo_exists():
+                modal.after(30, update_video)
+
+        self.camera_thread = threading.Thread(
+            target=read_stream,
+            daemon=True
+        )
+        self.camera_thread.start()
+
+        update_video()
+
+        modal.protocol("WM_DELETE_WINDOW", close_modal)
 
     def build_info_card(self):
         card = ctk.CTkFrame(

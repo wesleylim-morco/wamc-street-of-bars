@@ -463,7 +463,11 @@ class CityCouncilView(BaseView):
         district = (user.district if user and hasattr(user, "district") else "") or ""
 
         if district:
-            raw = self.controller.load_bars_by_district(district)
+            raw = []
+            for d in district.split(","):
+                d = d.strip()
+                if d:
+                    raw += self.controller.load_bars_by_district(d)
         else:
             raw = self.controller.load_bars_from_json()
 

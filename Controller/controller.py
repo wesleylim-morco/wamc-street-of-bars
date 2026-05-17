@@ -225,14 +225,6 @@ class Controller:
         all_bars = self.load_bars()
         return [b for b in all_bars if b.get("district") == district]
 
-    def get_sensor_data_by_district(self, district: str) -> dict:
-        placeholder = {
-            "Downtown": {"crowd_density": 72, "air_quality": 45},
-            "Financial District": {"crowd_density": 30, "air_quality": 110},
-            "Riverside": {"crowd_density": 55, "air_quality": 78},
-        }
-        return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
-
     # --------------------------------------------------
     # Requests
     # --------------------------------------------------
@@ -459,7 +451,11 @@ class Controller:
     def _get_report_rows(self, days: int, district: str) -> list[dict]:
         if not district:
             return []
-        return self.model.get_report_rows(district, days)
+        districts = [d.strip() for d in district.split(",") if d.strip()]
+        rows = []
+        for d in districts:
+            rows.extend(self.model.get_report_rows(d, days))
+        return rows
 
     def report_get_summary(self, days: int, district: str):
         rows = self._get_report_rows(days, district)
@@ -650,7 +646,7 @@ class Controller:
         )
 
         return [{
-            "district": district or "N/A",
+            "district": district.replace(",", " · ") if district else "N/A",
             "bar_count": summary["total_bars"],
             "total_readings": summary["total_readings"],
             "avg_occupancy_pct": summary["avg_occupancy_pct"],
@@ -658,9 +654,7 @@ class Controller:
             "peak_bar_name": peak_bar_name,
         }]
 
-    # --------------------------------------------------
     # Bar Owner - LIVE DATA ONLY
-    # --------------------------------------------------
     def load_sensors_per_bar(self):
         return self.model.get_all_sensors()
 
@@ -723,10 +717,24 @@ class Controller:
         return self.model.get_active_alerts()
 
     def get_police_all_cameras(self) -> list[dict]:
-        return self.police_model.get_all_cameras()
+        user = self.model.current_user
+        if not user:
+            return []
+        districts = [d.strip() for d in (user.district or "").split(",") if d.strip()]
+        cameras = self.police_model.get_all_cameras()
+        if not districts:
+            return cameras
+        return [c for c in cameras if c["district_name"] in districts]
 
     def get_police_recent_captures(self, limit: int = 10) -> list[dict]:
-        return self.police_model.get_recent_captures(limit)
+        user = self.model.current_user
+        if not user:
+            return []
+        districts = [d.strip() for d in (user.district or "").split(",") if d.strip()]
+        captures = self.police_model.get_recent_captures(limit)
+        if not districts:
+            return captures
+        return [c for c in captures if c["district_name"] in districts]
 
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)
