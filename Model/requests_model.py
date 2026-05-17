@@ -1352,15 +1352,29 @@ class RequestsModel:
             )
             sensor_ids = [row["sensor_id"] for row in cursor.fetchall()]
 
-            for table_name in (
-                "aqi_readings",
-                "camera_readings",
-                "distance_readings",
-                "ldr_readings",
-            ):
-                self._delete_rows_by_ids(cursor, table_name, "sensor_id", sensor_ids)
-
             self._delete_rows_by_ids(cursor, "sensors_per_bar", "sensor_id", sensor_ids)
+
+            if sensor_ids:
+                placeholders = ", ".join(["%s"] * len(sensor_ids))
+                if self._column_exists(cursor, "sensors", "assigned_until"):
+                    cursor.execute(
+                        f"""
+                        UPDATE sensors
+                        SET bar_id = NULL,
+                            assigned_until = COALESCE(assigned_until, NOW())
+                        WHERE sensor_id IN ({placeholders})
+                        """,
+                        tuple(sensor_ids),
+                    )
+                else:
+                    cursor.execute(
+                        f"""
+                        UPDATE sensors
+                        SET bar_id = NULL
+                        WHERE sensor_id IN ({placeholders})
+                        """,
+                        tuple(sensor_ids),
+                    )
 
             cursor.execute(
                 """
@@ -1394,7 +1408,6 @@ class RequestsModel:
             cursor.execute("DELETE FROM bar_update_requests WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bar_ownership_history WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM sensors_per_bar WHERE bar_id = %s", (bar_id,))
-            cursor.execute("DELETE FROM sensors WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bars WHERE bar_id = %s", (bar_id,))
 
             if cursor.rowcount == 0:

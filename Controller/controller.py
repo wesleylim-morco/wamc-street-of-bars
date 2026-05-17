@@ -7,13 +7,6 @@ from Model.police_model import PoliceModel
 from Model.message_model import MessageModel
 
 from Views.LoginView import LoginView
-from Views.RegisterView import RegisterView
-from Views.CustomerView import CustomerView
-from Views.BarOwnerView import BarOwnerView
-from Views.CityCouncilView import CityCouncilView
-from Views.PoliceOfficerView import PoliceOfficerView
-from Views.CrowdednessMapView import CrowdednessMapView
-from Views.ReportView import ReportView
 
 
 VALID_SENSOR_TYPES = {"air quality", "ldr", "distance", "camera"}
@@ -111,10 +104,10 @@ class NavigationController:
             if current_frame and hasattr(current_frame, "on_hide"):
                 current_frame.on_hide()
 
-        frame = self.app.frames.get(name)
+        frame = self.app.ensure_view(name)
         if frame is None:
             raise KeyError(
-                f"View '{name}' not registered. Registered: {list(self.app.frames.keys())}"
+                f"View '{name}' not registered. Registered: {self.app.available_views()}"
             )
 
         frame.tkraise()
@@ -126,7 +119,7 @@ class NavigationController:
 
     def route(self, name: str) -> None:
         name = (name or "").strip()
-        if not name or name not in self.app.frames:
+        if not name or not self.app.can_route(name):
             return
 
         if self.current_view and self.current_view != name:
@@ -142,7 +135,7 @@ class NavigationController:
             self.show(self.history.pop())
             return
 
-        if fallback in self.app.frames:
+        if self.app.can_route(fallback):
             self.show(fallback)
 
 
@@ -159,34 +152,52 @@ class Controller:
         self.auth = AuthController(self)
 
         self.frames: dict[str, tk.Frame] = {}
+        self._view_specs = {
+            "Login": (LoginView, {}),
+            "Register": ("Views.RegisterView", "RegisterView", {}),
+            "Customer": ("Views.CustomerView", "CustomerView", {}),
+            "Owner": ("Views.BarOwnerView", "BarOwnerView", {}),
+            "City": ("Views.CityCouncilView", "CityCouncilView", {}),
+            "Police": ("Views.PoliceOfficerView", "PoliceOfficerView", {}),
+            "Map": ("Views.CrowdednessMapView", "CrowdednessMapView", {}),
+            "ReportAll": ("Views.ReportView", "ReportView", {"days": 0}),
+            "Report7": ("Views.ReportView", "ReportView", {"days": 7}),
+        }
         self.lang = "en"
 
         self._register_views()
         self.nav.show("Login")
 
     def _register_views(self) -> None:
-        pages = {
-            "Login": LoginView,
-            "Register": RegisterView,
-            "Customer": CustomerView,
-            "Owner": BarOwnerView,
-            "City": CityCouncilView,
-            "Police": PoliceOfficerView,
-            "Map": CrowdednessMapView,
-        }
+        self.ensure_view("Login")
 
-        for name, view_cls in pages.items():
-            frame = view_cls(self.container, controller=self)
-            frame.place(relx=0, rely=0, relwidth=1, relheight=1)
-            self.frames[name] = frame
+    def available_views(self) -> list[str]:
+        return list(self._view_specs.keys())
 
-        report_all = ReportView(self.container, controller=self, days=0)
-        report_all.place(relx=0, rely=0, relwidth=1, relheight=1)
-        self.frames["ReportAll"] = report_all
+    def can_route(self, name: str) -> bool:
+        return name in self.frames or name in self._view_specs
 
-        report7 = ReportView(self.container, controller=self, days=7)
-        report7.place(relx=0, rely=0, relwidth=1, relheight=1)
-        self.frames["Report7"] = report7
+    def _resolve_view_class(self, spec):
+        if len(spec) == 2:
+            return spec[0], spec[1]
+
+        module_name, class_name, kwargs = spec
+        module = __import__(module_name, fromlist=[class_name])
+        return getattr(module, class_name), kwargs
+
+    def ensure_view(self, name: str):
+        if name in self.frames:
+            return self.frames[name]
+
+        spec = self._view_specs.get(name)
+        if spec is None:
+            return None
+
+        view_cls, kwargs = self._resolve_view_class(spec)
+        frame = view_cls(self.container, controller=self, **kwargs)
+        frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self.frames[name] = frame
+        return frame
 
     def get_current_user(self):
         user = self.model.current_user
