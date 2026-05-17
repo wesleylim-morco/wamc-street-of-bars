@@ -101,7 +101,7 @@ class CityCouncilView(BaseView):
             for widget in button_frame.winfo_children():
                 widget.destroy()
 
-            for col in range(6):
+            for col in range(5):
                 button_frame.grid_columnconfigure(col, weight=0)
 
             self.incoming_requests_button = ctk.CTkButton(
@@ -156,21 +156,8 @@ class CityCouncilView(BaseView):
             )
             self.manage_districts_button.grid(row=0, column=3, padx=(0, 8), pady=10)
 
-            self.manage_bars_button = ctk.CTkButton(
-                button_frame,
-                text="🏛  Manage Bars",
-                fg_color="#0891b2",
-                hover_color="#0e7490",
-                text_color="white",
-                corner_radius=12,
-                height=36,
-                font=("Helvetica", 12),
-                command=self._open_manage_bars_popup,
-            )
-            self.manage_bars_button.grid(row=0, column=4, padx=(0, 8), pady=10)
-
             inbox_container = tk.Frame(button_frame, bg="#4da6ff")
-            inbox_container.grid(row=0, column=5, padx=(0, 8), pady=10)
+            inbox_container.grid(row=0, column=4, padx=(0, 8), pady=10)
 
             self.inbox_button = ctk.CTkButton(
                 inbox_container,
@@ -754,8 +741,11 @@ class CityCouncilView(BaseView):
 
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(8, 8))
 
+        footer = tk.Frame(card, bg="white")
+        footer.pack(fill="x", padx=20, pady=(0, 14))
+
         tk.Label(
-            card,
+            footer,
             text=(
                 f"{self._t('status_prefix', default='Status:')} "
                 f"{self._t(f'status_{status}', default=status.title())} • "
@@ -764,7 +754,20 @@ class CityCouncilView(BaseView):
             fg="#a0aec0",
             bg="white",
             font=("Helvetica", 10),
-        ).pack(anchor="w", padx=20, pady=(0, 14))
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            footer,
+            text="⚙  Manage",
+            fg_color="#0891b2",
+            hover_color="#0e7490",
+            text_color="white",
+            corner_radius=8,
+            height=28,
+            width=90,
+            font=("Helvetica", 10),
+            command=lambda b=bar: self._open_bar_manage_popup(b),
+        ).pack(side="right")
 
     # --------------------------------------------------
     # District management popup
@@ -916,266 +919,190 @@ class CityCouncilView(BaseView):
         _load_list()
 
     # --------------------------------------------------
-    # Bar management popup
+    # Per-bar management popup (opened from each card)
     # --------------------------------------------------
-    def _open_manage_bars_popup(self):
-        from compat import scroll_delta
+    def _open_bar_manage_popup(self, bar: dict):
         from tkinter import messagebox as mb
 
+        bar_id = bar.get("id")
+        bar_name = bar.get("name", "")
+
+        # Fetch full bar detail (license info etc.) from the council query
+        detail = next(
+            (b for b in self.controller.council_get_all_bars() if b.get("bar_id") == bar_id),
+            {},
+        )
+
         popup = ctk.CTkToplevel(self.winfo_toplevel())
-        popup.title("Manage Bars")
-        popup.geometry("1060x700")
-        popup.resizable(True, True)
+        popup.title(f"Manage – {bar_name}")
+        popup.geometry("500x480")
+        popup.resizable(False, False)
         popup.grab_set()
 
+        # ── header ──
         hdr = tk.Frame(popup, bg="#0891b2")
         hdr.pack(fill="x")
-        tk.Label(hdr, text="🏛  Bar Management", fg="white", bg="#0891b2",
-                 font=("Helvetica", 16, "bold")).pack(side="left", padx=20, pady=14)
+        tk.Label(hdr, text=f"⚙  {bar_name}", fg="white", bg="#0891b2",
+                 font=("Helvetica", 14, "bold")).pack(side="left", padx=20, pady=12)
 
-        # ── search + filter row ──
-        filter_row = tk.Frame(popup, bg="#f0f9ff")
-        filter_row.pack(fill="x", padx=20, pady=(10, 0))
+        body = tk.Frame(popup, bg="#f0f9ff")
+        body.pack(fill="both", expand=True, padx=24, pady=20)
 
-        tk.Label(filter_row, text="Search:", fg="#0c4a6e", bg="#f0f9ff",
-                 font=("Helvetica", 11)).pack(side="left")
-        search_var = tk.StringVar()
-        ctk.CTkEntry(filter_row, textvariable=search_var, width=200, height=30,
-                     corner_radius=8).pack(side="left", padx=(6, 16))
+        # ── info row ──
+        info_row = tk.Frame(body, bg="#f0f9ff")
+        info_row.pack(fill="x", pady=(0, 16))
+        tk.Label(info_row, text=f"{bar.get('address', '—')}  ·  {bar.get('district', '—')}",
+                 fg="#64748b", bg="#f0f9ff", font=("Helvetica", 10)).pack(side="left")
+        lic = detail.get("license_type") or "No license"
+        tk.Label(info_row, text=f"License: {lic}", fg="#0891b2", bg="#f0f9ff",
+                 font=("Helvetica", 10, "bold")).pack(side="right")
 
-        tk.Label(filter_row, text="District:", fg="#0c4a6e", bg="#f0f9ff",
-                 font=("Helvetica", 11)).pack(side="left")
-        district_var = tk.StringVar(value="All")
-        dist_choices = ["All"] + self.controller.get_all_districts()
-        ctk.CTkOptionMenu(filter_row, values=dist_choices, variable=district_var,
-                          width=160, height=30, corner_radius=8,
-                          fg_color="#0891b2", button_color="#0e7490").pack(side="left", padx=(6, 0))
+        # ── Edit fields card ──
+        edit_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
+                                  border_width=1, border_color="#bae6fd")
+        edit_card.pack(fill="x", pady=(0, 14))
+
+        tk.Label(edit_card, text="Edit Bar Details", fg="#0c4a6e", bg="white",
+                 font=("Helvetica", 12, "bold")).pack(anchor="w", padx=16, pady=(14, 10))
+
+        tk.Label(edit_card, text="Only name, address, and capacity may be modified.\nLicense type and number are read-only.",
+                 fg="#94a3b8", bg="white", font=("Helvetica", 9)).pack(anchor="w", padx=16, pady=(0, 10))
+
+        fields_frame = tk.Frame(edit_card, bg="white")
+        fields_frame.pack(fill="x", padx=16, pady=(0, 14))
+        fields_frame.columnconfigure(1, weight=1)
+
+        entries: dict[str, ctk.CTkEntry] = {}
+        field_defs = [
+            ("Name", "name", bar_name),
+            ("Address", "address", bar.get("address", "")),
+            ("Capacity", "capacity", str(detail.get("capacity") or "")),
+        ]
+        for i, (label, key, current) in enumerate(field_defs):
+            tk.Label(fields_frame, text=label, fg="#0c4a6e", bg="white",
+                     font=("Helvetica", 10, "bold")).grid(row=i, column=0, sticky="w", pady=5, padx=(0, 12))
+            e = ctk.CTkEntry(fields_frame, height=32, corner_radius=8)
+            e.insert(0, current)
+            e.grid(row=i, column=1, sticky="ew", pady=5)
+            entries[key] = e
+
+        save_status = tk.Label(edit_card, text="", fg="#16a34a", bg="white", font=("Helvetica", 10))
+        save_status.pack(anchor="w", padx=16, pady=(0, 4))
+
+        def _do_save():
+            new_name = entries["name"].get().strip()
+            new_address = entries["address"].get().strip()
+            cap_raw = entries["capacity"].get().strip()
+            if not new_name and not new_address and not cap_raw:
+                save_status.config(text="No changes to save.", fg="#dc2626")
+                return
+            if cap_raw:
+                try:
+                    int(cap_raw)
+                except ValueError:
+                    save_status.config(text="Capacity must be a whole number.", fg="#dc2626")
+                    return
+            # Council directly applies changes — no request flow needed
+            from mysql.connector import Error
+            from Model.db import Database
+            conn = cursor = None
+            try:
+                conn = Database.get_connection()
+                cursor = conn.cursor()
+                cursor.execute(
+                    """UPDATE bars
+                       SET name     = COALESCE(NULLIF(%s,''), name),
+                           address  = COALESCE(NULLIF(%s,''), address),
+                           capacity = COALESCE(NULLIF(%s,''), capacity)
+                       WHERE bar_id = %s""",
+                    (new_name or None, new_address or None,
+                     int(cap_raw) if cap_raw else None, bar_id),
+                )
+                conn.commit()
+                save_status.config(text="✔  Changes saved successfully.", fg="#16a34a")
+                self.reload_bars()
+            except Error as e:
+                save_status.config(text=f"DB error: {e}", fg="#dc2626")
+            finally:
+                if cursor: cursor.close()
+                if conn: conn.close()
 
         ctk.CTkButton(
-            filter_row, text="🔄 Refresh", width=90, height=30,
-            fg_color="#64748b", hover_color="#475569", text_color="white",
-            corner_radius=8, font=("Helvetica", 11),
-            command=lambda: _load(),
-        ).pack(side="right")
+            edit_card,
+            text="💾  Save Changes",
+            fg_color="#0891b2",
+            hover_color="#0e7490",
+            text_color="white",
+            corner_radius=10,
+            height=34,
+            font=("Helvetica", 11),
+            command=_do_save,
+        ).pack(fill="x", padx=16, pady=(0, 14))
 
-        # ── Pending update requests ──
-        pending_card = ctk.CTkFrame(popup, fg_color="white", corner_radius=12,
-                                     border_width=1, border_color="#bae6fd")
-        pending_card.pack(fill="x", padx=20, pady=(10, 0))
+        # ── Danger zone card ──
+        danger_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
+                                    border_width=1, border_color="#fecaca")
+        danger_card.pack(fill="x")
 
-        tk.Label(
-            pending_card,
-            text="📝  Pending Data Modification Requests  (name / address / capacity only — license fields are not editable)",
-            fg="#0c4a6e", bg="white", font=("Helvetica", 11, "bold"),
-        ).pack(anchor="w", padx=16, pady=(12, 6))
+        tk.Label(danger_card, text="Danger Zone", fg="#b91c1c", bg="white",
+                 font=("Helvetica", 12, "bold")).pack(anchor="w", padx=16, pady=(14, 10))
 
-        pending_inner = tk.Frame(pending_card, bg="white")
-        pending_inner.pack(fill="x", padx=16, pady=(0, 12))
+        btn_row = tk.Frame(danger_card, bg="white")
+        btn_row.pack(fill="x", padx=16, pady=(0, 14))
 
-        def _load_pending():
-            for w in pending_inner.winfo_children():
-                w.destroy()
-            requests = self.controller.get_pending_update_requests()
-            if not requests:
-                tk.Label(pending_inner, text="No pending data modification requests.",
-                         fg="#a0aec0", bg="white", font=("Helvetica", 10)).pack(anchor="w", pady=4)
-                return
+        has_license = bool(detail.get("license_id"))
 
-            hdrs = ["Bar", "Owner", "New Name", "New Address", "New Capacity", "Reason", ""]
-            col_w = [120, 100, 110, 150, 80, 130, 140]
-            hrow = tk.Frame(pending_inner, bg="#e0f2fe")
-            hrow.pack(fill="x", pady=(0, 2))
-            for h, w in zip(hdrs, col_w):
-                tk.Label(hrow, text=h, fg="#0369a1", bg="#e0f2fe",
-                         font=("Helvetica", 9, "bold"), width=w // 7, anchor="w").pack(
-                    side="left", padx=4, pady=4)
-
-            def _do_approve(req_id, rframe):
-                ok, msg = self.controller.approve_update_request(req_id)
-                if ok:
-                    rframe.destroy()
-                    _reload_bars_list()
+        def _do_revoke():
+            if mb.askyesno("Revoke License",
+                           f"Revoke the license for '{bar_name}'?\n\n"
+                           "The bar remains in the system but loses its license.",
+                           parent=popup):
+                res = self.controller.council_revoke_license(bar_id)
+                if res.get("ok"):
+                    mb.showinfo("Done", "License revoked.", parent=popup)
+                    popup.destroy()
+                    self.reload_bars()
                 else:
-                    mb.showerror("Error", msg, parent=popup)
+                    mb.showerror("Error", res.get("error", "Failed."), parent=popup)
 
-            def _do_reject(req_id, rframe):
-                ok, msg = self.controller.reject_update_request(req_id)
-                if ok:
-                    rframe.destroy()
+        def _do_delete():
+            if mb.askyesno("Delete Bar",
+                           f"Permanently delete '{bar_name}'?\n\n"
+                           "All sensors, readings, license, and ownership records will be removed.\n"
+                           "This cannot be undone.",
+                           parent=popup, icon="warning"):
+                res = self.controller.council_delete_bar(bar_id)
+                if res.get("ok"):
+                    mb.showinfo("Done", f"'{bar_name}' has been deleted.", parent=popup)
+                    popup.destroy()
+                    self.reload_bars()
                 else:
-                    mb.showerror("Error", msg, parent=popup)
+                    mb.showerror("Error", res.get("error", "Failed."), parent=popup)
 
-            for req in requests:
-                rframe = tk.Frame(pending_inner, bg="white")
-                rframe.pack(fill="x", pady=1)
-                vals = [
-                    req.get("current_bar_name", ""),
-                    req.get("owner_name", ""),
-                    req.get("new_name") or "—",
-                    req.get("new_address") or "—",
-                    str(req.get("new_capacity")) if req.get("new_capacity") is not None else "—",
-                    (req.get("reason") or "—")[:30],
-                ]
-                for val, w in zip(vals, col_w[:-1]):
-                    tk.Label(rframe, text=val, fg="#1e293b", bg="white",
-                             font=("Helvetica", 9), width=w // 7, anchor="w").pack(side="left", padx=4, pady=3)
-                act = tk.Frame(rframe, bg="white")
-                act.pack(side="left", padx=4)
-                rid = req.get("update_id")
-                ctk.CTkButton(act, text="✔ Approve", width=70, height=24,
-                               fg_color="#16a34a", hover_color="#15803d", text_color="white",
-                               corner_radius=6, font=("Helvetica", 9),
-                               command=lambda r=rid, f=rframe: _do_approve(r, f)).pack(side="left", padx=(0, 4))
-                ctk.CTkButton(act, text="✖ Reject", width=60, height=24,
-                               fg_color="#dc2626", hover_color="#b91c1c", text_color="white",
-                               corner_radius=6, font=("Helvetica", 9),
-                               command=lambda r=rid, f=rframe: _do_reject(r, f)).pack(side="left")
-                tk.Frame(pending_inner, bg="#bae6fd", height=1).pack(fill="x")
+        if has_license:
+            ctk.CTkButton(
+                btn_row,
+                text="🔒  Revoke License",
+                fg_color="#f59e0b",
+                hover_color="#d97706",
+                text_color="white",
+                corner_radius=10,
+                height=34,
+                font=("Helvetica", 11),
+                command=_do_revoke,
+            ).pack(side="left", padx=(0, 10))
 
-        _load_pending()
-
-        # ── All bars list ──
-        tk.Label(popup, text="All Bars", fg="#0c4a6e", bg="#f0f9ff",
-                 font=("Helvetica", 12, "bold")).pack(anchor="w", padx=24, pady=(10, 2))
-
-        list_outer = tk.Frame(popup, bg="#f0f9ff")
-        list_outer.pack(fill="both", expand=True, padx=20, pady=(0, 16))
-        list_outer.rowconfigure(0, weight=1)
-        list_outer.columnconfigure(0, weight=1)
-
-        list_canvas = tk.Canvas(list_outer, bg="white", highlightthickness=0)
-        list_canvas.grid(row=0, column=0, sticky="nsew")
-        list_sb = tk.Scrollbar(list_outer, orient="vertical", command=list_canvas.yview)
-        list_sb.grid(row=0, column=1, sticky="ns")
-        list_canvas.configure(yscrollcommand=list_sb.set)
-
-        list_inner = tk.Frame(list_canvas, bg="white")
-        list_win = list_canvas.create_window((0, 0), window=list_inner, anchor="nw")
-
-        list_inner.bind("<Configure>", lambda _e: list_canvas.configure(scrollregion=list_canvas.bbox("all")))
-        list_canvas.bind("<Configure>", lambda e: list_canvas.itemconfig(list_win, width=e.width))
-
-        def _on_bar_scroll(e):
-            d = scroll_delta(e)
-            if d:
-                list_canvas.yview_scroll(d, "units")
-
-        list_canvas.bind("<MouseWheel>", _on_bar_scroll)
-        list_canvas.bind("<Button-4>", _on_bar_scroll)
-        list_canvas.bind("<Button-5>", _on_bar_scroll)
-
-        _all_bars: list[dict] = []
-
-        def _reload_bars_list():
-            nonlocal _all_bars
-            _all_bars = self.controller.council_get_all_bars()
-            _render()
-
-        def _render():
-            for w in list_inner.winfo_children():
-                w.destroy()
-
-            q = search_var.get().strip().lower()
-            dist = district_var.get()
-            bars = _all_bars
-            if dist and dist != "All":
-                bars = [b for b in bars if b.get("district", "") == dist]
-            if q:
-                bars = [b for b in bars if q in b.get("name", "").lower()
-                        or q in b.get("address", "").lower()]
-
-            if not bars:
-                tk.Label(list_inner, text="No bars match the current filter.",
-                         fg="#a0aec0", bg="white", font=("Helvetica", 11)).pack(padx=20, pady=20)
-                return
-
-            hdrs = ["#", "Name", "Address", "District", "Cap.", "License Type", "Owner", "Actions"]
-            col_w = [28, 140, 160, 110, 40, 110, 120, 170]
-            hrow = tk.Frame(list_inner, bg="#e0f2fe")
-            hrow.pack(fill="x", padx=8, pady=(0, 2))
-            for h, w in zip(hdrs, col_w):
-                tk.Label(hrow, text=h, fg="#0369a1", bg="#e0f2fe",
-                         font=("Helvetica", 9, "bold"), width=w // 7, anchor="w").pack(side="left", padx=4, pady=6)
-
-            def _confirm_revoke(bar_id, bar_name):
-                if mb.askyesno(
-                    "Revoke License",
-                    f"Revoke the license for '{bar_name}'?\n\n"
-                    "The bar remains in the system but loses its license.",
-                    parent=popup,
-                ):
-                    res = self.controller.council_revoke_license(bar_id)
-                    if res.get("ok"):
-                        mb.showinfo("Done", f"License revoked for '{bar_name}'.", parent=popup)
-                        _load()
-                    else:
-                        mb.showerror("Error", res.get("error", "Failed."), parent=popup)
-
-            def _confirm_delete(bar_id, bar_name):
-                if mb.askyesno(
-                    "Delete Bar",
-                    f"Permanently delete '{bar_name}'?\n\n"
-                    "All sensors, readings, license, and ownership records will be removed.\n"
-                    "This cannot be undone.",
-                    parent=popup,
-                    icon="warning",
-                ):
-                    res = self.controller.council_delete_bar(bar_id)
-                    if res.get("ok"):
-                        mb.showinfo("Done", f"'{bar_name}' has been deleted.", parent=popup)
-                        _load()
-                    else:
-                        mb.showerror("Error", res.get("error", "Failed."), parent=popup)
-
-            for idx, bar in enumerate(bars, 1):
-                bg = "#f0f9ff" if idx % 2 == 0 else "white"
-                rframe = tk.Frame(list_inner, bg=bg)
-                rframe.pack(fill="x", padx=8)
-
-                has_license = bool(bar.get("license_id"))
-                vals = [
-                    str(idx),
-                    bar.get("name", ""),
-                    bar.get("address", ""),
-                    bar.get("district", ""),
-                    str(bar.get("capacity") or "—"),
-                    bar.get("license_type") or "None",
-                    bar.get("owner_name") or "—",
-                ]
-                for val, w in zip(vals, col_w[:-1]):
-                    tk.Label(rframe, text=val, fg="#1e293b", bg=bg,
-                             font=("Helvetica", 9), width=w // 7, anchor="w").pack(side="left", padx=4, pady=4)
-
-                act_box = tk.Frame(rframe, bg=bg)
-                act_box.pack(side="left", padx=4)
-                bid = bar.get("bar_id")
-                bname = bar.get("name", "")
-
-                if has_license:
-                    ctk.CTkButton(
-                        act_box, text="Revoke License", width=96, height=24,
-                        fg_color="#f59e0b", hover_color="#d97706", text_color="white",
-                        corner_radius=6, font=("Helvetica", 9),
-                        command=lambda b=bid, n=bname: _confirm_revoke(b, n),
-                    ).pack(side="left", padx=(0, 4))
-
-                ctk.CTkButton(
-                    act_box, text="Delete Bar", width=80, height=24,
-                    fg_color="#dc2626", hover_color="#b91c1c", text_color="white",
-                    corner_radius=6, font=("Helvetica", 9),
-                    command=lambda b=bid, n=bname: _confirm_delete(b, n),
-                ).pack(side="left")
-
-                tk.Frame(list_inner, bg="#e0f2fe", height=1).pack(fill="x", padx=8)
-
-        def _load():
-            _load_pending()
-            _reload_bars_list()
-
-        search_var.trace_add("write", lambda *_: _render())
-        district_var.trace_add("write", lambda *_: _render())
-
-        _load()
+        ctk.CTkButton(
+            btn_row,
+            text="🗑  Delete Bar",
+            fg_color="#dc2626",
+            hover_color="#b91c1c",
+            text_color="white",
+            corner_radius=10,
+            height=34,
+            font=("Helvetica", 11),
+            command=_do_delete,
+        ).pack(side="left")
 
     def on_show(self):
         super().on_show()
