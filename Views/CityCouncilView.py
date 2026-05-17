@@ -1,5 +1,6 @@
 import tkinter as tk
 import customtkinter as ctk
+from tkinter import messagebox
 from Views.BaseView import BaseView
 from Views.RequestsView import RequestsView
 
@@ -83,6 +84,10 @@ class CityCouncilView(BaseView):
             self.weekly_report_button.configure(
                 text=self._t("weekly_report", default="📊  Weekly Report")
             )
+        if hasattr(self, "create_council_button"):
+            self.create_council_button.configure(
+                text=self._t("create_council_account", default="Create Council Account")
+            )
         if hasattr(self, "inbox_button"):
             self.inbox_button.configure(text=self._t("inbox", default="✉  Inbox"))
         if hasattr(self, "logout_button"):
@@ -101,7 +106,7 @@ class CityCouncilView(BaseView):
             for widget in button_frame.winfo_children():
                 widget.destroy()
 
-            for col in range(5):
+            for col in range(6):
                 button_frame.grid_columnconfigure(col, weight=0)
 
             self.incoming_requests_button = ctk.CTkButton(
@@ -143,8 +148,21 @@ class CityCouncilView(BaseView):
             )
             self.weekly_report_button.grid(row=0, column=2, padx=(0, 8), pady=10)
 
+            self.create_council_button = ctk.CTkButton(
+                button_frame,
+                text=self._t("create_council_account", default="Create Council Account"),
+                fg_color="#378ADD",
+                hover_color="#2b6cb0",
+                text_color="white",
+                corner_radius=12,
+                height=36,
+                font=("Helvetica", 12),
+                command=self.open_create_council_modal,
+            )
+            self.create_council_button.grid(row=0, column=3, padx=(0, 8), pady=10)
+
             inbox_container = tk.Frame(button_frame, bg="#4da6ff")
-            inbox_container.grid(row=0, column=3, padx=(0, 8), pady=10)
+            inbox_container.grid(row=0, column=4, padx=(0, 8), pady=10)
 
             self.inbox_button = ctk.CTkButton(
                 inbox_container,
@@ -185,7 +203,7 @@ class CityCouncilView(BaseView):
                 font=("Helvetica", 12),
                 command=self.logout,
             )
-            self.logout_button.grid(row=0, column=4, padx=(8, 0), pady=10, sticky="e")
+            self.logout_button.grid(row=0, column=5, padx=(8, 0), pady=10, sticky="e")
             return
 
         # Fallback for layouts that only expose button_left_frame.
@@ -230,6 +248,19 @@ class CityCouncilView(BaseView):
             command=self._on_weekly_report,
         )
         self.weekly_report_button.pack(side="left", padx=(0, 8), pady=10)
+
+        self.create_council_button = ctk.CTkButton(
+            report_frame,
+            text=self._t("create_council_account", default="Create Council Account"),
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            font=("Helvetica", 12),
+            command=self.open_create_council_modal,
+        )
+        self.create_council_button.pack(side="left", padx=(0, 8), pady=10)
 
     # --------------------------------------------------
     # Full rebuild after inbox/language changes
@@ -775,4 +806,231 @@ class CityCouncilView(BaseView):
         self.requests_popup = RequestsView.city_council(
             self.winfo_toplevel(),
             self.controller,
+        )
+
+    def open_create_council_modal(self):
+        choices = self.controller.get_city_council_choices()
+        self._council_choice_map = {
+            choice["label"]: choice["council_id"]
+            for choice in choices
+            if choice.get("label") and choice.get("council_id") is not None
+        }
+        choice_labels = list(self._council_choice_map.keys())
+
+        modal = tk.Toplevel(self)
+        modal.title("Create City Council Account")
+        modal.geometry("500x660")
+        modal.resizable(False, False)
+        modal.configure(bg="white")
+        modal.grab_set()
+        self._new_council_dropdown_open = False
+
+        header = tk.Frame(modal, bg="white")
+        header.pack(fill="x", padx=20, pady=(18, 0))
+
+        tk.Label(
+            header,
+            text="Create City Council Account",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 15, "bold"),
+        ).pack(side="left")
+
+        tk.Button(
+            header,
+            text="X",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 12),
+            bd=0,
+            cursor="hand2",
+            command=modal.destroy,
+        ).pack(side="right")
+
+        tk.Label(
+            modal,
+            text="Assign the new account to one or more existing city council districts.",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+        ).pack(anchor="w", padx=20, pady=(4, 16))
+
+        form = tk.Frame(modal, bg="white")
+        form.pack(fill="x", padx=20)
+
+        fields = [
+            ("Name", "username", ""),
+            ("Email", "email", ""),
+            ("Password", "password", "*"),
+            ("Confirm Password", "confirm", "*"),
+        ]
+
+        self._new_council_vars = {}
+        for label, key, show in fields:
+            tk.Label(
+                form,
+                text=label,
+                fg="#4a5568",
+                bg="white",
+                font=("Helvetica", 11, "bold"),
+            ).pack(anchor="w", pady=(0, 4))
+
+            var = tk.StringVar()
+            self._new_council_vars[key] = var
+            entry = ctk.CTkEntry(
+                form,
+                textvariable=var,
+                show=show,
+                fg_color="white",
+                border_color="#e2e8f0",
+                text_color="#2d3748",
+                height=38,
+            )
+            entry.pack(fill="x", pady=(0, 10))
+
+        tk.Label(
+            form,
+            text="City Councils / Districts",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11, "bold"),
+        ).pack(anchor="w", pady=(0, 4))
+
+        self._new_council_choice_vars = {}
+        self._new_council_dropdown_button = ctk.CTkButton(
+            form,
+            text="Select city councils  v" if choice_labels else "No councils available",
+            fg_color="white",
+            hover_color="#f0f4f8",
+            text_color="#2d3748",
+            corner_radius=10,
+            border_width=1,
+            border_color="#e2e8f0",
+            height=38,
+            font=("Helvetica", 12),
+            anchor="w",
+            state="normal" if choice_labels else "disabled",
+            command=self._toggle_council_dropdown,
+        )
+        self._new_council_dropdown_button.pack(fill="x", pady=(0, 4))
+
+        self._new_council_dropdown_frame = ctk.CTkScrollableFrame(
+            form,
+            fg_color="white",
+            corner_radius=10,
+            border_width=1,
+            border_color="#e2e8f0",
+            height=130,
+        )
+
+        if choice_labels:
+            for label in choice_labels:
+                var = tk.BooleanVar(value=False)
+                self._new_council_choice_vars[label] = var
+                ctk.CTkCheckBox(
+                    self._new_council_dropdown_frame,
+                    text=label,
+                    variable=var,
+                    fg_color="#378ADD",
+                    hover_color="#f0f4f8",
+                    checkmark_color="white",
+                    text_color="#2d3748",
+                    font=("Helvetica", 12),
+                    command=self._update_council_dropdown_text,
+                ).pack(anchor="w", padx=8, pady=5)
+
+        self._new_council_status = tk.Label(
+            modal,
+            text="" if choice_labels else "No existing city councils were found.",
+            fg="#e53e3e" if not choice_labels else "#718096",
+            bg="white",
+            font=("Helvetica", 10),
+            wraplength=420,
+            justify="left",
+        )
+        self._new_council_status.pack(anchor="w", padx=20, pady=(0, 10))
+
+        footer = tk.Frame(modal, bg="white")
+        footer.pack(fill="x", padx=20, pady=(0, 18))
+
+        ctk.CTkButton(
+            footer,
+            text="Cancel",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=36,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=modal.destroy,
+        ).pack(side="right", padx=(8, 0))
+
+        ctk.CTkButton(
+            footer,
+            text="Create Account",
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=36,
+            font=("Helvetica", 11),
+            state="normal" if choice_labels else "disabled",
+            command=lambda: self._submit_new_council(modal),
+        ).pack(side="right")
+
+    def _toggle_council_dropdown(self):
+        if self._new_council_dropdown_open:
+            self._new_council_dropdown_frame.pack_forget()
+            self._new_council_dropdown_open = False
+            self._update_council_dropdown_text()
+            return
+
+        self._new_council_dropdown_frame.pack(fill="x", pady=(0, 12))
+        self._new_council_dropdown_open = True
+        self._update_council_dropdown_text()
+
+    def _update_council_dropdown_text(self):
+        selected = [
+            label
+            for label, var in self._new_council_choice_vars.items()
+            if var.get()
+        ]
+
+        if not selected:
+            text = "Select city councils  v"
+        elif len(selected) == 1:
+            text = "1 district selected  v"
+        else:
+            text = f"{len(selected)} districts selected  v"
+
+        self._new_council_dropdown_button.configure(text=text)
+
+    def _submit_new_council(self, modal):
+        council_ids = [
+            self._council_choice_map[label]
+            for label, var in self._new_council_choice_vars.items()
+            if var.get()
+        ]
+
+        result = self.controller.create_city_council_account(
+            self._new_council_vars["username"].get(),
+            self._new_council_vars["email"].get(),
+            self._new_council_vars["password"].get(),
+            self._new_council_vars["confirm"].get(),
+            council_ids,
+        )
+
+        if result.get("ok"):
+            messagebox.showinfo(
+                "City Council Created",
+                result.get("message", "City council account created."),
+            )
+            modal.destroy()
+            return
+
+        self._new_council_status.config(
+            text=result.get("error", "Could not create city council account."),
+            fg="#e53e3e",
         )

@@ -42,6 +42,25 @@ class Model:
             role
         )
 
+    def get_city_council_choices(self) -> list[dict]:
+        return self.user_model.get_city_council_choices()
+
+    def create_city_council_account(
+        self,
+        username: str,
+        email: str,
+        password: str,
+        confirm: str,
+        council_ids,
+    ) -> dict:
+        return self.user_model.create_city_council_account(
+            username,
+            email,
+            password,
+            confirm,
+            council_ids,
+        )
+
     # ─────────────────────────────────────────────
     # Bars
     # ─────────────────────────────────────────────
