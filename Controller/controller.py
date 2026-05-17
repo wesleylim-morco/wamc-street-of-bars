@@ -222,14 +222,6 @@ class Controller:
         all_bars = self.load_bars()
         return [b for b in all_bars if b.get("district") == district]
 
-    def get_sensor_data_by_district(self, district: str) -> dict:
-        placeholder = {
-            "Downtown": {"crowd_density": 72, "air_quality": 45},
-            "Financial District": {"crowd_density": 30, "air_quality": 110},
-            "Riverside": {"crowd_density": 55, "air_quality": 78},
-        }
-        return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
-
     # --------------------------------------------------
     # Requests
     # --------------------------------------------------
