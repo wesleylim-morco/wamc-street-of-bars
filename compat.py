@@ -1,0 +1,69 @@
+# This compat.py is for fixing the compatibility issues between Mac and Windows.
+
+import sys
+import tkinter as tk
+
+# Platform flags
+IS_MAC     = sys.platform == "darwin"
+IS_WINDOWS = sys.platform == "win32"
+IS_LINUX   = sys.platform.startswith("linux")
+
+# Cursor names
+# "hand2" works on Windows/Linux; "pointinghand" is the native macOS name.
+CURSOR_HAND = "pointinghand" if IS_MAC else "hand2"
+
+# "size_nw_se" is Windows-only.  X11 (macOS & Linux) uses "bottom_right_corner".
+CURSOR_RESIZE = "bottom_right_corner" if (IS_MAC or IS_LINUX) else "size_nw_se"
+
+# "fleur" (four-arrow pan) is identical on all platforms. no alias needed.
+CURSOR_MOVE = "fleur"
+
+# Flat tk.Button factory
+
+def flat_btn(parent, **kw) -> tk.Button:
+    kw.setdefault("relief", "flat")
+    kw.setdefault("bd", 0)
+    kw.setdefault("overrelief", "flat")
+    kw.setdefault("highlightthickness", 0)
+    btn = tk.Button(parent, **kw)
+    if IS_MAC:
+        btn.configure(highlightbackground=kw.get("bg", "#ffffff"))
+    return btn
+
+# Cross-platform scroll helpers
+
+def scroll_delta(event) -> int:
+    if event.num == 4:      # Linux scroll up
+        return -1
+    if event.num == 5:      # Linux scroll down
+        return 1
+    if event.delta:
+        return -int(event.delta / 120) or (-1 if event.delta > 0 else 1)
+    return 0
+
+
+def bind_mousewheel(widget, callback, recursive: bool = False):
+    _bind(widget, callback)
+    if recursive:
+        for child in widget.winfo_children():
+            _bind(child, callback)
+
+
+def bind_mousewheel_all(widget, callback):
+    widget.bind_all("<MouseWheel>", callback)
+    if IS_LINUX:
+        widget.bind_all("<Button-4>", callback)
+        widget.bind_all("<Button-5>", callback)
+
+
+def unbind_mousewheel_all(widget):
+    widget.unbind_all("<MouseWheel>")
+    if IS_LINUX:
+        widget.unbind_all("<Button-4>")
+        widget.unbind_all("<Button-5>")
+
+def _bind(widget, callback):
+    widget.bind("<MouseWheel>", callback)
+    if IS_LINUX:
+        widget.bind("<Button-4>", callback)
+        widget.bind("<Button-5>", callback)
