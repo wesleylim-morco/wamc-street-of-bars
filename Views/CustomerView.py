@@ -106,7 +106,6 @@ class CustomerView(BaseView):
 
         self.cards_container.bind("<Configure>", self._on_cards_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
-        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
     def build_filter_tabs(self):
         filter_frame = tk.Frame(self.content_wrap, bg="#f7fafc")
@@ -198,7 +197,29 @@ class CustomerView(BaseView):
         self.canvas.itemconfig(self.cards_window, width=event.width)
 
     def _on_mousewheel(self, event):
-        self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        try:
+            if self.canvas and self.canvas.winfo_exists():
+                self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        except Exception:
+            pass
+
+    def _bind_scroll(self):
+        if self.canvas and self.canvas.winfo_exists():
+            self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+
+    def _unbind_scroll(self):
+        try:
+            if self.canvas and self.canvas.winfo_exists():
+                self.canvas.unbind_all("<MouseWheel>")
+        except Exception:
+            pass
+
+    def on_show(self):
+        super().on_show()
+        self._bind_scroll()
+
+    def on_hide(self):
+        self._unbind_scroll()
 
     # ─────────────────────────────────────────────
     # Sidebar (right)

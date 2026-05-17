@@ -676,6 +676,13 @@ class PoliceOfficerView(BaseView):
         )
         status_label.pack(side="left")
 
+        def set_status(text: str):
+            try:
+                if modal.winfo_exists() and status_label.winfo_exists():
+                    modal.after(0, lambda: status_label.config(text=text))
+            except Exception:
+                pass
+
         if occupancy and occupancy != "—":
             occ_colors = {
                 "empty":    ("#27500A", "#EAF3DE"),
@@ -703,11 +710,11 @@ class PoliceOfficerView(BaseView):
                 )
 
                 if response.status_code != 200:
-                    status_label.config(text=f"Camera error: HTTP {response.status_code}")
+                    set_status(f"Camera error: HTTP {response.status_code}")
                     self.camera_running = False
                     return
 
-                status_label.config(text="Feed active")
+                set_status("Feed active")
                 bytes_data = b""
 
                 for chunk in response.iter_content(chunk_size=4096):
@@ -734,7 +741,7 @@ class PoliceOfficerView(BaseView):
 
             except Exception as e:
                 print("Camera stream error:", e)
-                status_label.config(text="Camera connection failed")
+                set_status("Camera connection failed")
                 self.camera_running = False
 
         def update_video():
@@ -763,5 +770,3 @@ class PoliceOfficerView(BaseView):
         if not location:
             return ""
         return self._t(f"location_{location.strip().lower()}", default=location)
-
-
