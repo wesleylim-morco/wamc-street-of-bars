@@ -5,6 +5,31 @@ from Views.BaseView import BaseView
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
+OCCUPANCY_BADGE = {
+    "empty":    ("Empty",    "#276749", "#c6f6d5"),
+    "quiet":    ("Quiet",    "#276749", "#c6f6d5"),
+    "moderate": ("Moderate", "#92400e", "#fef3c7"),
+    "busy":     ("Busy",     "#c53030", "#fed7d7"),
+    "packed":   ("Packed",   "#c53030", "#fed7d7"),
+}
+
+OCCUPANCY_COLOR = {
+    "empty":    "#10b981",
+    "quiet":    "#34d399",
+    "moderate": "#fbbf24",
+    "busy":     "#fb923c",
+    "packed":   "#ef4444",
+}
+
+OCCUPANCY_PCT = {
+    "empty":    10,
+    "quiet":    30,
+    "moderate": 55,
+    "busy":     75,
+    "packed":   95,
+}
+
+
 class CustomerView(BaseView):
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
@@ -15,19 +40,28 @@ class CustomerView(BaseView):
         self.role_label.config(text="Bars")
         self.subtitle_label.config(text="Live traffic and air quality data to plan your perfect evening")
 
+        # customers have no messaging
+        self.hide_inbox_button()
+
         self.clear_main()
 
         self.selected_district = "All"
         self.search_query = ""
         self.tab_buttons = {}
 
+        # two columns — main content + sidebar
+        self.content_area.grid_columnconfigure(0, weight=1)
+        self.content_area.grid_columnconfigure(1, weight=0)
+        self.main_container.grid(row=0, column=0, sticky="nsew")
+
         self.build_side_bar()
         self.build_scroll_area()
         self.reload_bars()
 
-    # -----------------------
+    # ─────────────────────────────────────────────
     # Scroll area (left)
-    # -----------------------
+    # ─────────────────────────────────────────────
+
     def build_scroll_area(self):
         self.content_wrap = tk.Frame(self.main_container, bg="#f7fafc")
         self.content_wrap.pack(side="left", fill="both", expand=True, padx=(0, 20))
@@ -126,21 +160,11 @@ class CustomerView(BaseView):
 
     def _on_tab_click(self, district: str):
         self.selected_district = district
-
         for d, btn in self.tab_buttons.items():
             if d == district:
-                btn.configure(
-                    fg_color="#4da6ff",
-                    text_color="white",
-                    border_color="#4da6ff"
-                )
+                btn.configure(fg_color="#4da6ff", text_color="white", border_color="#4da6ff")
             else:
-                btn.configure(
-                    fg_color="#f0f4f8",
-                    text_color="#718096",
-                    border_color="#cbd5e0"
-                )
-
+                btn.configure(fg_color="#f0f4f8", text_color="#718096", border_color="#cbd5e0")
         self.reload_bars()
 
     def _on_cards_configure(self, _event):
@@ -152,18 +176,20 @@ class CustomerView(BaseView):
     def _on_mousewheel(self, event):
         self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
 
-    # -----------------------
+    # ─────────────────────────────────────────────
     # Sidebar (right)
-    # -----------------------
+    # ─────────────────────────────────────────────
+
     def build_side_bar(self):
         self.info_box = tk.Frame(
-            self.main_container,
+            self.content_area,
             bg="white",
             width=300,
             relief="solid",
             borderwidth=1
         )
-        self.info_box.pack(side="right", fill="y")
+        self.info_box.grid(row=0, column=1, sticky="nsew", padx=(20, 0))
+        self.info_box.grid_propagate(False)
 
         tk.Label(
             self.info_box,
@@ -173,7 +199,6 @@ class CustomerView(BaseView):
             font=("Helvetica", 13, "bold")
         ).pack(anchor="w", padx=20, pady=(25, 20))
 
-        # Traffic Flow
         item_1 = tk.Frame(self.info_box, bg="white")
         item_1.pack(fill="x", padx=20, pady=(0, 20))
         tk.Label(item_1, text="👥", bg="white", font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
@@ -185,7 +210,6 @@ class CustomerView(BaseView):
                  fg="#a0aec0", bg="white", justify="left",
                  font=("Helvetica", 10)).pack(anchor="w")
 
-        # Air Quality
         item_2 = tk.Frame(self.info_box, bg="white")
         item_2.pack(fill="x", padx=20, pady=(0, 20))
         tk.Label(item_2, text="🌿", bg="white", font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
@@ -228,20 +252,21 @@ class CustomerView(BaseView):
             command=self.open_bar_request_form
         ).pack(fill="x", padx=20, pady=(0, 20))
 
-    # -----------------------
+    # ─────────────────────────────────────────────
     # Bar card
-    # -----------------------
-    def build_bar_card(self, bar_data, command):
-        bar_id = bar_data.get("id")
-        sensor = self.controller.get_bar_with_sensor_data(bar_id)
+    # ─────────────────────────────────────────────
 
+    def build_bar_card(self, bar_data: dict, sensor: dict):
+        occupancy    = (sensor.get("occupancy") or "empty").strip().lower()
         people_count = sensor.get("people_count", 0)
-        capacity = sensor.get("capacity", 1)
-        air = sensor.get("aqi_value", 50)
-        crowd_pct = round((people_count / capacity) * 100) if capacity > 0 else 0
-        is_busy = crowd_pct >= 60
+        capacity     = sensor.get("capacity", 1) or 1
+        aqi_value    = sensor.get("aqi_value", 0)
+        crowd_pct    = OCCUPANCY_PCT.get(occupancy, 0)
 
-        # Outer card
+        badge_text, badge_fg, badge_bg = OCCUPANCY_BADGE.get(
+            occupancy, ("🍃 Quiet", "#276749", "#c6f6d5")
+        )
+
         card = ctk.CTkFrame(
             self.cards_container,
             fg_color="white",
@@ -251,110 +276,79 @@ class CustomerView(BaseView):
         )
         card.pack(fill="x", pady=(0, 12))
 
-        # Header row — name + status badge
         header = tk.Frame(card, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 3))
 
-        tk.Label(
-            header,
-            text=bar_data["name"],
-            fg="#2d3748",
-            bg="white",
-            font=("Helvetica", 13, "bold")
-        ).pack(side="left")
+        tk.Label(header, text=bar_data["name"], fg="#2d3748", bg="white",
+                 font=("Helvetica", 13, "bold")).pack(side="left")
 
-        badge_text = "📈 Busy" if is_busy else "🍃 Quiet"
-        badge_fg = "#c53030" if is_busy else "#276749"
-        badge_bg = "#fed7d7" if is_busy else "#c6f6d5"
+        tk.Label(header, text=badge_text, fg=badge_fg, bg=badge_bg,
+                 font=("Helvetica", 10), padx=8, pady=3).pack(side="right")
 
-        tk.Label(
-            header,
-            text=badge_text,
-            fg=badge_fg,
-            bg=badge_bg,
-            font=("Helvetica", 10),
-            padx=8, pady=3
-        ).pack(side="right")
+        tk.Label(card,
+                 text=f"{bar_data['address']} · {bar_data.get('district', '')}",
+                 fg="#a0aec0", bg="white",
+                 font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 12))
 
-        # Address + district
-        tk.Label(
-            card,
-            text=f"{bar_data['address']} · {bar_data.get('district', '')}",
-            fg="#a0aec0",
-            bg="white",
-            font=("Helvetica", 10)
-        ).pack(anchor="w", padx=20, pady=(0, 12))
-
-        # Traffic Flow section
-        tf_frame = tk.Frame(card, bg="white")
-        tf_frame.pack(fill="x", padx=20, pady=(0, 4))
-
-        tf_header = tk.Frame(tf_frame, bg="white")
-        tf_header.pack(fill="x")
+        # Traffic Flow
+        tf_header = tk.Frame(card, bg="white")
+        tf_header.pack(fill="x", padx=20)
         tk.Label(tf_header, text="👥 Traffic Flow", fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
-
         tk.Label(tf_header, text=f"{people_count}/{capacity} people",
-                 fg="#a0aec0", bg="white",
-                 font=("Helvetica", 10)).pack(side="right")
-
-        crowd_desc = "Popular time" if is_busy else "Relaxed atmosphere"
+                 fg="#a0aec0", bg="white", font=("Helvetica", 10)).pack(side="right")
 
         tf_bar_bg = tk.Frame(card, bg="#e2e8f0", height=6)
         tf_bar_bg.pack(fill="x", padx=20, pady=(4, 2))
         tf_bar_bg.pack_propagate(False)
-        tf_bar_fill = tk.Frame(tf_bar_bg, bg="#4da6ff", height=6)
-        tf_bar_fill.place(relwidth=min(crowd_pct, 100) / 100, relheight=1)
+        tk.Frame(tf_bar_bg, bg=OCCUPANCY_COLOR.get(occupancy, "#4da6ff"), height=6).place(
+            relwidth=crowd_pct / 100, relheight=1
+        )
 
+        crowd_desc = "Popular time" if crowd_pct >= 60 else "Relaxed atmosphere"
         tk.Label(card, text=crowd_desc, fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 10))
 
-        # Air Quality section
-        aq_frame = tk.Frame(card, bg="white")
-        aq_frame.pack(fill="x", padx=20, pady=(0, 4))
-
-        aq_header = tk.Frame(aq_frame, bg="white")
-        aq_header.pack(fill="x")
-        tk.Label(aq_header, text="🌿 Air Quality", fg="#2d3748", bg="white",
-                 font=("Helvetica", 11, "bold")).pack(side="left")
+        # Air Quality
+        aq_header = tk.Frame(card, bg="white")
+        aq_header.pack(fill="x", padx=20)
 
         try:
-            air_int = int(air)
-            if air_int <= 50:
+            aqi_int = int(aqi_value)
+            if aqi_int <= 50:
                 air_color = "#38a169"
-                air_label = f"Good ({air_int} AQI)"
-                air_desc = "Fresh and pleasant"
-            elif air_int <= 100:
+                air_label = f"Good ({aqi_int} AQI)"
+                air_desc  = "Fresh and pleasant"
+            elif aqi_int <= 100:
                 air_color = "#d69e2e"
-                air_label = f"Moderate ({air_int} AQI)"
-                air_desc = "Acceptable air quality"
+                air_label = f"Moderate ({aqi_int} AQI)"
+                air_desc  = "Acceptable air quality"
             else:
                 air_color = "#e53e3e"
-                air_label = f"Poor ({air_int} AQI)"
-                air_desc = "Poor air quality"
-            air_pct = min(air_int, 200) / 200
+                air_label = f"Poor ({aqi_int} AQI)"
+                air_desc  = "Poor air quality"
+            air_pct = min(aqi_int, 200) / 200
         except (ValueError, TypeError):
             air_color = "#a0aec0"
             air_label = "N/A"
-            air_desc = ""
-            air_pct = 0
+            air_desc  = ""
+            air_pct   = 0
 
+        tk.Label(aq_header, text="🌿 Air Quality", fg="#2d3748", bg="white",
+                 font=("Helvetica", 11, "bold")).pack(side="left")
         tk.Label(aq_header, text=air_label, fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(side="right")
 
         aq_bar_bg = tk.Frame(card, bg="#e2e8f0", height=6)
         aq_bar_bg.pack(fill="x", padx=20, pady=(4, 2))
         aq_bar_bg.pack_propagate(False)
-        aq_bar_fill = tk.Frame(aq_bar_bg, bg=air_color, height=6)
-        aq_bar_fill.place(relwidth=air_pct, relheight=1)
+        tk.Frame(aq_bar_bg, bg=air_color, height=6).place(relwidth=air_pct, relheight=1)
 
         tk.Label(card, text=air_desc, fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 10))
 
-        # Divider
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(0, 12))
 
-        # View Details button
         ctk.CTkButton(
             card,
             text="View Details",
@@ -364,12 +358,194 @@ class CustomerView(BaseView):
             corner_radius=8,
             height=38,
             font=("Helvetica", 12),
-            command=command
+            command=lambda b=bar_data, s=sensor: self.open_detail_popup(b, s)
         ).pack(fill="x", padx=20, pady=(0, 16))
 
-    # -----------------------
+    # ─────────────────────────────────────────────
+    # View Details popup
+    # ─────────────────────────────────────────────
+
+    def open_detail_popup(self, bar_data: dict, sensor: dict):
+        popup = ctk.CTkToplevel(self.winfo_toplevel())
+        popup.title(bar_data["name"])
+        popup.geometry("520x460")
+        popup.resizable(False, False)
+        popup.configure(fg_color="white")
+        popup.transient(self.winfo_toplevel())
+        popup.grab_set()
+
+        occupancy    = (sensor.get("occupancy") or "empty").strip().lower()
+        people_count = sensor.get("people_count", 0)
+        capacity     = sensor.get("capacity", 1) or 1
+        aqi_value    = sensor.get("aqi_value", 0)
+        lux_value    = sensor.get("lux_value", 1000)
+        crowd_pct    = OCCUPANCY_PCT.get(occupancy, 0)
+
+        badge_text, badge_fg, badge_bg = OCCUPANCY_BADGE.get(
+            occupancy, ("🍃 Quiet", "#276749", "#c6f6d5")
+        )
+
+        # Header
+        hdr = tk.Frame(popup, bg="white")
+        hdr.pack(fill="x", padx=20, pady=(18, 0))
+
+        tk.Label(hdr, text=bar_data["name"], fg="#2d3748", bg="white",
+                 font=("Helvetica", 14, "bold")).pack(side="left")
+        tk.Button(hdr, text="✕", fg="#718096", bg="white",
+                  font=("Helvetica", 12), bd=0, cursor="hand2",
+                  command=popup.destroy).pack(side="right")
+
+        tk.Label(popup,
+                 text=f"{bar_data.get('address', '')} · {bar_data.get('district', '')}",
+                 fg="#a0aec0", bg="white",
+                 font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(2, 10))
+
+        # Status strip
+        status_strip = tk.Frame(popup, bg="#f8fafc")
+        status_strip.pack(fill="x", padx=20, pady=(0, 14))
+
+        tk.Label(status_strip, text=badge_text,
+                 fg=badge_fg, bg=badge_bg,
+                 font=("Helvetica", 10), padx=8, pady=4).pack(side="left")
+        tk.Label(status_strip,
+                 text=f"  {capacity} guest capacity · {people_count} people now",
+                 fg="#718096", bg="#f8fafc",
+                 font=("Helvetica", 10)).pack(side="left", padx=(8, 0))
+
+        # 3 sensor tiles
+        tiles_frame = tk.Frame(popup, bg="#e2e8f0")
+        tiles_frame.pack(fill="x", padx=20, pady=(0, 14))
+        tiles_frame.columnconfigure(0, weight=1)
+        tiles_frame.columnconfigure(1, weight=1)
+        tiles_frame.columnconfigure(2, weight=1)
+
+        occ_color = OCCUPANCY_COLOR.get(occupancy, "#4da6ff")
+
+        self._sensor_tile(
+            tiles_frame, col=0,
+            icon="👥", label="Occupancy",
+            value=f"{crowd_pct}%",
+            detail=occupancy.title(),
+            detail_color=badge_fg,
+            bar_pct=crowd_pct / 100,
+            bar_color=occ_color,
+        )
+
+        try:
+            aqi_int = int(aqi_value)
+            if aqi_int <= 50:
+                aqi_detail, aqi_detail_color, aqi_bar_color = "Good",     "#27500A", "#38a169"
+            elif aqi_int <= 100:
+                aqi_detail, aqi_detail_color, aqi_bar_color = "Moderate", "#92400e", "#d69e2e"
+            else:
+                aqi_detail, aqi_detail_color, aqi_bar_color = "Poor",     "#791F1F", "#e53e3e"
+            aqi_bar_pct = min(aqi_int, 200) / 200
+        except (ValueError, TypeError):
+            aqi_int, aqi_detail, aqi_detail_color = 0, "N/A", "#718096"
+            aqi_bar_color, aqi_bar_pct = "#a0aec0", 0
+
+        self._sensor_tile(
+            tiles_frame, col=1,
+            icon="🌿", label="Air quality",
+            value=f"{aqi_int} AQI",
+            detail=aqi_detail,
+            detail_color=aqi_detail_color,
+            bar_pct=aqi_bar_pct,
+            bar_color=aqi_bar_color,
+        )
+
+        try:
+            lux_int = int(lux_value)
+            if lux_int < 30:
+                lux_detail = "Very dim"
+            elif lux_int < 300:
+                lux_detail = "Dim lighting"
+            else:
+                lux_detail = "Bright"
+            lux_bar_pct = min(lux_int, 1000) / 1000
+        except (ValueError, TypeError):
+            lux_int, lux_detail, lux_bar_pct = 0, "N/A", 0
+
+        self._sensor_tile(
+            tiles_frame, col=2,
+            icon="💡", label="Ambient light",
+            value=f"{lux_int} lx",
+            detail=lux_detail,
+            detail_color="#718096",
+            bar_pct=lux_bar_pct,
+            bar_color="#378ADD",
+        )
+
+        # Info rows
+        info_rows = [
+            ("District",  bar_data.get("district", "—")),
+            ("Address",   bar_data.get("address",  "—")),
+            ("Capacity",  f"{capacity} guests"),
+        ]
+
+        info_wrap = tk.Frame(popup, bg="white")
+        info_wrap.pack(fill="x", padx=20)
+
+        for i, (lbl, val) in enumerate(info_rows):
+            if i > 0:
+                tk.Frame(info_wrap, bg="#e2e8f0", height=1).pack(fill="x")
+            row = tk.Frame(info_wrap, bg="white")
+            row.pack(fill="x", pady=5)
+            tk.Label(row, text=lbl, fg="#a0aec0", bg="white",
+                     font=("Helvetica", 10)).pack(side="left")
+            tk.Label(row, text=val, fg="#2d3748", bg="white",
+                     font=("Helvetica", 10, "bold")).pack(side="right")
+
+        # Footer
+        tk.Frame(popup, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(14, 0))
+
+        footer = tk.Frame(popup, bg="white")
+        footer.pack(fill="x", padx=20, pady=(8, 16))
+
+        dot = tk.Canvas(footer, width=8, height=8, bg="white", highlightthickness=0)
+        dot.pack(side="left", padx=(0, 6))
+        dot.create_oval(1, 1, 7, 7, fill="#48bb78", outline="")
+
+        tk.Label(footer, text="Live sensor data", fg="#718096", bg="white",
+                 font=("Helvetica", 10)).pack(side="left")
+        tk.Label(footer, text="Updated just now", fg="#a0aec0", bg="white",
+                 font=("Helvetica", 9)).pack(side="right")
+
+    def _sensor_tile(self, parent, col: int,
+                     icon: str, label: str,
+                     value: str, detail: str, detail_color: str,
+                     bar_pct: float, bar_color: str):
+        pad_left  = 0 if col == 0 else 1
+        pad_right = 0 if col == 2 else 1
+
+        tile = tk.Frame(parent, bg="white")
+        tile.grid(row=0, column=col,
+                  padx=(pad_left, pad_right), pady=1,
+                  sticky="nsew", ipadx=10, ipady=10)
+
+        tk.Label(tile, text=f"{icon}  {label}",
+                 fg="#718096", bg="white",
+                 font=("Helvetica", 10)).pack(anchor="w", padx=12, pady=(10, 2))
+
+        tk.Label(tile, text=value,
+                 fg="#2d3748", bg="white",
+                 font=("Helvetica", 18, "bold")).pack(anchor="w", padx=12)
+
+        tk.Label(tile, text=detail,
+                 fg=detail_color, bg="white",
+                 font=("Helvetica", 10)).pack(anchor="w", padx=12, pady=(0, 6))
+
+        bar_bg = tk.Frame(tile, bg="#e2e8f0", height=5)
+        bar_bg.pack(fill="x", padx=12, pady=(0, 10))
+        bar_bg.pack_propagate(False)
+        tk.Frame(bar_bg, bg=bar_color, height=5).place(
+            relwidth=min(bar_pct, 1.0), relheight=1
+        )
+
+    # ─────────────────────────────────────────────
     # Data loading
-    # -----------------------
+    # ─────────────────────────────────────────────
+
     def reload_bars(self):
         for w in self.cards_container.winfo_children():
             w.destroy()
@@ -380,15 +556,10 @@ class CustomerView(BaseView):
             bars = self.controller.load_bars_by_district(self.selected_district)
 
         if self.search_query:
-            bars = [
-                b for b in bars
-                if self.search_query in b.get("name", "").lower()
-            ]
+            bars = [b for b in bars if self.search_query in b.get("name", "").lower()]
 
         count = len(bars)
-        self.count_label.config(
-            text=f"Showing {count} bar{'s' if count != 1 else ''}"
-        )
+        self.count_label.config(text=f"Showing {count} bar{'s' if count != 1 else ''}")
 
         if not bars:
             tk.Label(
@@ -400,11 +571,14 @@ class CustomerView(BaseView):
             ).pack(anchor="w", pady=(20, 0))
             return
 
+        # Fetch sensor data once per bar — reused in both card and popup
         for b in bars:
-            self.build_bar_card(b, command=lambda bar=b: self.open_detailed_window(bar))
+            sensor = self.controller.get_bar_with_sensor_data(b["id"])
+            self.build_bar_card(b, sensor)
 
-    def open_detailed_window(self, bar):
-        print(f"Open details for: {bar.get('name')} ({bar.get('id')})")
+    # ─────────────────────────────────────────────
+    # Bar request form
+    # ─────────────────────────────────────────────
 
     def open_bar_request_form(self):
         self.request_window = ctk.CTkToplevel(self.winfo_toplevel())
@@ -480,10 +654,10 @@ class CustomerView(BaseView):
 
     def submit_bar_request(self):
         data = {
-            "bar_name": self.req_bar_name.get().strip(),
-            "bar_address": self.req_bar_address.get().strip(),
+            "bar_name":     self.req_bar_name.get().strip(),
+            "bar_address":  self.req_bar_address.get().strip(),
             "license_type": self.req_license_type.get().strip(),
-            "district": self.req_district.get().strip(),
+            "district":     self.req_district.get().strip(),
         }
 
         success, message = self.controller.submit_bar_request(data)

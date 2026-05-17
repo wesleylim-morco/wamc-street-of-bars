@@ -599,9 +599,7 @@ class Controller:
             result.append({"bar": bar, "sensors": sensor_data})
         return result
 
-    # --------------------------------------------------
     # Map
-    # --------------------------------------------------
     def load_bars_for_map(self) -> list[dict]:
         user = self.model.current_user
         if not user:
@@ -629,9 +627,7 @@ class Controller:
                 break
         return bar_data
 
-    # --------------------------------------------------
     # Police
-    # --------------------------------------------------
     def get_police_stats(self) -> dict:
         return self.police_model.get_stats()
 
@@ -652,3 +648,43 @@ class Controller:
 
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)
+
+    # Messaging
+    def get_inbox(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.message_model.get_inbox(user.email)
+
+    def get_sent_messages(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.message_model.get_sent(user.email)
+
+    def send_message(self, receiver_email: str, subject: str, body: str) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "Not logged in."}
+        return self.message_model.send_message(user.email, receiver_email, subject, body)
+
+    def mark_message_read(self, message_id: int) -> None:
+        self.message_model.mark_as_read(message_id)
+
+    def delete_message(self, message_id: int) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "Not logged in."}
+        return self.message_model.delete_message(message_id, user.email)
+
+    def get_unread_count(self) -> int:
+        user = self.model.current_user
+        if not user:
+            return 0
+        return self.message_model.get_unread_count(user.email)
+
+    def get_message_recipients(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.message_model.get_recipients_for_role(user.role)

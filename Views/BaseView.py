@@ -29,14 +29,14 @@ class BaseView(tk.Frame):
         self.header_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.header_wrap.grid(row=0, column=0, sticky="ew", padx=40, pady=(30, 0))
 
+        # FIX: removed fixed height=120 and pack_propagate(False)
+        # so CityCouncilView's extra buttons don't get clipped
         self.header = ctk.CTkFrame(
             self.header_wrap,
             fg_color="#4da6ff",
             corner_radius=16,
-            height=120
         )
         self.header.pack(fill="x")
-        self.header.pack_propagate(False)
 
         self.inner = tk.Frame(self.header, bg="#4da6ff")
         self.inner.pack(fill="both", expand=True, padx=24, pady=16)
@@ -109,11 +109,12 @@ class BaseView(tk.Frame):
         self.map_button.pack(side="left", padx=(0, 8))
 
         # Inbox button with unread badge
-        inbox_container = tk.Frame(button_row, bg="#4da6ff")
-        inbox_container.pack(side="left", padx=(0, 8))
+        # FIX: stored as instance vars so CustomerView can hide them
+        self._inbox_container = tk.Frame(button_row, bg="#4da6ff")
+        self._inbox_container.pack(side="left", padx=(0, 8))
 
         self.inbox_button = ctk.CTkButton(
-            inbox_container,
+            self._inbox_container,
             text="✉  Inbox",
             fg_color="#1e88e5",
             hover_color="#1669c1",
@@ -129,7 +130,7 @@ class BaseView(tk.Frame):
 
         self._badge_var = tk.StringVar(value="")
         self._badge_label = tk.Label(
-            inbox_container,
+            self._inbox_container,
             textvariable=self._badge_var,
             fg="white",
             bg="#e74c3c",
@@ -181,12 +182,12 @@ class BaseView(tk.Frame):
         self.content_area = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.content_area.grid(row=2, column=0, sticky="nsew", padx=40, pady=20)
 
+        # FIX: single column with full weight — no dead right column
         self.content_area.grid_rowconfigure(0, weight=1)
-        self.content_area.grid_columnconfigure(0, weight=4)
-        self.content_area.grid_columnconfigure(1, weight=1)
+        self.content_area.grid_columnconfigure(0, weight=1)
 
         self.main_container = tk.Frame(self.content_area, bg="#f8fbfe")
-        self.main_container.grid(row=0, column=0, sticky="nsew", padx=(0, 20))
+        self.main_container.grid(row=0, column=0, sticky="nsew")
 
     def build_sidebar(self):
         self.sidebar = ctk.CTkFrame(
@@ -215,6 +216,10 @@ class BaseView(tk.Frame):
     def clear_main(self):
         for w in self.main_container.winfo_children():
             w.destroy()
+
+    def hide_inbox_button(self):
+        """Call this from subclasses that should not show the inbox (e.g. CustomerView)."""
+        self._inbox_container.pack_forget()
 
     def update_district_badge(self):
         district = self.controller.get_current_user_district()
