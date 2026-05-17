@@ -395,6 +395,52 @@ class Controller:
             return True, "Update request rejected successfully."
         return False, "Could not reject update request."
 
+    def get_owned_bars_for_delete(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_owned_bars_for_delete(user.email)
+
+    def submit_delete_request(self, bar_id, reason):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        if not bar_id:
+            return False, "Please select a bar."
+
+        return self.model.create_delete_request(
+            owner_email=user.email,
+            bar_id=bar_id,
+            reason=(reason or "").strip(),
+        )
+
+    def get_pending_delete_requests(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_delete_requests(user.email)
+
+    def approve_delete_request(self, delete_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_delete_request(delete_id, user.email)
+        if success:
+            return True, "Delete request approved successfully."
+        return False, "Could not approve delete request."
+
+    def reject_delete_request(self, delete_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_delete_request(delete_id, user.email)
+        if success:
+            return True, "Delete request rejected successfully."
+        return False, "Could not reject delete request."
+
     def submit_sensor_add_request(self, sensors):
         sensor_items, sensor_error = self._validate_sensor_items(sensors)
         if sensor_error:
