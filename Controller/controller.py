@@ -377,7 +377,11 @@ class Controller:
     def _get_report_rows(self, days: int, district: str) -> list[dict]:
         if not district:
             return []
-        return self.model.get_report_rows(district, days)
+        districts = [d.strip() for d in district.split(",") if d.strip()]
+        rows = []
+        for d in districts:
+            rows.extend(self.model.get_report_rows(d, days))
+        return rows
 
     def report_get_summary(self, days: int, district: str):
         rows = self._get_report_rows(days, district)
@@ -568,7 +572,7 @@ class Controller:
         )
 
         return [{
-            "district": district or "N/A",
+            "district": district.replace(",", " · ") if district else "N/A",
             "bar_count": summary["total_bars"],
             "total_readings": summary["total_readings"],
             "avg_occupancy_pct": summary["avg_occupancy_pct"],
@@ -576,9 +580,7 @@ class Controller:
             "peak_bar_name": peak_bar_name,
         }]
 
-    # --------------------------------------------------
     # Bar Owner - LIVE DATA ONLY
-    # --------------------------------------------------
     def load_sensors_per_bar(self):
         return self.model.get_all_sensors()
 
