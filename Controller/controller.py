@@ -64,18 +64,7 @@ class AuthController:
         return True
 
     def register(self, username: str, email: str, password: str, confirm: str, role: str):
-        role_map = {
-            "Customer": "customer",
-            "Officer": "officer",
-            "City": "city_council",
-            "Bar Owner": "bar_owner",
-            "customer": "customer",
-            "officer": "officer",
-            "city": "city_council",
-            "bar owner": "bar_owner",
-        }
-
-        db_role = role_map.get((role or "").strip(), "")
+        db_role = "customer"
 
         result = self.app.model.create_account(username, email, password, confirm, db_role)
 
@@ -98,7 +87,7 @@ class AuthController:
         ).format(
             name=username.strip(),
             email=email.strip(),
-            role=role.strip()
+            role="Customer"
         )
         messagebox.showinfo(
             self.app.t("common", "account_created_title", default="Account Created"),
