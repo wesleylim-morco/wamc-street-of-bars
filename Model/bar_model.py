@@ -376,14 +376,14 @@ class BarModel:
             cursor = conn.cursor(dictionary=True)
 
             query = """
-                SELECT b.bar_id, b.name, b.address, d.name AS district,
-                       b.capacity, b.map_x, b.map_y
-                FROM bars b
-                JOIN districts d ON b.district_id = d.district_id
-                JOIN users u ON b.owner_id = u.user_id
-                WHERE u.email = %s
-                ORDER BY b.name
-            """
+                    SELECT b.bar_id, b.name, b.address, d.name AS district,
+                        b.capacity, b.map_x, b.map_y
+                    FROM bars b
+                    JOIN districts d ON b.district_id = d.district_id
+                    JOIN bar_ownership_history boh ON boh.bar_id = b.bar_id
+                    WHERE boh.email = %s AND boh.is_owned = 1
+                    ORDER BY b.name
+                """
             cursor.execute(query, (email,))
             return cursor.fetchall()
         except Error as e:
