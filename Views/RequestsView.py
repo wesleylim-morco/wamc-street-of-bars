@@ -8,7 +8,7 @@ from compat import bind_request_mousewheel, request_scroll_delta
 SENSOR_TYPES = ["distance", "camera", "air quality", "ldr"]
 
 
-class RequestsView(tk.Toplevel):
+class RequestsView(ctk.CTkToplevel):
     @classmethod
     def city_council(cls, parent, controller):
         return cls(parent, controller, mode="city_council")
