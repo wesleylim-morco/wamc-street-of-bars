@@ -267,6 +267,7 @@ class BarModel:
             cam_row = cursor.fetchone()
 
             # Calculations
+            has_sensors = any([ldr_row, air_row, dist_row, cam_row])
             occupancy = (dist_row.get("occupancy") if dist_row else "empty")
             occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
             pct = occupancy_map.get(occupancy, 0.1)
@@ -284,6 +285,7 @@ class BarModel:
                 "people_count":  people_count,
                 "capacity":      capacity,
                 "image_blob":    cam_row.get("image_blob") if cam_row else None,
+                "has_sensors":   has_sensors,
             }
         except Error as e:
             print(f"Database error while loading sensor data: {e}")

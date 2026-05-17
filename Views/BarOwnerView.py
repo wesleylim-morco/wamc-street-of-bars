@@ -181,15 +181,24 @@ class BarOwnerView(BaseView):
                 font=("Helvetica", 11)
             ).pack(side="left", padx=(10, 0))
 
-            grid = tk.Frame(self.main_container, bg="#f0f4f8")
-            grid.pack(fill="x", pady=(0, 8))
-            grid.columnconfigure(0, weight=1)
-            grid.columnconfigure(1, weight=1)
-            grid.columnconfigure(2, weight=1)
+            if not sensor_data.get("has_sensors", True):
+                tk.Label(
+                    self.main_container,
+                    text="⚠️  No sensors assigned to this bar yet. Please contact the system administrator.",
+                    fg="#718096",
+                    bg="#f0f4f8",
+                    font=("Helvetica", 11)
+                ).pack(anchor="w", pady=(0, 8))
+            else:
+                grid = tk.Frame(self.main_container, bg="#f0f4f8")
+                grid.pack(fill="x", pady=(0, 8))
+                grid.columnconfigure(0, weight=1)
+                grid.columnconfigure(1, weight=1)
+                grid.columnconfigure(2, weight=1)
 
-            self.build_light_card(grid, lux_value)
-            self.build_air_card(grid, aqi_value)
-            self.build_crowd_card(grid, people_count, capacity, occupancy, image_blob, bar["name"])  # ← NEW
+                self.build_light_card(grid, lux_value)
+                self.build_air_card(grid, aqi_value)
+                self.build_crowd_card(grid, people_count, capacity, occupancy, image_blob, bar["name"])
 
             tk.Frame(
                 self.main_container,
