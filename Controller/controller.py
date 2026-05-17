@@ -739,6 +739,22 @@ class Controller:
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)
 
+    def create_police_account(self, username: str, email: str, password: str, confirm: str) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "No logged-in user found."}
+
+        if (user.role or "").strip().lower() != "officer":
+            return {"ok": False, "error": "Only police officers can create officer accounts."}
+
+        return self.police_model.create_officer_account(
+            creator_email=user.email,
+            username=username,
+            email=email,
+            password=password,
+            confirm=confirm,
+        )
+
     # Messaging
     def get_inbox(self) -> list[dict]:
         user = self.model.current_user
