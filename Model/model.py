@@ -32,17 +32,18 @@ class Model:
     def get_district_id_by_name(self, district_name: str):
         return self.bar_model.get_district_id_by_name(district_name)
 
-    def create_bar_request(self, customer_email: str, bar_name: str, bar_address: str, license_type: str, district_id: str):
+    def create_bar_request(self, customer_email: str, bar_name: str, bar_address: str, license_type: str, district_id: str, sensors=None):
         return self.requests_model.create_bar_request(
             customer_email,
             bar_name,
             bar_address,
             license_type,
             district_id,
+            sensors,
         )
 
-    def get_pending_bar_requests(self):
-        return self.requests_model.get_pending_bar_requests()
+    def get_pending_bar_requests(self, council_email):
+        return self.requests_model.get_pending_bar_requests(council_email)
 
     def approve_bar_request(self, request_id, reviewed_by):
         return self.requests_model.approve_bar_request(request_id, reviewed_by)
@@ -53,8 +54,8 @@ class Model:
     def create_transfer_request(self, current_owner_email, new_owner_email):
         return self.requests_model.create_transfer_request(current_owner_email, new_owner_email)
 
-    def get_pending_transfer_requests(self):
-        return self.requests_model.get_pending_transfer_requests()
+    def get_pending_transfer_requests(self, council_email):
+        return self.requests_model.get_pending_transfer_requests(council_email)
 
     def approve_transfer_request(self, transfer_id, reviewed_by):
         return self.requests_model.approve_transfer_request(transfer_id, reviewed_by)
@@ -67,14 +68,26 @@ class Model:
             owner_email, new_name, new_address, new_capacity, reason
         )
 
-    def get_pending_update_requests(self):
-        return self.requests_model.get_pending_update_requests()
+    def get_pending_update_requests(self, council_email):
+        return self.requests_model.get_pending_update_requests(council_email)
 
     def approve_update_request(self, update_id, reviewed_by):
         return self.requests_model.approve_update_request(update_id, reviewed_by)
 
     def reject_update_request(self, update_id, reviewed_by):
         return self.requests_model.reject_update_request(update_id, reviewed_by)
+
+    def create_sensor_add_request(self, owner_email, sensors):
+        return self.requests_model.create_sensor_add_request(owner_email, sensors)
+
+    def get_pending_sensor_add_requests(self, council_email):
+        return self.requests_model.get_pending_sensor_add_requests(council_email)
+
+    def approve_sensor_add_request(self, sensor_request_id, reviewed_by):
+        return self.requests_model.approve_sensor_add_request(sensor_request_id, reviewed_by)
+
+    def reject_sensor_add_request(self, sensor_request_id, reviewed_by):
+        return self.requests_model.reject_sensor_add_request(sensor_request_id, reviewed_by)
 
     def get_report_rows(self, district: str, days: int):
         return self.bar_model.get_report_rows(district, days)

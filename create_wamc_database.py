@@ -107,7 +107,7 @@ CREATE TABLE users_access_bar(
 );
 
 CREATE TABLE sensors(
-    sensor_id INT PRIMARY KEY,
+    sensor_id INT AUTO_INCREMENT PRIMARY KEY,
     bar_id INT,
     sensor_type ENUM('air quality','ldr','distance','camera'),
     location VARCHAR(50),
@@ -187,6 +187,14 @@ CREATE TABLE bar_requests (
     FOREIGN KEY (reviewed_by) REFERENCES users(email)
 );
 
+CREATE TABLE bar_request_sensors (
+    request_sensor_id INT AUTO_INCREMENT PRIMARY KEY,
+    request_id INT NOT NULL,
+    sensor_type ENUM('air quality','ldr','distance','camera') NOT NULL,
+    location VARCHAR(50) NOT NULL,
+    FOREIGN KEY (request_id) REFERENCES bar_requests(request_id)
+);
+
 CREATE TABLE bar_transfer_requests (
     transfer_id INT AUTO_INCREMENT PRIMARY KEY,
     bar_id INT NOT NULL,
@@ -218,6 +226,27 @@ CREATE TABLE bar_update_requests (
     FOREIGN KEY (bar_id) REFERENCES bars(bar_id),
     FOREIGN KEY (owner_email) REFERENCES users(email),
     FOREIGN KEY (reviewed_by) REFERENCES users(email)
+);
+
+CREATE TABLE sensor_add_requests (
+    sensor_request_id INT AUTO_INCREMENT PRIMARY KEY,
+    bar_id INT NOT NULL,
+    owner_email VARCHAR(100) NOT NULL,
+    status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+    requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    reviewed_at DATETIME,
+    reviewed_by VARCHAR(100),
+    FOREIGN KEY (bar_id) REFERENCES bars(bar_id),
+    FOREIGN KEY (owner_email) REFERENCES users(email),
+    FOREIGN KEY (reviewed_by) REFERENCES users(email)
+);
+
+CREATE TABLE sensor_add_request_items (
+    sensor_item_id INT AUTO_INCREMENT PRIMARY KEY,
+    sensor_request_id INT NOT NULL,
+    sensor_type ENUM('air quality','ldr','distance','camera') NOT NULL,
+    location VARCHAR(50) NOT NULL,
+    FOREIGN KEY (sensor_request_id) REFERENCES sensor_add_requests(sensor_request_id)
 );
 
 INSERT INTO users (email, username, password, role, approval_status, created_at, approved_at) VALUES
@@ -1290,7 +1319,7 @@ def create_database():
         connection = mysql.connector.connect(
             host="localhost",
             user="root",
-            password="wassemcraft12",
+            password="Impxct2k",
         )
         cursor = connection.cursor()
 

@@ -3,6 +3,9 @@ from mysql.connector import Error
 from Model.db import Database
 
 
+VALID_SENSOR_TYPES = {"air quality", "ldr", "distance", "camera"}
+
+
 class RequestsModel:
     def __init__(self):
         self.last_error: str | None = None
@@ -15,13 +18,223 @@ class RequestsModel:
         cursor.execute(f"SHOW COLUMNS FROM {table_name} LIKE %s", (column_name,))
         return cursor.fetchone() is not None
 
-    def create_bar_request(self, customer_email, bar_name, bar_address, license_type, district_id):
+    def _ensure_sensor_request_tables(self, cursor):
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bar_request_sensors (
+                request_sensor_id INT AUTO_INCREMENT PRIMARY KEY,
+                request_id INT NOT NULL,
+                sensor_type ENUM('air quality','ldr','distance','camera') NOT NULL,
+                location VARCHAR(50) NOT NULL,
+                FOREIGN KEY (request_id) REFERENCES bar_requests(request_id)
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sensor_add_requests (
+                sensor_request_id INT AUTO_INCREMENT PRIMARY KEY,
+                bar_id INT NOT NULL,
+                owner_email VARCHAR(100) NOT NULL,
+                status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+                requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                reviewed_at DATETIME,
+                reviewed_by VARCHAR(100),
+                FOREIGN KEY (bar_id) REFERENCES bars(bar_id),
+                FOREIGN KEY (owner_email) REFERENCES users(email),
+                FOREIGN KEY (reviewed_by) REFERENCES users(email)
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sensor_add_request_items (
+                sensor_item_id INT AUTO_INCREMENT PRIMARY KEY,
+                sensor_request_id INT NOT NULL,
+                sensor_type ENUM('air quality','ldr','distance','camera') NOT NULL,
+                location VARCHAR(50) NOT NULL,
+                FOREIGN KEY (sensor_request_id) REFERENCES sensor_add_requests(sensor_request_id)
+            )
+            """
+        )
+
+    def _column_extra_contains(self, cursor, table_name: str, column_name: str, value: str) -> bool:
+        cursor.execute(f"SHOW COLUMNS FROM {table_name} LIKE %s", (column_name,))
+        row = cursor.fetchone()
+        if not row:
+            return False
+
+        extra = row.get("Extra") if isinstance(row, dict) else row[5]
+        return value.lower() in (extra or "").lower()
+
+    def _next_bar_id(self, cursor):
+        cursor.execute("SELECT COALESCE(MAX(bar_id), 0) + 1 AS next_bar_id FROM bars")
+        row = cursor.fetchone() or {}
+        return row.get("next_bar_id") if isinstance(row, dict) else row[0]
+
+    def _next_sensor_id(self, cursor):
+        cursor.execute("SELECT COALESCE(MAX(sensor_id), 0) + 1 AS next_sensor_id FROM sensors")
+        row = cursor.fetchone() or {}
+        return row.get("next_sensor_id") if isinstance(row, dict) else row[0]
+
+    def _default_bar_coordinates(self, cursor, district_id):
+        required_columns = ("min_x", "max_x", "min_y", "max_y")
+        if not all(self._column_exists(cursor, "districts", col) for col in required_columns):
+            return 0, 0
+
+        cursor.execute(
+            """
+            SELECT min_x, max_x, min_y, max_y
+            FROM districts
+            WHERE district_id = %s
+            """,
+            (district_id,),
+        )
+        row = cursor.fetchone()
+        if not row:
+            return 0, 0
+
+        min_x = row.get("min_x") if isinstance(row, dict) else row[0]
+        max_x = row.get("max_x") if isinstance(row, dict) else row[1]
+        min_y = row.get("min_y") if isinstance(row, dict) else row[2]
+        max_y = row.get("max_y") if isinstance(row, dict) else row[3]
+
+        if None in (min_x, max_x, min_y, max_y):
+            return 0, 0
+
+        pad = 5
+        safe_min_x = min_x + pad
+        safe_max_x = max_x - pad
+        safe_min_y = min_y + pad
+        safe_max_y = max_y - pad
+
+        if safe_min_x > safe_max_x or safe_min_y > safe_max_y:
+            return round((min_x + max_x) / 2), round((min_y + max_y) / 2)
+
+        cursor.execute(
+            """
+            SELECT map_x, map_y
+            FROM bars
+            WHERE district_id = %s
+              AND map_x IS NOT NULL
+              AND map_y IS NOT NULL
+            """,
+            (district_id,),
+        )
+        existing = [
+            (
+                row.get("map_x") if isinstance(row, dict) else row[0],
+                row.get("map_y") if isinstance(row, dict) else row[1],
+            )
+            for row in cursor.fetchall()
+        ]
+
+        center_x = (safe_min_x + safe_max_x) / 2
+        center_y = (safe_min_y + safe_max_y) / 2
+
+        x_values = [
+            round(safe_min_x + ((safe_max_x - safe_min_x) * i / 4))
+            for i in range(5)
+        ]
+        y_values = [
+            round(safe_min_y + ((safe_max_y - safe_min_y) * i / 4))
+            for i in range(5)
+        ]
+        candidates = sorted(set((x, y) for x in x_values for y in y_values))
+
+        if not existing:
+            return round(center_x), round(center_y)
+
+        occupied = set(existing)
+        best_candidate = None
+        best_score = None
+
+        for candidate in candidates:
+            if candidate in occupied:
+                continue
+
+            distance_score = min(
+                (candidate[0] - x) ** 2 + (candidate[1] - y) ** 2
+                for x, y in existing
+            )
+            center_score = (
+                (candidate[0] - center_x) ** 2
+                + (candidate[1] - center_y) ** 2
+            )
+            score = (distance_score, -center_score, -candidate[0], -candidate[1])
+
+            if best_score is None or score > best_score:
+                best_score = score
+                best_candidate = candidate
+
+        return best_candidate if best_candidate else (round(center_x), round(center_y))
+
+    def _normalize_sensor_items(self, sensors):
+        cleaned = []
+        for sensor in sensors or []:
+            sensor_type = (sensor.get("sensor_type") or "").strip().lower()
+            location = (sensor.get("location") or "").strip()
+
+            if sensor_type == "air_quality":
+                sensor_type = "air quality"
+
+            if sensor_type not in VALID_SENSOR_TYPES:
+                return [], f"Invalid sensor type: {sensor_type or '-'}"
+
+            if not location:
+                return [], "Each sensor needs a location"
+
+            cleaned.append({
+                "sensor_type": sensor_type,
+                "location": location,
+            })
+
+        if not cleaned:
+            return [], "Please add at least one sensor"
+
+        return cleaned, None
+
+    def _insert_active_sensors(self, cursor, bar_id, sensors):
+        for sensor in sensors:
+            if self._column_extra_contains(cursor, "sensors", "sensor_id", "auto_increment"):
+                cursor.execute(
+                    """
+                    INSERT INTO sensors (bar_id, sensor_type, location, registered_at, is_active)
+                    VALUES (%s, %s, %s, NOW(), 1)
+                    """,
+                    (bar_id, sensor["sensor_type"], sensor["location"]),
+                )
+                sensor_id = cursor.lastrowid
+            else:
+                sensor_id = self._next_sensor_id(cursor)
+                cursor.execute(
+                    """
+                    INSERT INTO sensors (sensor_id, bar_id, sensor_type, location, registered_at, is_active)
+                    VALUES (%s, %s, %s, %s, NOW(), 1)
+                    """,
+                    (sensor_id, bar_id, sensor["sensor_type"], sensor["location"]),
+                )
+
+            cursor.execute(
+                """
+                INSERT INTO sensors_per_bar (sensor_id, bar_id, date)
+                VALUES (%s, %s, NOW())
+                """,
+                (sensor_id, bar_id),
+            )
+
+    def create_bar_request(self, customer_email, bar_name, bar_address, license_type, district_id, sensors=None):
         conn = None
         cursor = None
 
         try:
+            sensor_items, validation_error = self._normalize_sensor_items(sensors)
+            if validation_error:
+                return False
+
             conn = Database.get_connection()
             cursor = conn.cursor()
+            self._ensure_sensor_request_tables(cursor)
 
             cursor.execute(
                 """
@@ -31,6 +244,16 @@ class RequestsModel:
                 """,
                 (customer_email, bar_name, bar_address, license_type, district_id),
             )
+            request_id = cursor.lastrowid
+
+            for sensor in sensor_items:
+                cursor.execute(
+                    """
+                    INSERT INTO bar_request_sensors (request_id, sensor_type, location)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (request_id, sensor["sensor_type"], sensor["location"]),
+                )
 
             conn.commit()
             return True
@@ -45,13 +268,17 @@ class RequestsModel:
             if conn:
                 conn.close()
 
-    def get_pending_bar_requests(self):
+    def get_pending_bar_requests(self, council_email):
+        if not council_email:
+            return []
+
         conn = None
         cursor = None
 
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
 
             cursor.execute(
                 """
@@ -68,10 +295,43 @@ class RequestsModel:
                 FROM bar_requests br
                 JOIN districts d ON br.district_id = d.district_id
                 WHERE br.status = 'pending'
+                  AND br.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 ORDER BY br.submitted_at DESC
-                """
+                """,
+                (council_email,),
             )
-            return cursor.fetchall()
+            requests = cursor.fetchall()
+            if not requests:
+                return []
+
+            request_ids = [row["request_id"] for row in requests]
+            placeholders = ", ".join(["%s"] * len(request_ids))
+            cursor.execute(
+                f"""
+                SELECT request_id, sensor_type, location
+                FROM bar_request_sensors
+                WHERE request_id IN ({placeholders})
+                ORDER BY request_sensor_id
+                """,
+                tuple(request_ids),
+            )
+            sensors_by_request = {}
+            for row in cursor.fetchall():
+                sensors_by_request.setdefault(row["request_id"], []).append({
+                    "sensor_type": row["sensor_type"],
+                    "location": row["location"],
+                })
+
+            for request in requests:
+                request["sensors"] = sensors_by_request.get(request["request_id"], [])
+
+            return requests
 
         except Error as e:
             print(f"Database error while loading bar requests: {e}")
@@ -99,8 +359,15 @@ class RequestsModel:
                     reviewed_by = %s
                 WHERE request_id = %s
                   AND status = 'pending'
+                  AND district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (reviewed_by, request_id),
+                (reviewed_by, request_id, reviewed_by),
             )
             conn.commit()
             return cursor.rowcount > 0
@@ -123,14 +390,22 @@ class RequestsModel:
             self.last_error = None
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
 
             cursor.execute(
                 """
                 SELECT request_id, customer_email, bar_name, bar_address, district_id
                 FROM bar_requests
                 WHERE request_id = %s AND status = 'pending'
+                  AND district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (request_id,),
+                (request_id, reviewed_by),
             )
             request_row = cursor.fetchone()
 
@@ -139,14 +414,20 @@ class RequestsModel:
 
             cursor.execute(
                 """
-                SELECT COALESCE(MAX(CAST(SUBSTRING(bar_id, 4) AS UNSIGNED)), 0) AS max_bar_num
-                FROM bars
-                WHERE bar_id LIKE 'BAR%%'
-                """
+                SELECT sensor_type, location
+                FROM bar_request_sensors
+                WHERE request_id = %s
+                ORDER BY request_sensor_id
+                """,
+                (request_id,),
             )
-            max_bar_num = (cursor.fetchone() or {}).get("max_bar_num", 0)
-            next_bar_num = int(max_bar_num or 0) + 1
-            new_bar_id = f"BAR{next_bar_num:02d}"
+            requested_sensors = cursor.fetchall()
+            if not requested_sensors:
+                self.last_error = "The bar request has no sensors to create."
+                return False
+
+            new_bar_id = self._next_bar_id(cursor)
+            map_x, map_y = self._default_bar_coordinates(cursor, request_row["district_id"])
 
             cursor.execute(
                 """
@@ -160,8 +441,8 @@ class RequestsModel:
                     request_row["bar_name"],
                     request_row["bar_address"],
                     120,
-                    0,
-                    0,
+                    map_x,
+                    map_y,
                 ),
             )
 
@@ -249,6 +530,8 @@ class RequestsModel:
                     (request_row["customer_email"], new_bar_id),
                 )
 
+            self._insert_active_sensors(cursor, new_bar_id, requested_sensors)
+
             cursor.execute(
                 """
                 UPDATE bar_requests
@@ -283,6 +566,7 @@ class RequestsModel:
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
 
             cursor.execute(
                 """
@@ -371,13 +655,17 @@ class RequestsModel:
             if conn:
                 conn.close()
 
-    def get_pending_transfer_requests(self):
+    def get_pending_transfer_requests(self, council_email):
+        if not council_email:
+            return []
+
         conn = None
         cursor = None
 
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
 
             cursor.execute(
                 """
@@ -396,8 +684,16 @@ class RequestsModel:
                 JOIN users u1 ON tr.current_owner_email = u1.email
                 JOIN users u2 ON tr.new_owner_email = u2.email
                 WHERE tr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 ORDER BY tr.requested_at DESC
-                """
+                """,
+                (council_email,),
             )
             return cursor.fetchall()
 
@@ -421,14 +717,22 @@ class RequestsModel:
 
             cursor.execute(
                 """
-                UPDATE bar_transfer_requests
-                SET status = 'rejected',
-                    reviewed_at = NOW(),
-                    reviewed_by = %s
-                WHERE transfer_id = %s
-                  AND status = 'pending'
+                UPDATE bar_transfer_requests tr
+                JOIN bars b ON tr.bar_id = b.bar_id
+                SET tr.status = 'rejected',
+                    tr.reviewed_at = NOW(),
+                    tr.reviewed_by = %s
+                WHERE tr.transfer_id = %s
+                  AND tr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (reviewed_by, transfer_id),
+                (reviewed_by, transfer_id, reviewed_by),
             )
 
             conn.commit()
@@ -451,15 +755,24 @@ class RequestsModel:
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
 
             cursor.execute(
                 """
-                SELECT transfer_id, bar_id, current_owner_email, new_owner_email
-                FROM bar_transfer_requests
-                WHERE transfer_id = %s
-                  AND status = 'pending'
+                SELECT tr.transfer_id, tr.bar_id, tr.current_owner_email, tr.new_owner_email
+                FROM bar_transfer_requests tr
+                JOIN bars b ON tr.bar_id = b.bar_id
+                WHERE tr.transfer_id = %s
+                  AND tr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (transfer_id,),
+                (transfer_id, reviewed_by),
             )
             request_row = cursor.fetchone()
 
@@ -614,7 +927,10 @@ class RequestsModel:
             if conn:
                 conn.close()
 
-    def get_pending_update_requests(self):
+    def get_pending_update_requests(self, council_email):
+        if not council_email:
+            return []
+
         conn = None
         cursor = None
 
@@ -640,8 +956,16 @@ class RequestsModel:
                 JOIN bars b ON ur.bar_id = b.bar_id
                 JOIN users u ON ur.owner_email = u.email
                 WHERE ur.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 ORDER BY ur.requested_at DESC
-                """
+                """,
+                (council_email,),
             )
             return cursor.fetchall()
 
@@ -665,12 +989,20 @@ class RequestsModel:
 
             cursor.execute(
                 """
-                SELECT *
-                FROM bar_update_requests
-                WHERE update_id = %s
-                  AND status = 'pending'
+                SELECT ur.*
+                FROM bar_update_requests ur
+                JOIN bars b ON ur.bar_id = b.bar_id
+                WHERE ur.update_id = %s
+                  AND ur.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (update_id,),
+                (update_id, reviewed_by),
             )
             request_row = cursor.fetchone()
 
@@ -727,17 +1059,26 @@ class RequestsModel:
         try:
             conn = Database.get_connection()
             cursor = conn.cursor()
+            self._ensure_sensor_request_tables(cursor)
 
             cursor.execute(
                 """
-                UPDATE bar_update_requests
-                SET status = 'rejected',
-                    reviewed_at = NOW(),
-                    reviewed_by = %s
-                WHERE update_id = %s
-                  AND status = 'pending'
+                UPDATE bar_update_requests ur
+                JOIN bars b ON ur.bar_id = b.bar_id
+                SET ur.status = 'rejected',
+                    ur.reviewed_at = NOW(),
+                    ur.reviewed_by = %s
+                WHERE ur.update_id = %s
+                  AND ur.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (reviewed_by, update_id),
+                (reviewed_by, update_id, reviewed_by),
             )
 
             conn.commit()
@@ -745,6 +1086,259 @@ class RequestsModel:
 
         except Error as e:
             print(f"Database error while rejecting update request: {e}")
+            return False
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def create_sensor_add_request(self, owner_email, sensors):
+        conn = None
+        cursor = None
+
+        try:
+            sensor_items, validation_error = self._normalize_sensor_items(sensors)
+            if validation_error:
+                return False, validation_error
+
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT bar_id
+                FROM bar_ownership_history
+                WHERE email = %s
+                  AND is_owned = 1
+                  AND end_date IS NULL
+                ORDER BY start_date DESC
+                LIMIT 1
+                """,
+                (owner_email,),
+            )
+            row = cursor.fetchone()
+
+            if not row:
+                return False, "No owned bar found"
+
+            cursor.execute(
+                """
+                INSERT INTO sensor_add_requests
+                (bar_id, owner_email, status, requested_at)
+                VALUES (%s, %s, 'pending', NOW())
+                """,
+                (row["bar_id"], owner_email),
+            )
+            sensor_request_id = cursor.lastrowid
+
+            for sensor in sensor_items:
+                cursor.execute(
+                    """
+                    INSERT INTO sensor_add_request_items
+                    (sensor_request_id, sensor_type, location)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (sensor_request_id, sensor["sensor_type"], sensor["location"]),
+                )
+
+            conn.commit()
+            return True, "Sensor request sent to City Council"
+
+        except Error as e:
+            print(f"Database error while creating sensor request: {e}")
+            if conn:
+                conn.rollback()
+            return False, "Failed to create sensor request"
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_pending_sensor_add_requests(self, council_email):
+        if not council_email:
+            return []
+
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT
+                    sr.sensor_request_id,
+                    sr.bar_id,
+                    b.name AS bar_name,
+                    sr.owner_email,
+                    u.username AS owner_name,
+                    sr.status,
+                    sr.requested_at
+                FROM sensor_add_requests sr
+                JOIN bars b ON sr.bar_id = b.bar_id
+                JOIN users u ON sr.owner_email = u.email
+                WHERE sr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                ORDER BY sr.requested_at DESC
+                """,
+                (council_email,),
+            )
+            requests = cursor.fetchall()
+            if not requests:
+                return []
+
+            request_ids = [row["sensor_request_id"] for row in requests]
+            placeholders = ", ".join(["%s"] * len(request_ids))
+            cursor.execute(
+                f"""
+                SELECT sensor_request_id, sensor_type, location
+                FROM sensor_add_request_items
+                WHERE sensor_request_id IN ({placeholders})
+                ORDER BY sensor_item_id
+                """,
+                tuple(request_ids),
+            )
+            sensors_by_request = {}
+            for row in cursor.fetchall():
+                sensors_by_request.setdefault(row["sensor_request_id"], []).append({
+                    "sensor_type": row["sensor_type"],
+                    "location": row["location"],
+                })
+
+            for request in requests:
+                request["sensors"] = sensors_by_request.get(request["sensor_request_id"], [])
+
+            return requests
+
+        except Error as e:
+            print(f"Database error while loading sensor requests: {e}")
+            return []
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def approve_sensor_add_request(self, sensor_request_id, reviewed_by):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT sr.sensor_request_id, sr.bar_id
+                FROM sensor_add_requests sr
+                JOIN bars b ON sr.bar_id = b.bar_id
+                WHERE sr.sensor_request_id = %s
+                  AND sr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                """,
+                (sensor_request_id, reviewed_by),
+            )
+            request_row = cursor.fetchone()
+
+            if not request_row:
+                return False
+
+            cursor.execute(
+                """
+                SELECT sensor_type, location
+                FROM sensor_add_request_items
+                WHERE sensor_request_id = %s
+                ORDER BY sensor_item_id
+                """,
+                (sensor_request_id,),
+            )
+            requested_sensors = cursor.fetchall()
+            if not requested_sensors:
+                return False
+
+            self._insert_active_sensors(cursor, request_row["bar_id"], requested_sensors)
+
+            cursor.execute(
+                """
+                UPDATE sensor_add_requests
+                SET status = 'approved',
+                    reviewed_at = NOW(),
+                    reviewed_by = %s
+                WHERE sensor_request_id = %s
+                """,
+                (reviewed_by, sensor_request_id),
+            )
+
+            conn.commit()
+            return True
+
+        except Error as e:
+            print(f"Database error while approving sensor request: {e}")
+            if conn:
+                conn.rollback()
+            return False
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def reject_sensor_add_request(self, sensor_request_id, reviewed_by):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                UPDATE sensor_add_requests sr
+                JOIN bars b ON sr.bar_id = b.bar_id
+                SET sr.status = 'rejected',
+                    sr.reviewed_at = NOW(),
+                    sr.reviewed_by = %s
+                WHERE sr.sensor_request_id = %s
+                  AND sr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                """,
+                (reviewed_by, sensor_request_id, reviewed_by),
+            )
+
+            conn.commit()
+            return cursor.rowcount > 0
+
+        except Error as e:
+            print(f"Database error while rejecting sensor request: {e}")
             return False
 
         finally:
