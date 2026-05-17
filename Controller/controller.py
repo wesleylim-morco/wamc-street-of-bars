@@ -263,7 +263,10 @@ class Controller:
         return False, "Could not submit request."
 
     def get_pending_bar_requests(self):
-        return self.model.get_pending_bar_requests()
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_bar_requests(user.email)
 
     def approve_bar_request(self, request_id):
         user = self.model.current_user
@@ -303,7 +306,10 @@ class Controller:
         )
 
     def get_pending_transfer_requests(self):
-        return self.model.get_pending_transfer_requests()
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_transfer_requests(user.email)
 
     def approve_transfer_request(self, transfer_id):
         user = self.model.current_user
@@ -339,7 +345,10 @@ class Controller:
         )
 
     def get_pending_update_requests(self):
-        return self.model.get_pending_update_requests()
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_update_requests(user.email)
 
     def approve_update_request(self, update_id):
         user = self.model.current_user

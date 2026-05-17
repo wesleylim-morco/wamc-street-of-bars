@@ -41,8 +41,8 @@ class Model:
             district_id,
         )
 
-    def get_pending_bar_requests(self):
-        return self.requests_model.get_pending_bar_requests()
+    def get_pending_bar_requests(self, council_email):
+        return self.requests_model.get_pending_bar_requests(council_email)
 
     def approve_bar_request(self, request_id, reviewed_by):
         return self.requests_model.approve_bar_request(request_id, reviewed_by)
@@ -53,8 +53,8 @@ class Model:
     def create_transfer_request(self, current_owner_email, new_owner_email):
         return self.requests_model.create_transfer_request(current_owner_email, new_owner_email)
 
-    def get_pending_transfer_requests(self):
-        return self.requests_model.get_pending_transfer_requests()
+    def get_pending_transfer_requests(self, council_email):
+        return self.requests_model.get_pending_transfer_requests(council_email)
 
     def approve_transfer_request(self, transfer_id, reviewed_by):
         return self.requests_model.approve_transfer_request(transfer_id, reviewed_by)
@@ -67,8 +67,8 @@ class Model:
             owner_email, new_name, new_address, new_capacity, reason
         )
 
-    def get_pending_update_requests(self):
-        return self.requests_model.get_pending_update_requests()
+    def get_pending_update_requests(self, council_email):
+        return self.requests_model.get_pending_update_requests(council_email)
 
     def approve_update_request(self, update_id, reviewed_by):
         return self.requests_model.approve_update_request(update_id, reviewed_by)

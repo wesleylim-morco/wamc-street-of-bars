@@ -45,7 +45,10 @@ class RequestsModel:
             if conn:
                 conn.close()
 
-    def get_pending_bar_requests(self):
+    def get_pending_bar_requests(self, council_email):
+        if not council_email:
+            return []
+
         conn = None
         cursor = None
 
@@ -68,8 +71,16 @@ class RequestsModel:
                 FROM bar_requests br
                 JOIN districts d ON br.district_id = d.district_id
                 WHERE br.status = 'pending'
+                  AND br.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 ORDER BY br.submitted_at DESC
-                """
+                """,
+                (council_email,),
             )
             return cursor.fetchall()
 
@@ -99,8 +110,15 @@ class RequestsModel:
                     reviewed_by = %s
                 WHERE request_id = %s
                   AND status = 'pending'
+                  AND district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (reviewed_by, request_id),
+                (reviewed_by, request_id, reviewed_by),
             )
             conn.commit()
             return cursor.rowcount > 0
@@ -129,8 +147,15 @@ class RequestsModel:
                 SELECT request_id, customer_email, bar_name, bar_address, district_id
                 FROM bar_requests
                 WHERE request_id = %s AND status = 'pending'
+                  AND district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (request_id,),
+                (request_id, reviewed_by),
             )
             request_row = cursor.fetchone()
 
@@ -371,7 +396,10 @@ class RequestsModel:
             if conn:
                 conn.close()
 
-    def get_pending_transfer_requests(self):
+    def get_pending_transfer_requests(self, council_email):
+        if not council_email:
+            return []
+
         conn = None
         cursor = None
 
@@ -396,8 +424,16 @@ class RequestsModel:
                 JOIN users u1 ON tr.current_owner_email = u1.email
                 JOIN users u2 ON tr.new_owner_email = u2.email
                 WHERE tr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 ORDER BY tr.requested_at DESC
-                """
+                """,
+                (council_email,),
             )
             return cursor.fetchall()
 
@@ -421,14 +457,22 @@ class RequestsModel:
 
             cursor.execute(
                 """
-                UPDATE bar_transfer_requests
-                SET status = 'rejected',
-                    reviewed_at = NOW(),
-                    reviewed_by = %s
-                WHERE transfer_id = %s
-                  AND status = 'pending'
+                UPDATE bar_transfer_requests tr
+                JOIN bars b ON tr.bar_id = b.bar_id
+                SET tr.status = 'rejected',
+                    tr.reviewed_at = NOW(),
+                    tr.reviewed_by = %s
+                WHERE tr.transfer_id = %s
+                  AND tr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (reviewed_by, transfer_id),
+                (reviewed_by, transfer_id, reviewed_by),
             )
 
             conn.commit()
@@ -454,12 +498,20 @@ class RequestsModel:
 
             cursor.execute(
                 """
-                SELECT transfer_id, bar_id, current_owner_email, new_owner_email
-                FROM bar_transfer_requests
-                WHERE transfer_id = %s
-                  AND status = 'pending'
+                SELECT tr.transfer_id, tr.bar_id, tr.current_owner_email, tr.new_owner_email
+                FROM bar_transfer_requests tr
+                JOIN bars b ON tr.bar_id = b.bar_id
+                WHERE tr.transfer_id = %s
+                  AND tr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (transfer_id,),
+                (transfer_id, reviewed_by),
             )
             request_row = cursor.fetchone()
 
@@ -614,7 +666,10 @@ class RequestsModel:
             if conn:
                 conn.close()
 
-    def get_pending_update_requests(self):
+    def get_pending_update_requests(self, council_email):
+        if not council_email:
+            return []
+
         conn = None
         cursor = None
 
@@ -640,8 +695,16 @@ class RequestsModel:
                 JOIN bars b ON ur.bar_id = b.bar_id
                 JOIN users u ON ur.owner_email = u.email
                 WHERE ur.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 ORDER BY ur.requested_at DESC
-                """
+                """,
+                (council_email,),
             )
             return cursor.fetchall()
 
@@ -665,12 +728,20 @@ class RequestsModel:
 
             cursor.execute(
                 """
-                SELECT *
-                FROM bar_update_requests
-                WHERE update_id = %s
-                  AND status = 'pending'
+                SELECT ur.*
+                FROM bar_update_requests ur
+                JOIN bars b ON ur.bar_id = b.bar_id
+                WHERE ur.update_id = %s
+                  AND ur.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (update_id,),
+                (update_id, reviewed_by),
             )
             request_row = cursor.fetchone()
 
@@ -730,14 +801,22 @@ class RequestsModel:
 
             cursor.execute(
                 """
-                UPDATE bar_update_requests
-                SET status = 'rejected',
-                    reviewed_at = NOW(),
-                    reviewed_by = %s
-                WHERE update_id = %s
-                  AND status = 'pending'
+                UPDATE bar_update_requests ur
+                JOIN bars b ON ur.bar_id = b.bar_id
+                SET ur.status = 'rejected',
+                    ur.reviewed_at = NOW(),
+                    ur.reviewed_by = %s
+                WHERE ur.update_id = %s
+                  AND ur.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
                 """,
-                (reviewed_by, update_id),
+                (reviewed_by, update_id, reviewed_by),
             )
 
             conn.commit()
