@@ -256,13 +256,21 @@ class BarModel:
             """, (bar_id,))
             dist_row = cursor.fetchone()
 
-            # 4. Camera Reading — fetch image_blob directly
+            # 4. Camera Reading — fetch image_blob and the camera sensor stream URL
             cursor.execute("""
-                SELECT cr.image_blob
-                FROM camera_readings cr
-                JOIN sensors s ON cr.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND s.sensor_type = 'camera'
-                ORDER BY cr.timestamp DESC LIMIT 1
+                SELECT cr.image_blob, s.stream_url
+                FROM sensors s
+                LEFT JOIN camera_readings cr ON cr.sensor_id = s.sensor_id
+                WHERE s.bar_id = %s
+                    AND s.sensor_type = 'camera'
+                    AND s.is_active = 1
+                ORDER BY
+                    CASE
+                        WHEN s.stream_url IS NOT NULL AND s.stream_url <> '' THEN 0
+                        ELSE 1
+                    END,
+                    cr.timestamp DESC
+                LIMIT 1
             """, (bar_id,))
             cam_row = cursor.fetchone()
 
@@ -285,6 +293,7 @@ class BarModel:
                 "people_count":  people_count,
                 "capacity":      capacity,
                 "image_blob":    cam_row.get("image_blob") if cam_row else None,
+                "camera_stream_url": cam_row.get("stream_url") if cam_row else "",
                 "has_sensors":   has_sensors,
             }
         except Error as e:
@@ -297,6 +306,7 @@ class BarModel:
                 "occupancy":    "empty",
                 "people_count": 0,
                 "image_blob":   None,
+                "camera_stream_url": "",
             }
         finally:
             self._close(conn, cursor)
