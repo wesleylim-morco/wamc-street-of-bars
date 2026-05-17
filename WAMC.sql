@@ -21,6 +21,12 @@ SET time_zone = "+00:00";
 -- Database: `WAMC`
 --
 
+DROP DATABASE IF EXISTS `wamc`;
+CREATE DATABASE `wamc` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+USE `wamc`;
+
+SET FOREIGN_KEY_CHECKS = 0;
+
 -- --------------------------------------------------------
 
 --
@@ -2250,6 +2256,7 @@ ALTER TABLE `users_access_bar`
   ADD CONSTRAINT `users_access_bar_ibfk_1` FOREIGN KEY (`email`) REFERENCES `users` (`email`),
   ADD CONSTRAINT `users_access_bar_ibfk_2` FOREIGN KEY (`bar_id`) REFERENCES `bars` (`bar_id`);
 COMMIT;
+SET FOREIGN_KEY_CHECKS = 1;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
