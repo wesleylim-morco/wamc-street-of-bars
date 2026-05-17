@@ -124,6 +124,9 @@ class BarOwnerView(BaseView):
         return self.controller.t("bar_owner", key, default=default, area=area)
 
     def set_language(self, lang: str) -> None:
+        if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
+            self.welcome_text.config(text=self.controller.get_current_user())
+        
         self.sub_role_label.config(
             text=self._t("sub_role", default="Smart Venue Dashboard", area="header")
         )

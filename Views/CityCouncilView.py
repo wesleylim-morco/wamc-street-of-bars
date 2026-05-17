@@ -59,6 +59,9 @@ class CityCouncilView(BaseView):
         return self.controller.t("city_council", key, default=default)
 
     def set_language(self, lang: str) -> None:
+        if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
+            self.welcome_text.config(text=self.controller.get_current_user())
+        
         self.sub_role_label.config(text=self._t("sub_role", default="Smart City"))
         self.role_label.config(text=self._t("role", default="City Council"))
         self.subtitle_label.config(

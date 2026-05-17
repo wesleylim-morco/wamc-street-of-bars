@@ -193,6 +193,17 @@ class Controller:
         user = self.model.current_user
         if user:
             pretty_role = (user.role or "").replace("_", " ").title()
+            # Try to get translated role from signup section role_options
+            translations = self.model.language_model.translations
+            if self.lang in translations and "signup" in translations[self.lang]:
+                role_options = translations[self.lang]["signup"].get("role_options", [])
+                en_role_options = translations.get("en", {}).get("signup", {}).get("role_options", [])
+                try:
+                    en_index = en_role_options.index(pretty_role)
+                    if en_index < len(role_options):
+                        pretty_role = role_options[en_index]
+                except (ValueError, IndexError):
+                    pass
             return self.t(
                 "common",
                 "hello_user",

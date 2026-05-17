@@ -26,6 +26,9 @@ class CustomerView(BaseView):
         self.reload_bars()
 
     def set_language(self, lang: str) -> None:
+        if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
+            self.welcome_text.config(text=self.controller.get_current_user())
+        
         self.sub_role_label.config(text=self.controller.t("customer", "sub_role", default="Discover"))
         self.role_label.config(text=self.controller.t("customer", "role", default="Bars"))
         self.subtitle_label.config(text=self.controller.t("customer", "subtitle", default="Live traffic and air quality data to plan your perfect evening"))

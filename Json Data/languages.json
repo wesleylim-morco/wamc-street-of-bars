@@ -155,7 +155,9 @@
       "status_alert": "🚨  ALERT",
       "status_warning": "⚠️  WARNING",
       "status_normal": "✔  NORMAL",
-      "just_now": "Just now"
+      "just_now": "Just now",
+      "all_time_report": "📋  All-Time Report",
+      "weekly_report": "📊  Weekly Report"
     },
     "police": {
       "sub_role": "Smart City",
@@ -416,7 +418,9 @@
       "status_alert": "🚨  ALERTA",
       "status_warning": "⚠️  ADVERTENCIA",
       "status_normal": "✔  NORMAL",
-      "just_now": "Justo ahora"
+      "just_now": "Justo ahora",
+      "all_time_report": "📋  Informe de todos los tiempos",
+      "weekly_report": "📊  Informe semanal"
     },
     "police": {
       "sub_role": "Ciudad inteligente",
