@@ -641,6 +641,27 @@ CREATE TABLE `bar_update_requests` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `bar_delete_requests`
+--
+
+DROP TABLE IF EXISTS `bar_delete_requests`;
+CREATE TABLE `bar_delete_requests` (
+  `delete_id` int(11) NOT NULL,
+  `bar_id` int(11) NOT NULL,
+  `bar_name_snapshot` varchar(100) DEFAULT NULL,
+  `bar_address_snapshot` varchar(255) DEFAULT NULL,
+  `district_id` int(11) DEFAULT NULL,
+  `owner_email` varchar(100) NOT NULL,
+  `reason` text DEFAULT NULL,
+  `status` enum('pending','approved','rejected') DEFAULT 'pending',
+  `requested_at` datetime DEFAULT current_timestamp(),
+  `reviewed_at` datetime DEFAULT NULL,
+  `reviewed_by` varchar(100) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `camera_readings`
 --
 
@@ -1907,6 +1928,16 @@ ALTER TABLE `bar_update_requests`
   ADD KEY `reviewed_by` (`reviewed_by`);
 
 --
+-- Indexes for table `bar_delete_requests`
+--
+ALTER TABLE `bar_delete_requests`
+  ADD PRIMARY KEY (`delete_id`),
+  ADD KEY `bar_id` (`bar_id`),
+  ADD KEY `district_id` (`district_id`),
+  ADD KEY `owner_email` (`owner_email`),
+  ADD KEY `reviewed_by` (`reviewed_by`);
+
+--
 -- Indexes for table `camera_readings`
 --
 ALTER TABLE `camera_readings`
@@ -2058,6 +2089,12 @@ ALTER TABLE `bar_update_requests`
   MODIFY `update_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `bar_delete_requests`
+--
+ALTER TABLE `bar_delete_requests`
+  MODIFY `delete_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `camera_readings`
 --
 ALTER TABLE `camera_readings`
@@ -2171,6 +2208,14 @@ ALTER TABLE `bar_update_requests`
   ADD CONSTRAINT `bar_update_requests_ibfk_1` FOREIGN KEY (`bar_id`) REFERENCES `bars` (`bar_id`),
   ADD CONSTRAINT `bar_update_requests_ibfk_2` FOREIGN KEY (`owner_email`) REFERENCES `users` (`email`),
   ADD CONSTRAINT `bar_update_requests_ibfk_3` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`email`);
+
+--
+-- Constraints for table `bar_delete_requests`
+--
+ALTER TABLE `bar_delete_requests`
+  ADD CONSTRAINT `bar_delete_requests_ibfk_1` FOREIGN KEY (`district_id`) REFERENCES `districts` (`district_id`),
+  ADD CONSTRAINT `bar_delete_requests_ibfk_2` FOREIGN KEY (`owner_email`) REFERENCES `users` (`email`),
+  ADD CONSTRAINT `bar_delete_requests_ibfk_3` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`email`);
 
 --
 -- Constraints for table `camera_readings`

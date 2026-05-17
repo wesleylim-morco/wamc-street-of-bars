@@ -199,6 +199,21 @@ class Model:
             reviewed_by
         )
 
+    def get_owned_bars_for_delete(self, owner_email):
+        return self.requests_model.get_owned_bars_for_delete(owner_email)
+
+    def create_delete_request(self, owner_email, bar_id, reason):
+        return self.requests_model.create_delete_request(owner_email, bar_id, reason)
+
+    def get_pending_delete_requests(self, council_email):
+        return self.requests_model.get_pending_delete_requests(council_email)
+
+    def approve_delete_request(self, delete_id, reviewed_by):
+        return self.requests_model.approve_delete_request(delete_id, reviewed_by)
+
+    def reject_delete_request(self, delete_id, reviewed_by):
+        return self.requests_model.reject_delete_request(delete_id, reviewed_by)
+
     def create_sensor_add_request(self, owner_email, sensors):
         return self.requests_model.create_sensor_add_request(
             owner_email,

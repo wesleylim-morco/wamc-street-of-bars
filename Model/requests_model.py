@@ -57,6 +57,30 @@ class RequestsModel:
             )
             """
         )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bar_delete_requests (
+                delete_id INT AUTO_INCREMENT PRIMARY KEY,
+                bar_id INT NOT NULL,
+                bar_name_snapshot VARCHAR(100) DEFAULT NULL,
+                bar_address_snapshot VARCHAR(255) DEFAULT NULL,
+                district_id INT DEFAULT NULL,
+                owner_email VARCHAR(100) NOT NULL,
+                reason TEXT DEFAULT NULL,
+                status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+                requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                reviewed_at DATETIME DEFAULT NULL,
+                reviewed_by VARCHAR(100) DEFAULT NULL,
+                INDEX (bar_id),
+                INDEX (district_id),
+                INDEX (owner_email),
+                INDEX (reviewed_by),
+                FOREIGN KEY (district_id) REFERENCES districts(district_id),
+                FOREIGN KEY (owner_email) REFERENCES users(email),
+                FOREIGN KEY (reviewed_by) REFERENCES users(email)
+            )
+            """
+        )
 
     def _column_extra_contains(self, cursor, table_name: str, column_name: str, value: str) -> bool:
         cursor.execute(f"SHOW COLUMNS FROM {table_name} LIKE %s", (column_name,))
@@ -1086,6 +1110,377 @@ class RequestsModel:
 
         except Error as e:
             print(f"Database error while rejecting update request: {e}")
+            return False
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_owned_bars_for_delete(self, owner_email):
+        if not owner_email:
+            return []
+
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT DISTINCT
+                    b.bar_id,
+                    b.name,
+                    b.address,
+                    b.district_id,
+                    d.name AS district_name
+                FROM bars b
+                JOIN districts d ON b.district_id = d.district_id
+                JOIN bar_ownership_history boh ON boh.bar_id = b.bar_id
+                WHERE LOWER(boh.email) = LOWER(%s)
+                  AND boh.is_owned = 1
+                  AND boh.end_date IS NULL
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM bar_delete_requests bdr
+                      WHERE bdr.bar_id = b.bar_id
+                        AND bdr.status = 'pending'
+                  )
+                ORDER BY b.name
+                """,
+                (owner_email,),
+            )
+            return cursor.fetchall()
+
+        except Error as e:
+            print(f"Database error while loading owned bars for delete: {e}")
+            return []
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def create_delete_request(self, owner_email, bar_id, reason):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT
+                    b.bar_id,
+                    b.name,
+                    b.address,
+                    b.district_id
+                FROM bars b
+                JOIN bar_ownership_history boh ON boh.bar_id = b.bar_id
+                WHERE b.bar_id = %s
+                  AND LOWER(boh.email) = LOWER(%s)
+                  AND boh.is_owned = 1
+                  AND boh.end_date IS NULL
+                LIMIT 1
+                """,
+                (bar_id, owner_email),
+            )
+            bar_row = cursor.fetchone()
+
+            if not bar_row:
+                return False, "No matching owned bar found"
+
+            cursor.execute(
+                """
+                SELECT 1
+                FROM bar_delete_requests
+                WHERE bar_id = %s
+                  AND status = 'pending'
+                LIMIT 1
+                """,
+                (bar_id,),
+            )
+            if cursor.fetchone():
+                return False, "This bar already has a pending delete request"
+
+            cursor.execute(
+                """
+                INSERT INTO bar_delete_requests
+                (bar_id, bar_name_snapshot, bar_address_snapshot, district_id,
+                 owner_email, reason, status, requested_at)
+                VALUES (%s, %s, %s, %s, %s, %s, 'pending', NOW())
+                """,
+                (
+                    bar_row["bar_id"],
+                    bar_row["name"],
+                    bar_row["address"],
+                    bar_row["district_id"],
+                    owner_email,
+                    reason if reason else None,
+                ),
+            )
+
+            conn.commit()
+            return True, "Delete request sent to City Council"
+
+        except Error as e:
+            print(f"Database error while creating delete request: {e}")
+            if conn:
+                conn.rollback()
+            return False, "Failed to create delete request"
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_pending_delete_requests(self, council_email):
+        if not council_email:
+            return []
+
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT
+                    dr.delete_id,
+                    dr.bar_id,
+                    dr.bar_name_snapshot AS bar_name,
+                    dr.bar_address_snapshot AS bar_address,
+                    dr.district_id,
+                    d.name AS district_name,
+                    dr.owner_email,
+                    u.username AS owner_name,
+                    dr.reason,
+                    dr.status,
+                    dr.requested_at
+                FROM bar_delete_requests dr
+                JOIN districts d ON dr.district_id = d.district_id
+                JOIN users u ON dr.owner_email = u.email
+                WHERE dr.status = 'pending'
+                  AND dr.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                ORDER BY dr.requested_at DESC
+                """,
+                (council_email,),
+            )
+            return cursor.fetchall()
+
+        except Error as e:
+            print(f"Database error while loading delete requests: {e}")
+            return []
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def _delete_rows_by_ids(self, cursor, table_name, id_column, ids):
+        if not ids:
+            return
+
+        placeholders = ", ".join(["%s"] * len(ids))
+        cursor.execute(
+            f"DELETE FROM {table_name} WHERE {id_column} IN ({placeholders})",
+            tuple(ids),
+        )
+
+    def approve_delete_request(self, delete_id, reviewed_by):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT
+                    dr.delete_id,
+                    dr.bar_id,
+                    dr.owner_email
+                FROM bar_delete_requests dr
+                JOIN bars b ON dr.bar_id = b.bar_id
+                WHERE dr.delete_id = %s
+                  AND dr.status = 'pending'
+                  AND b.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                """,
+                (delete_id, reviewed_by),
+            )
+            request_row = cursor.fetchone()
+
+            if not request_row:
+                return False
+
+            bar_id = request_row["bar_id"]
+            owner_email = request_row["owner_email"]
+
+            cursor.execute(
+                """
+                SELECT sensor_id
+                FROM sensors
+                WHERE bar_id = %s
+                """,
+                (bar_id,),
+            )
+            sensor_ids = [row["sensor_id"] for row in cursor.fetchall()]
+
+            for table_name in (
+                "aqi_readings",
+                "camera_readings",
+                "distance_readings",
+                "ldr_readings",
+            ):
+                self._delete_rows_by_ids(cursor, table_name, "sensor_id", sensor_ids)
+
+            self._delete_rows_by_ids(cursor, "sensors_per_bar", "sensor_id", sensor_ids)
+
+            cursor.execute(
+                """
+                SELECT sensor_request_id
+                FROM sensor_add_requests
+                WHERE bar_id = %s
+                """,
+                (bar_id,),
+            )
+            sensor_request_ids = [
+                row["sensor_request_id"] for row in cursor.fetchall()
+            ]
+            self._delete_rows_by_ids(
+                cursor,
+                "sensor_add_request_items",
+                "sensor_request_id",
+                sensor_request_ids,
+            )
+
+            cursor.execute("DELETE FROM sensor_add_requests WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM users_access_bar WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM bars_in_district WHERE bar_id = %s", (bar_id,))
+
+            if self._table_exists(cursor, "licenses_per_bar") and self._column_exists(cursor, "licenses_per_bar", "bar_id"):
+                cursor.execute("DELETE FROM licenses_per_bar WHERE bar_id = %s", (bar_id,))
+
+            if self._table_exists(cursor, "licenses") and self._column_exists(cursor, "licenses", "bar_id"):
+                cursor.execute("DELETE FROM licenses WHERE bar_id = %s", (bar_id,))
+
+            cursor.execute("DELETE FROM bar_transfer_requests WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM bar_update_requests WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM bar_ownership_history WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM sensors_per_bar WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM sensors WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM bars WHERE bar_id = %s", (bar_id,))
+
+            if cursor.rowcount == 0:
+                conn.rollback()
+                return False
+
+            cursor.execute(
+                """
+                UPDATE bar_delete_requests
+                SET status = 'approved',
+                    reviewed_at = NOW(),
+                    reviewed_by = %s
+                WHERE delete_id = %s
+                """,
+                (reviewed_by, delete_id),
+            )
+
+            cursor.execute(
+                """
+                SELECT 1
+                FROM bar_ownership_history
+                WHERE LOWER(email) = LOWER(%s)
+                  AND is_owned = 1
+                  AND end_date IS NULL
+                LIMIT 1
+                """,
+                (owner_email,),
+            )
+            if not cursor.fetchone():
+                cursor.execute(
+                    """
+                    UPDATE users
+                    SET role = 'customer'
+                    WHERE LOWER(email) = LOWER(%s)
+                    """,
+                    (owner_email,),
+                )
+
+            conn.commit()
+            return True
+
+        except Error as e:
+            print(f"Database error while approving delete request: {e}")
+            if conn:
+                conn.rollback()
+            return False
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def reject_delete_request(self, delete_id, reviewed_by):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                UPDATE bar_delete_requests dr
+                SET dr.status = 'rejected',
+                    dr.reviewed_at = NOW(),
+                    dr.reviewed_by = %s
+                WHERE dr.delete_id = %s
+                  AND dr.status = 'pending'
+                  AND dr.district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                """,
+                (reviewed_by, delete_id, reviewed_by),
+            )
+
+            conn.commit()
+            return cursor.rowcount > 0
+
+        except Error as e:
+            print(f"Database error while rejecting delete request: {e}")
             return False
 
         finally:
