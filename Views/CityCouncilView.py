@@ -29,6 +29,8 @@ def _bar_status(occupancy: int, aqi: int) -> str:
 
 
 class CityCouncilView(BaseView):
+    auto_refresh_interval_ms = 30_000
+
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
@@ -763,7 +765,12 @@ class CityCouncilView(BaseView):
         self.update_inbox_badge()
 
     def on_hide(self):
+        super().on_hide()
         self._unbind_scroll()
+
+    def auto_refresh(self) -> None:
+        self.reload_bars()
+        self.update_inbox_badge()
 
     def _on_all_time_report(self):
         self.controller.nav.route("ReportAll")

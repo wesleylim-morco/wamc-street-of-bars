@@ -14,6 +14,8 @@ ctk.set_default_color_theme("blue")
 
 
 class PoliceOfficerView(BaseView):
+    auto_refresh_interval_ms = 30_000
+
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
@@ -158,7 +160,17 @@ class PoliceOfficerView(BaseView):
         self._bind_scroll()
 
     def on_hide(self):
+        super().on_hide()
         self._unbind_scroll()
+
+    def auto_refresh(self) -> None:
+        if self._scroll_canvas is None:
+            return
+        for widget in self.content_frame.winfo_children():
+            widget.destroy()
+        self._all_cameras = self.controller.get_police_all_cameras()
+        self.build_dashboard()
+        self.update_district_badge()
 
     def build_dashboard(self):
         self._build_stats_row()
@@ -904,8 +916,7 @@ class PoliceOfficerView(BaseView):
                             frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                             self.camera_latest_frame = frame
 
-            except Exception as e:
-                print("Camera stream error:", e)
+            except Exception:
                 set_status("Camera connection failed")
                 self.camera_running = False
 

@@ -13,8 +13,8 @@ class AccountView(tk.Frame):
         self.build_background()
         self.build_main_area()
 
-        self.hide_password_image = ImageTk.PhotoImage(Image.open("Images/hide_password.png").resize((24, 24)))
-        self.show_password_image = ImageTk.PhotoImage(Image.open("Images/show_password.png").resize((24, 24)))
+        self.hide_password_image = ctk.CTkImage(light_image=Image.open("Images/hide_password.png"), size=(24, 24))
+        self.show_password_image = ctk.CTkImage(light_image=Image.open("Images/show_password.png"), size=(24, 24))
 
     def build_background(self):
         # Canvas fills the whole frame for drawing blobs + letters

@@ -32,7 +32,7 @@ OCCUPANCY_PCT = {
 
 
 class CustomerView(BaseView):
-    
+    auto_refresh_interval_ms = 30_000
 
     def _t(self, key: str, default: str = "") -> str:
         try:
@@ -219,7 +219,11 @@ class CustomerView(BaseView):
         self._bind_scroll()
 
     def on_hide(self):
+        super().on_hide()
         self._unbind_scroll()
+
+    def auto_refresh(self) -> None:
+        self.reload_bars()
 
     # ─────────────────────────────────────────────
     # Sidebar (right)

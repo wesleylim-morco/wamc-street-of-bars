@@ -7,9 +7,13 @@ ctk.set_default_color_theme("blue")
 
 
 class BaseView(tk.Frame):
+    auto_refresh_interval_ms: int | None = None
+
     def __init__(self, parent, controller):
         super().__init__(parent)
         self.controller = controller
+        self._auto_refresh_job = None
+        self._auto_refresh_active = False
 
         self.build_main_frame()
         self.build_header()
@@ -271,6 +275,7 @@ class BaseView(tk.Frame):
     def _on_inbox_click(self):
         from Views.MessageView import MessageView
 
+        self.stop_auto_refresh()
         self.clear_main()
 
         self.main_container.grid_rowconfigure(0, weight=1)
@@ -312,10 +317,11 @@ class BaseView(tk.Frame):
         self.update_language_buttons()
         self.update_inbox_badge()
         self.reload_view()
+        self.start_auto_refresh()
 
     def on_hide(self):
         """Called by NavigationController before switching away."""
-        pass
+        self.stop_auto_refresh()
 
     def set_language(self, lang: str) -> None:
         if hasattr(self, "on_show"):
@@ -333,6 +339,47 @@ class BaseView(tk.Frame):
     def reload_view(self) -> None:
         return
 
+    def auto_refresh(self) -> None:
+        self.reload_view()
+
+    def start_auto_refresh(self) -> None:
+        interval = self.auto_refresh_interval_ms
+        if not interval:
+            return
+
+        self.stop_auto_refresh()
+        self._auto_refresh_active = True
+        self._auto_refresh_job = self.after(interval, self._auto_refresh_tick)
+
+    def stop_auto_refresh(self) -> None:
+        self._auto_refresh_active = False
+        if not self._auto_refresh_job:
+            return
+
+        try:
+            self.after_cancel(self._auto_refresh_job)
+        except Exception:
+            pass
+        self._auto_refresh_job = None
+
+    def _auto_refresh_tick(self) -> None:
+        self._auto_refresh_job = None
+        if not self._auto_refresh_active:
+            return
+
+        try:
+            if self.winfo_ismapped():
+                self.auto_refresh()
+        except Exception as e:
+            print(f"Auto-refresh failed for {type(self).__name__}: {e}")
+
+        if self._auto_refresh_active and self.auto_refresh_interval_ms:
+            self._auto_refresh_job = self.after(
+                self.auto_refresh_interval_ms,
+                self._auto_refresh_tick,
+            )
+
     def logout(self):
+        self.stop_auto_refresh()
         self.controller.model.user_model.current_user = None
         self.controller.nav.route("Login")
