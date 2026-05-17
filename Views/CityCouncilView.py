@@ -6,6 +6,7 @@ from Views.RequestsView import RequestsView
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
+
 # Thresholds
 def _occupancy_color(pct: int) -> str:
     if pct < 20:
@@ -17,7 +18,6 @@ def _occupancy_color(pct: int) -> str:
     if pct < 80:
         return "#fb923c"
     return "#ef4444"
-
 
 
 def _bar_status(occupancy: int, aqi: int) -> str:
@@ -34,37 +34,167 @@ class CityCouncilView(BaseView):
 
         print("City Council Loaded")
 
-        self.sub_role_label.config(text="Smart City")
-        self.role_label.config(text="City Council")
+        self.sub_role_label.config(text=self._t("sub_role", default="Smart City"))
+        self.role_label.config(text=self._t("role", default="City Council"))
         self.subtitle_label.config(
-            text="Monitor occupancy and lighting levels across all registered venues"
+            text=self._t(
+                "subtitle",
+                default="Monitor occupancy and lighting levels across all registered venues",
+            )
         )
 
-        # Must be set before _add_report_buttons so the badge label can reference it
+        # Badge must exist before _add_report_buttons because the inbox button uses it.
         self._badge_var = tk.StringVar(value="")
 
-        self._add_report_buttons()
-
-        self.active_tab = "All Bars"
         self._bars_cache: list[dict] = []
+        self.active_tab = "all"
+
+        self._add_report_buttons()
+        self._rebuild_after_inbox()
+
+    # --------------------------------------------------
+    # Translation helpers
+    # --------------------------------------------------
+    def _t(self, key: str, default: str = "") -> str:
+        return self.controller.t("city_council", key, default=default)
+
+    def set_language(self, lang: str) -> None:
+        if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
+            self.welcome_text.config(text=self.controller.get_current_user())
+
+        self.sub_role_label.config(text=self._t("sub_role", default="Smart City"))
+        self.role_label.config(text=self._t("role", default="City Council"))
+        self.subtitle_label.config(
+            text=self._t(
+                "subtitle",
+                default="Monitor occupancy and lighting levels across all registered venues",
+            )
+        )
+
+        if hasattr(self, "incoming_requests_button"):
+            self.incoming_requests_button.configure(
+                text=self._t("incoming_requests", default="Incoming Requests")
+            )
+        if hasattr(self, "all_time_report_button"):
+            self.all_time_report_button.configure(
+                text=self._t("all_time_report", default="📋  All-Time Report")
+            )
+        if hasattr(self, "weekly_report_button"):
+            self.weekly_report_button.configure(
+                text=self._t("weekly_report", default="📊  Weekly Report")
+            )
+        if hasattr(self, "inbox_button"):
+            self.inbox_button.configure(text=self._t("inbox", default="✉  Inbox"))
+        if hasattr(self, "logout_button"):
+            self.logout_button.configure(text=self._t("logout", default="Logout"))
 
         self._rebuild_after_inbox()
 
+    # --------------------------------------------------
+    # Top buttons: requests + reports + inbox + logout
+    # --------------------------------------------------
     def _add_report_buttons(self):
-        right_frame = self.map_button.master
+        # Version A used map_button.master. Version B used button_left_frame.
+        # Prefer the right header area if available so Inbox/Logout layout stays intact.
+        if hasattr(self, "map_button") and self.map_button.winfo_exists():
+            button_frame = self.map_button.master
+            for widget in button_frame.winfo_children():
+                widget.destroy()
 
-        for widget in right_frame.winfo_children():
-            widget.destroy()
+            for col in range(5):
+                button_frame.grid_columnconfigure(col, weight=0)
 
-        right_frame.grid_columnconfigure(0, weight=0)
-        right_frame.grid_columnconfigure(1, weight=0)
-        right_frame.grid_columnconfigure(2, weight=0)
-        right_frame.grid_columnconfigure(3, weight=0)
-        right_frame.grid_columnconfigure(4, weight=0)
+            self.incoming_requests_button = ctk.CTkButton(
+                button_frame,
+                text=self._t("incoming_requests", default="Incoming Requests"),
+                fg_color="#f59e0b",
+                hover_color="#d97706",
+                text_color="white",
+                corner_radius=12,
+                height=36,
+                font=("Helvetica", 12),
+                command=self.open_requests_popup,
+            )
+            self.incoming_requests_button.grid(row=0, column=0, padx=(0, 8), pady=10)
 
-        ctk.CTkButton(
-            right_frame,
-            text="Incoming Requests",
+            self.all_time_report_button = ctk.CTkButton(
+                button_frame,
+                text=self._t("all_time_report", default="📋  All-Time Report"),
+                fg_color="#22c55e",
+                hover_color="#16a34a",
+                text_color="white",
+                corner_radius=12,
+                height=36,
+                font=("Helvetica", 12),
+                command=self._on_all_time_report,
+            )
+            self.all_time_report_button.grid(row=0, column=1, padx=(0, 8), pady=10)
+
+            self.weekly_report_button = ctk.CTkButton(
+                button_frame,
+                text=self._t("weekly_report", default="📊  Weekly Report"),
+                fg_color="#22c55e",
+                hover_color="#16a34a",
+                text_color="white",
+                corner_radius=12,
+                height=36,
+                font=("Helvetica", 12),
+                command=self._on_weekly_report,
+            )
+            self.weekly_report_button.grid(row=0, column=2, padx=(0, 8), pady=10)
+
+            inbox_container = tk.Frame(button_frame, bg="#4da6ff")
+            inbox_container.grid(row=0, column=3, padx=(0, 8), pady=10)
+
+            self.inbox_button = ctk.CTkButton(
+                inbox_container,
+                text=self._t("inbox", default="✉  Inbox"),
+                fg_color="#1e88e5",
+                hover_color="#1669c1",
+                text_color="white",
+                corner_radius=12,
+                height=36,
+                border_width=1,
+                border_color="#90caf9",
+                font=("Helvetica", 12),
+                command=self._on_inbox_click,
+            )
+            self.inbox_button.pack()
+
+            self._badge_label = tk.Label(
+                inbox_container,
+                textvariable=self._badge_var,
+                fg="white",
+                bg="#e74c3c",
+                font=("Helvetica", 8, "bold"),
+                padx=4,
+                pady=0,
+            )
+            self._badge_label.place_forget()
+
+            self.logout_button = ctk.CTkButton(
+                button_frame,
+                text=self._t("logout", default="Logout"),
+                fg_color="#e74c3c",
+                hover_color="#c0392b",
+                text_color="white",
+                corner_radius=12,
+                height=36,
+                border_width=1,
+                border_color="#ec7063",
+                font=("Helvetica", 12),
+                command=self.logout,
+            )
+            self.logout_button.grid(row=0, column=4, padx=(8, 0), pady=10, sticky="e")
+            return
+
+        # Fallback for layouts that only expose button_left_frame.
+        report_frame = tk.Frame(self.button_left_frame, bg="#4da6ff")
+        report_frame.pack(side="left", padx=(0, 8))
+
+        self.incoming_requests_button = ctk.CTkButton(
+            report_frame,
+            text=self._t("incoming_requests", default="Incoming Requests"),
             fg_color="#f59e0b",
             hover_color="#d97706",
             text_color="white",
@@ -72,11 +202,12 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self.open_requests_popup,
-        ).grid(row=0, column=0, padx=(0, 8), pady=10)
+        )
+        self.incoming_requests_button.pack(side="left", padx=(0, 8), pady=10)
 
-        ctk.CTkButton(
-            right_frame,
-            text="📋  All-Time Report",
+        self.all_time_report_button = ctk.CTkButton(
+            report_frame,
+            text=self._t("all_time_report", default="📋  All-Time Report"),
             fg_color="#22c55e",
             hover_color="#16a34a",
             text_color="white",
@@ -84,11 +215,12 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self._on_all_time_report,
-        ).grid(row=0, column=1, padx=(0, 8), pady=10)
+        )
+        self.all_time_report_button.pack(side="left", padx=(0, 8), pady=10)
 
-        ctk.CTkButton(
-            right_frame,
-            text="📊  Weekly Report",
+        self.weekly_report_button = ctk.CTkButton(
+            report_frame,
+            text=self._t("weekly_report", default="📊  Weekly Report"),
             fg_color="#22c55e",
             hover_color="#16a34a",
             text_color="white",
@@ -96,57 +228,11 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self._on_weekly_report,
-        ).grid(row=0, column=2, padx=(0, 8), pady=10)
-
-        # Inbox button with unread badge — fixed to column 3 (was clashing with Weekly Report at column 2)
-        inbox_container = tk.Frame(right_frame, bg="#4da6ff")
-        inbox_container.grid(row=0, column=3, padx=(0, 8), pady=10)
-
-        self.inbox_button = ctk.CTkButton(
-            inbox_container,
-            text="✉  Inbox",
-            fg_color="#1e88e5",
-            hover_color="#1669c1",
-            text_color="white",
-            corner_radius=12,
-            height=36,
-            border_width=1,
-            border_color="#90caf9",
-            font=("Helvetica", 12),
-            command=self._on_inbox_click
         )
-        self.inbox_button.pack()
-
-        self._badge_label = tk.Label(
-            inbox_container,
-            textvariable=self._badge_var,
-            fg="white",
-            bg="#e74c3c",
-            font=("Helvetica", 8, "bold"),
-            padx=4,
-            pady=0
-        )
-        self._badge_label.place_forget()
-
-        self.logout_button = ctk.CTkButton(
-            right_frame,
-            text="Logout",
-            fg_color="#e74c3c",
-            hover_color="#c0392b",
-            text_color="white",
-            corner_radius=12,
-            height=36,
-            border_width=1,
-            border_color="#ec7063",
-            font=("Helvetica", 12),
-            command=self.logout
-        )
-        self.logout_button.grid(row=0, column=4, padx=(8, 0), pady=10, sticky="e")
+        self.weekly_report_button.pack(side="left", padx=(0, 8), pady=10)
 
     # --------------------------------------------------
-    # Override: fully rebuild dashboard after returning
-    # from inbox, so _stat_labels always points to fresh
-    # widgets (clear_main() destroys the old ones)
+    # Full rebuild after inbox/language changes
     # --------------------------------------------------
     def _rebuild_after_inbox(self):
         self.clear_main()
@@ -157,6 +243,7 @@ class CityCouncilView(BaseView):
         self.main_container.grid_columnconfigure(1, weight=1)
 
         self._stat_labels = {}
+        self._stat_title_labels = {}
         self._build_stats_row()
         self._build_sidebar()
         self._build_content_area()
@@ -166,117 +253,77 @@ class CityCouncilView(BaseView):
 
     def _build_stats_row(self):
         stats_row = tk.Frame(self.main_container, bg="#f0f4f8")
-        stats_row.grid(
-            row=0,
-            column=0,
-            columnspan=2,
-            sticky="ew",
-            pady=(0, 16)
-        )
+        stats_row.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 16))
 
-        stats_row.columnconfigure(0, weight=1)
-        stats_row.columnconfigure(1, weight=1)
-        stats_row.columnconfigure(2, weight=1)
+        for i in range(3):
+            stats_row.columnconfigure(i, weight=1)
 
         self._stat_labels: dict[str, tk.Label] = {}
+        self._stat_title_labels: dict[str, tk.Label] = {}
 
-        for i, (title, key, color) in enumerate([
-            ("Total Bars", "total", "#4a5568"),
-            ("Alerts", "alerts", "#ef4444"),
-            ("Warnings", "warnings", "#fbbf24"),
+        for i, (title_key, key, color, default_label) in enumerate([
+            ("total_bars_card", "total", "#4a5568", "Total Bars"),
+            ("alerts_card", "alerts", "#ef4444", "Alerts"),
+            ("warnings_card", "warnings", "#fbbf24", "Warnings"),
         ]):
             card = ctk.CTkFrame(
                 stats_row,
                 fg_color="white",
                 corner_radius=12,
                 border_width=1,
-                border_color="#e2e8f0"
+                border_color="#e2e8f0",
             )
-            card.grid(
-                row=0,
-                column=i,
-                sticky="nsew",
-                padx=(0 if i == 0 else 12, 0)
-            )
+            card.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 12, 0))
 
-            tk.Label(
+            title_lbl = tk.Label(
                 card,
-                text=title,
+                text=self._t(title_key, default=default_label),
                 fg="#a0aec0",
                 bg="white",
-                font=("Helvetica", 11)
-            ).pack(pady=(16, 2))
+                font=("Helvetica", 11),
+            )
+            title_lbl.pack(pady=(16, 2))
 
             lbl = tk.Label(
                 card,
                 text="—",
                 fg=color,
                 bg="white",
-                font=("Helvetica", 28, "bold")
+                font=("Helvetica", 28, "bold"),
             )
             lbl.pack(pady=(0, 16))
 
+            self._stat_title_labels[key] = title_lbl
             self._stat_labels[key] = lbl
 
     def _build_sidebar(self):
-        self.info_box = tk.Frame(
-            self.main_container,
-            bg="white",
-            relief="solid",
-            borderwidth=1,
-        )
-
-        self.info_box.grid(
-            row=1,
-            column=1,
-            sticky="nsew"
-        )
-
+        self.info_box = tk.Frame(self.main_container, bg="white", relief="solid", borderwidth=1)
+        self.info_box.grid(row=1, column=1, sticky="nsew")
         self.info_box.grid_rowconfigure(0, weight=1)
         self.info_box.grid_columnconfigure(0, weight=1)
 
-        # Scroll canvas
-        sidebar_canvas = tk.Canvas(
-            self.info_box,
-            bg="white",
-            highlightthickness=0
-        )
+        sidebar_canvas = tk.Canvas(self.info_box, bg="white", highlightthickness=0)
         sidebar_canvas.grid(row=0, column=0, sticky="nsew")
 
-        sidebar_scroll = tk.Scrollbar(
-            self.info_box,
-            orient="vertical",
-            command=sidebar_canvas.yview
-        )
+        sidebar_scroll = tk.Scrollbar(self.info_box, orient="vertical", command=sidebar_canvas.yview)
         sidebar_scroll.grid(row=0, column=1, sticky="ns")
-
         sidebar_canvas.configure(yscrollcommand=sidebar_scroll.set)
 
         content = tk.Frame(sidebar_canvas, bg="white")
+        sidebar_window = sidebar_canvas.create_window((0, 0), window=content, anchor="nw")
 
-        sidebar_window = sidebar_canvas.create_window(
-            (0, 0),
-            window=content,
-            anchor="nw"
-        )
-
-        def on_sidebar_configure(event):
-            sidebar_canvas.configure(
-                scrollregion=sidebar_canvas.bbox("all")
-            )
+        def on_sidebar_configure(_event):
+            sidebar_canvas.configure(scrollregion=sidebar_canvas.bbox("all"))
 
         def on_sidebar_canvas(event):
-            sidebar_canvas.itemconfig(
-                sidebar_window,
-                width=event.width
-            )
+            sidebar_canvas.itemconfig(sidebar_window, width=event.width)
 
         content.bind("<Configure>", on_sidebar_configure)
         sidebar_canvas.bind("<Configure>", on_sidebar_canvas)
 
         tk.Label(
             content,
-            text="Signals & Thresholds",
+            text=self._t("signals_thresholds", default="Signals & Thresholds"),
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 13, "bold"),
@@ -287,18 +334,26 @@ class CityCouncilView(BaseView):
 
         tk.Label(
             occ_wrap,
-            text="👥  Occupancy",
+            text=self._t("occupancy_title", default="👥  Occupancy"),
             fg="#2d3748",
             bg="white",
-            font=("Helvetica", 11, "bold")
+            font=("Helvetica", 11, "bold"),
         ).pack(anchor="w", pady=(0, 4))
 
-        for color, label, rng in [
-            ("#10b981", "Empty", "0–20%"),
-            ("#34d399", "Quiet", "20–40%"),
-            ("#fbbf24", "Moderate", "40–60%"),
-            ("#fb923c", "Busy", "60–80%"),
-            ("#ef4444", "Packed", "80–100%"),
+        range_defaults = {
+            "range_empty": "0–20%",
+            "range_quiet": "20–40%",
+            "range_moderate": "40–60%",
+            "range_busy": "60–80%",
+            "range_packed": "80–100%",
+        }
+
+        for color, label_key, label_default, rng_key in [
+            ("#10b981", "empty_label", "Empty", "range_empty"),
+            ("#34d399", "quiet_label", "Quiet", "range_quiet"),
+            ("#fbbf24", "moderate_label", "Moderate", "range_moderate"),
+            ("#fb923c", "busy_label", "Busy", "range_busy"),
+            ("#ef4444", "packed_label", "Packed", "range_packed"),
         ]:
             row = tk.Frame(occ_wrap, bg="white")
             row.pack(fill="x", pady=1)
@@ -309,18 +364,18 @@ class CityCouncilView(BaseView):
 
             tk.Label(
                 row,
-                text=label,
+                text=self._t(label_key, default=label_default),
                 fg="#2d3748",
                 bg="white",
-                font=("Helvetica", 10, "bold")
+                font=("Helvetica", 10, "bold"),
             ).pack(side="left")
 
             tk.Label(
                 row,
-                text=rng,
+                text=self._t(rng_key, default=range_defaults[rng_key]),
                 fg="#a0aec0",
                 bg="white",
-                font=("Helvetica", 10)
+                font=("Helvetica", 10),
             ).pack(side="right")
 
             tk.Frame(occ_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
@@ -330,16 +385,22 @@ class CityCouncilView(BaseView):
 
         tk.Label(
             aq_wrap,
-            text="🌿  Air Quality (AQI)",
+            text=self._t("air_quality_chart_title", default="🌿  Air Quality (AQI)"),
             fg="#2d3748",
             bg="white",
-            font=("Helvetica", 11, "bold")
+            font=("Helvetica", 11, "bold"),
         ).pack(anchor="w", pady=(0, 4))
 
-        for color, label, rng in [
-            ("#bbf7d0", "Good", "≤ 50"),
-            ("#fef08a", "Moderate", "51–100"),
-            ("#fecaca", "Poor", "> 100"),
+        aq_range_defaults = {
+            "aq_range_good": "≤ 50",
+            "aq_range_moderate": "51–100",
+            "aq_range_poor": "> 100",
+        }
+
+        for color, label_key, label_default, rng_key in [
+            ("#bbf7d0", "good_label", "Good", "aq_range_good"),
+            ("#fef08a", "moderate_label", "Moderate", "aq_range_moderate"),
+            ("#fecaca", "poor_label", "Poor", "aq_range_poor"),
         ]:
             row = tk.Frame(aq_wrap, bg="white")
             row.pack(fill="x", pady=1)
@@ -350,18 +411,18 @@ class CityCouncilView(BaseView):
 
             tk.Label(
                 row,
-                text=label,
+                text=self._t(label_key, default=label_default),
                 fg="#2d3748",
                 bg="white",
-                font=("Helvetica", 10, "bold")
+                font=("Helvetica", 10, "bold"),
             ).pack(side="left")
 
             tk.Label(
                 row,
-                text=rng,
+                text=self._t(rng_key, default=aq_range_defaults[rng_key]),
                 fg="#a0aec0",
                 bg="white",
-                font=("Helvetica", 10)
+                font=("Helvetica", 10),
             ).pack(side="right")
 
             tk.Frame(aq_wrap, bg="#e2e8f0", height=1).pack(fill="x", pady=(1, 0))
@@ -370,7 +431,7 @@ class CityCouncilView(BaseView):
 
         ctk.CTkButton(
             content,
-            text="🔄  Refresh Data",
+            text=self._t("refresh_data", default="🔄  Refresh Data"),
             fg_color="#4da6ff",
             hover_color="#3d96ef",
             text_color="white",
@@ -382,7 +443,6 @@ class CityCouncilView(BaseView):
 
     def _build_content_area(self):
         self.content_wrap = tk.Frame(self.main_container, bg="#f0f4f8")
-
         self.content_wrap.grid(row=1, column=0, sticky="nsew", padx=(0, 20))
         self.content_wrap.grid_rowconfigure(1, weight=1)
         self.content_wrap.grid_columnconfigure(0, weight=1)
@@ -394,17 +454,13 @@ class CityCouncilView(BaseView):
 
         self.scroll_bar = tk.Scrollbar(self.content_wrap, orient="vertical", command=self.canvas.yview)
         self.scroll_bar.grid(row=1, column=1, sticky="ns")
-
         self.canvas.configure(yscrollcommand=self.scroll_bar.set)
 
         self.cards_container = tk.Frame(self.canvas, bg="#f0f4f8")
-
         self.cards_window = self.canvas.create_window((0, 0), window=self.cards_container, anchor="nw")
 
         self.cards_container.bind("<Configure>", self._on_cards_configure)
-
         self.canvas.bind("<Configure>", self._on_canvas_configure)
-
         self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
     def _on_cards_configure(self, _e):
@@ -426,12 +482,15 @@ class CityCouncilView(BaseView):
 
         self._tab_btns: dict[str, ctk.CTkButton] = {}
 
-        for i, name in enumerate(("All Bars", "Alerts", "Warnings")):
-            active = name == self.active_tab
-
+        for i, (tab_key, label_key, default_label) in enumerate((
+            ("all", "all_bars", "All Bars"),
+            ("alerts", "alerts_tab", "Alerts"),
+            ("warnings", "warnings_tab", "Warnings"),
+        )):
+            active = tab_key == self.active_tab
             btn = ctk.CTkButton(
                 tab_row,
-                text=name,
+                text=self._t(label_key, default=default_label),
                 fg_color="#4da6ff" if active else "#f0f4f8",
                 text_color="white" if active else "#718096",
                 hover_color="#3d96ef",
@@ -441,11 +500,10 @@ class CityCouncilView(BaseView):
                 border_width=1,
                 border_color="#4da6ff" if active else "#cbd5e0",
                 font=("Helvetica", 11),
-                command=lambda n=name: self._on_tab_click(n),
+                command=lambda n=tab_key: self._on_tab_click(n),
             )
-
             btn.grid(row=0, column=i, padx=(0, 8), sticky="w")
-            self._tab_btns[name] = btn
+            self._tab_btns[tab_key] = btn
 
     def _on_tab_click(self, name: str):
         self.active_tab = name
@@ -480,12 +538,18 @@ class CityCouncilView(BaseView):
         }
 
         enriched: list[dict] = []
+        seen_ids = set()
+
         for b in raw:
-            sensor = self.controller.load_bar_sensor_data(b["id"])
+            bar_id = b.get("id")
+            if bar_id in seen_ids:
+                continue
+            seen_ids.add(bar_id)
+
+            sensor = self.controller.load_bar_sensor_data(bar_id)
             occupancy_label = (sensor.get("occupancy") or "empty").strip().lower()
             occupancy = occupancy_pct_map.get(occupancy_label, 0)
-            # aqi_value: lower is better (good ≤50, moderate ≤100, poor >100)
-            # light_level reused as aqi for the card display; keep field name as-is
+
             try:
                 light = int(sensor.get("aqi_value", 75))
             except (TypeError, ValueError):
@@ -513,17 +577,21 @@ class CityCouncilView(BaseView):
     def _refresh_tab_labels(self):
         alerts = sum(1 for b in self._bars_cache if b["status"] == "alert")
         warnings = sum(1 for b in self._bars_cache if b["status"] == "warning")
-        self._tab_btns["All Bars"].configure(text="All Bars")
-        self._tab_btns["Alerts"].configure(text=f"Alerts ({alerts})")
-        self._tab_btns["Warnings"].configure(text=f"Warnings ({warnings})")
+        self._tab_btns["all"].configure(text=self._t("all_bars", default="All Bars"))
+        self._tab_btns["alerts"].configure(
+            text=self._t("alerts_tab", default="Alerts") + f" ({alerts})"
+        )
+        self._tab_btns["warnings"].configure(
+            text=self._t("warnings_tab", default="Warnings") + f" ({warnings})"
+        )
 
     def _render_cards(self):
         for w in self.cards_container.winfo_children():
             w.destroy()
 
-        if self.active_tab == "Alerts":
+        if self.active_tab == "alerts":
             bars = [b for b in self._bars_cache if b["status"] == "alert"]
-        elif self.active_tab == "Warnings":
+        elif self.active_tab == "warnings":
             bars = [b for b in self._bars_cache if b["status"] == "warning"]
         else:
             bars = self._bars_cache
@@ -531,10 +599,10 @@ class CityCouncilView(BaseView):
         if not bars:
             tk.Label(
                 self.cards_container,
-                text="No bars to display for this filter.",
+                text=self._t("no_bars_filtered", default="No bars to display for this filter."),
                 fg="#718096",
                 bg="#f0f4f8",
-                font=("Helvetica", 11)
+                font=("Helvetica", 11),
             ).pack(anchor="w", pady=(20, 0))
             return
 
@@ -548,15 +616,14 @@ class CityCouncilView(BaseView):
     def _build_bar_card(self, bar: dict, row: int, col: int):
         occupancy: int = bar["occupancy"]
         status: str = bar["status"]
-
-        aqi: int = bar["light_level"]   # holds aqi_value from real sensor data
+        aqi: int = bar["light_level"]
 
         badge_cfg = {
-            "alert": ("🚨  ALERT", "#c53030", "#fed7d7"),
-            "warning": ("⚠️  WARNING", "#d69e2e", "#fef3c7"),
-            "normal": ("✔  NORMAL", "#276749", "#c6f6d5"),
+            "alert": (self._t("status_alert", default="🚨  ALERT"), "#c53030", "#fed7d7"),
+            "warning": (self._t("status_warning", default="⚠️  WARNING"), "#d69e2e", "#fef3c7"),
+            "normal": (self._t("status_normal", default="✔  NORMAL"), "#276749", "#c6f6d5"),
         }
-        badge_text, badge_fg, badge_bg = badge_cfg[status]
+        badge_text, badge_fg, badge_bg = badge_cfg.get(status, badge_cfg["normal"])
         occ_pct = min(occupancy, 100) / 100
         aqi_pct = min(aqi, 200) / 200
 
@@ -565,19 +632,21 @@ class CityCouncilView(BaseView):
             fg_color="white",
             corner_radius=14,
             border_width=1,
-            border_color="#e2e8f0"
+            border_color="#e2e8f0",
         )
         card.grid(row=row, column=col, sticky="nsew", padx=(0 if col == 0 else 10, 0), pady=(0, 12))
 
         header = tk.Frame(card, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 3))
+
         tk.Label(
             header,
             text=bar["name"],
             fg="#2d3748",
             bg="white",
-            font=("Helvetica", 13, "bold")
+            font=("Helvetica", 13, "bold"),
         ).pack(side="left")
+
         tk.Label(
             header,
             text=badge_text,
@@ -585,7 +654,7 @@ class CityCouncilView(BaseView):
             bg=badge_bg,
             font=("Helvetica", 10),
             padx=8,
-            pady=3
+            pady=3,
         ).pack(side="right")
 
         tk.Label(
@@ -593,24 +662,24 @@ class CityCouncilView(BaseView):
             text=f"{bar.get('address', '')} · {bar.get('district', '')}",
             fg="#a0aec0",
             bg="white",
-            font=("Helvetica", 10)
+            font=("Helvetica", 10),
         ).pack(anchor="w", padx=20, pady=(0, 12))
 
         occ_hdr = tk.Frame(card, bg="white")
         occ_hdr.pack(fill="x", padx=20)
         tk.Label(
             occ_hdr,
-            text="👥  Occupancy",
+            text=self._t("occupancy_title", default="👥  Occupancy"),
             fg="#2d3748",
             bg="white",
-            font=("Helvetica", 11, "bold")
+            font=("Helvetica", 11, "bold"),
         ).pack(side="left")
         tk.Label(
             occ_hdr,
             text=f"{occupancy}%",
             fg="#a0aec0",
             bg="white",
-            font=("Helvetica", 10)
+            font=("Helvetica", 10),
         ).pack(side="right")
 
         occ_bg = tk.Frame(card, bg="#e2e8f0", height=6)
@@ -620,38 +689,41 @@ class CityCouncilView(BaseView):
 
         tk.Label(
             card,
-            text="Popular time" if occupancy >= 50 else "Relaxed atmosphere",
+            text=(
+                self._t("crowd_desc_busy", default="Popular time")
+                if occupancy >= 50
+                else self._t("crowd_desc_quiet", default="Relaxed atmosphere")
+            ),
             fg="#a0aec0",
             bg="white",
-            font=("Helvetica", 10)
+            font=("Helvetica", 10),
         ).pack(anchor="w", padx=20, pady=(0, 10))
 
-        # Air Quality row
         if aqi <= 50:
             aqi_color = "#38a169"
-            aqi_note = "Good"
+            aqi_note = self._t("aq_good", default="Good")
         elif aqi <= 100:
             aqi_color = "#d69e2e"
-            aqi_note = "Moderate"
+            aqi_note = self._t("aq_moderate", default="Moderate")
         else:
             aqi_color = "#e53e3e"
-            aqi_note = "Poor"
+            aqi_note = self._t("aq_poor", default="Poor")
 
         aq_hdr = tk.Frame(card, bg="white")
         aq_hdr.pack(fill="x", padx=20)
         tk.Label(
             aq_hdr,
-            text="🌿  Air Quality",
+            text=self._t("aq_section_title", default="🌿  Air Quality"),
             fg="#2d3748",
             bg="white",
-            font=("Helvetica", 11, "bold")
+            font=("Helvetica", 11, "bold"),
         ).pack(side="left")
         tk.Label(
             aq_hdr,
             text=f"{aqi} AQI  ({aqi_note})",
             fg="#a0aec0",
             bg="white",
-            font=("Helvetica", 10)
+            font=("Helvetica", 10),
         ).pack(side="right")
 
         aq_bg = tk.Frame(card, bg="#e2e8f0", height=6)
@@ -663,16 +735,21 @@ class CityCouncilView(BaseView):
 
         tk.Label(
             card,
-            text=f"Status: {status.title()} • Just now",
+            text=(
+                f"{self._t('status_prefix', default='Status:')} "
+                f"{self._t(f'status_{status}', default=status.title())} • "
+                f"{self._t('just_now', default='Just now')}"
+            ),
             fg="#a0aec0",
             bg="white",
-            font=("Helvetica", 10)
+            font=("Helvetica", 10),
         ).pack(anchor="w", padx=20, pady=(0, 14))
 
     def on_show(self):
         super().on_show()
         self.update_district_badge()
         self.reload_bars()
+        self.update_inbox_badge()
 
     def _on_all_time_report(self):
         self.controller.nav.route("ReportAll")

@@ -32,14 +32,22 @@ OCCUPANCY_PCT = {
 
 
 class CustomerView(BaseView):
-    def __init__(self, parent, controller):
+    
+
+    def _t(self, key: str, default: str = "") -> str:
+        try:
+            return self.controller.t("customer", key, default=default)
+        except Exception:
+            return default
+
+def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
         print("Customer Loaded")
 
-        self.sub_role_label.config(text="Discover")
-        self.role_label.config(text="Bars")
-        self.subtitle_label.config(text="Live traffic and air quality data to plan your perfect evening")
+        self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
+        self.role_label.config(text=self._t("role", default="Bars"))
+        self.subtitle_label.config(text=self._t("subtitle", default="Live traffic and air quality data to plan your perfect evening"))
 
         # customers have no messaging
         self.hide_inbox_button()
@@ -58,6 +66,21 @@ class CustomerView(BaseView):
         self.build_side_bar()
         self.build_scroll_area()
         self.reload_bars()
+
+    def set_language(self, lang: str) -> None:
+        try:
+            self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
+            self.role_label.config(text=self._t("role", default="Bars"))
+            self.subtitle_label.config(
+                text=self._t(
+                    "subtitle",
+                    default="Live traffic and air quality data to plan your perfect evening"
+                )
+            )
+        except Exception:
+            pass
+
+
 
     # ─────────────────────────────────────────────
     # Scroll area (left)

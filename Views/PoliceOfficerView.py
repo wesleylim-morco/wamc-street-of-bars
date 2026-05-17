@@ -38,7 +38,15 @@ class PoliceOfficerView(BaseView):
         self.camera_thread = None
         self.camera_latest_frame = None
 
-    def _setup_scroll(self):
+    
+
+    def _t(self, key: str, default: str = "") -> str:
+        try:
+            return self.controller.t("police", key, default=default)
+        except Exception:
+            return default
+
+def _setup_scroll(self):
         for widget in self.main_container.winfo_children():
             widget.destroy()
 
@@ -238,7 +246,7 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(parent, bg="white")
         header.pack(fill="x", padx=16, pady=(14, 10))
 
-        tk.Label(header, text="Camera Frames", fg="#2d3748", bg="white",
+        tk.Label(header, text=self._t("camera_frames", default="Camera Frames"), fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
 
         filter_row = tk.Frame(parent, bg="white")
@@ -269,7 +277,7 @@ class PoliceOfficerView(BaseView):
 
         view_btn = ctk.CTkButton(
             filter_row,
-            text="View Details",
+            text=self._t("view_details", default="View Details"),
             fg_color="#f0f4f8",
             hover_color="#e2e8f0",
             text_color="#4a5568",
@@ -400,7 +408,7 @@ class PoliceOfficerView(BaseView):
 
         take_btn = ctk.CTkButton(
             info_row,
-            text="Take Picture",
+            text=self._t("take_picture", default="Take Picture"),
             fg_color="#378ADD" if is_active else "#a0aec0",
             hover_color="#2b6cb0" if is_active else "#a0aec0",
             text_color="white",
@@ -447,7 +455,7 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(parent, bg="white")
         header.pack(fill="x", padx=16, pady=(14, 10))
 
-        tk.Label(header, text="Recent Captures", fg="#2d3748", bg="white",
+        tk.Label(header, text=self._t("recent_captures_title", default="Recent Captures"), fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
 
         tk.Frame(parent, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 6))
@@ -496,7 +504,7 @@ class PoliceOfficerView(BaseView):
 
         preview_btn = ctk.CTkButton(
             inner,
-            text="Preview",
+            text=self._t("preview", default="Preview"),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -750,3 +758,10 @@ class PoliceOfficerView(BaseView):
             update_video()
 
         modal.protocol("WM_DELETE_WINDOW", close_modal)
+
+    def _translate_location(self, location: str) -> str:
+        if not location:
+            return ""
+        return self._t(f"location_{location.strip().lower()}", default=location)
+
+

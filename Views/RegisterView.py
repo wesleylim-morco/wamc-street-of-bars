@@ -15,21 +15,21 @@ class RegisterView(AccountView):
         self.confirmPwd_var = tk.StringVar()
         self.role_var = tk.StringVar(value="Select Role")
 
-        self.title_label.config(text="Register")
-        self.subtitle_label.config(text="Join us to discover the Best Bars")
+        self.title_label.config(text=self.controller.t("signup", "title", default="Register"))
+        self.subtitle_label.config(text=self.controller.t("signup", "subtitle", default="Join us to discover the Best Bars"))
 
         self.clear_inner()
 
         # Username
-        self._build_label("Username")
+        self.username_label = self._build_label(self.controller.t("signup", "username_label", default="Username"))
         self.username_entry = self._build_entry(self.username_var)
 
         # Email
-        self._build_label("Email")
+        self.email_label = self._build_label(self.controller.t("signup", "email_label", default="Email"))
         self.email_entry = self._build_entry(self.email_var)
 
         # Password row with toggle
-        self._build_label("Password")
+        self.password_label = self._build_label(self.controller.t("signup", "password_label", default="Password"))
         pwd_row = tk.Frame(self.inner_container, bg="white")
         pwd_row.pack(fill="x", pady=(0, 4))
 
@@ -63,15 +63,15 @@ class RegisterView(AccountView):
         self.toggle_button.pack(side="right")
 
         # Confirm Password
-        self._build_label("Confirm Password")
+        self.confirm_password_label = self._build_label(self.controller.t("signup", "confirm_password_label", default="Confirm Password"))
         self.confirm_password_entry = self._build_entry(self.confirmPwd_var, show="*")
 
         # Role dropdown
-        self._build_label("Role")
+        self.role_label = self._build_label(self.controller.t("signup", "role_label", default="Role"))
         self.role_choice = ctk.CTkOptionMenu(
             self.inner_container,
             variable=self.role_var,
-            values=["Customer", "Bar Owner", "City Council", "Police Officer"],
+            values=self.controller.get_section_strings("signup").get("role_options", ["Customer", "Bar Owner", "City Council", "Police Officer"]),
             fg_color="white",
             button_color="#4da6ff",
             button_hover_color="#3d96ef",
@@ -86,11 +86,11 @@ class RegisterView(AccountView):
         self.role_choice.pack(fill="x", pady=(0, 4))
 
         self.primaryButton.configure(
-            text="Create Account",
+            text=self.controller.t("signup", "primary_button", default="Create Account"),
             command=self.on_register
         )
         self.secondaryButton.configure(
-            text="Login",
+            text=self.controller.t("signup", "secondary_button", default="Login"),
             command=lambda: self.controller.nav.show("Login")
         )
 
@@ -102,3 +102,22 @@ class RegisterView(AccountView):
             self.confirmPwd_var.get(),
             self.role_var.get()
         )
+
+    def set_language(self, lang: str) -> None:
+        self.title_label.config(text=self.controller.t("signup", "title", default="Register"))
+        self.subtitle_label.config(text=self.controller.t("signup", "subtitle", default="Join us to discover the Best Bars"))
+        self.username_label.config(text=self.controller.t("signup", "username_label", default="Username"))
+        self.email_label.config(text=self.controller.t("signup", "email_label", default="Email"))
+        self.password_label.config(text=self.controller.t("signup", "password_label", default="Password"))
+        self.confirm_password_label.config(text=self.controller.t("signup", "confirm_password_label", default="Confirm Password"))
+        self.role_label.config(text=self.controller.t("signup", "role_label", default="Role"))
+        self.role_choice.configure(
+            values=self.controller.get_section_strings("signup").get("role_options", ["Customer", "Bar Owner", "City Council", "Police Officer"])
+        )
+        self.primaryButton.configure(text=self.controller.t("signup", "primary_button", default="Create Account"))
+        self.secondaryButton.configure(text=self.controller.t("signup", "secondary_button", default="Login"))
+        if hasattr(self, "update_language_buttons"):
+            self.update_language_buttons()
+
+    def on_show(self):
+        self.set_language(self.controller.lang)
