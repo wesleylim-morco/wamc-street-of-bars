@@ -23,10 +23,20 @@ class BarOwnerView(BaseView):
         self.camera_thread = None
         self.camera_latest_frame = None
 
-        self.sub_role_label.config(text="Smart Venue Dashboard")
-        self.role_label.config(text="Bar Owner")
+        self.sub_role_label.config(
+            text=self._t("sub_role", default="Smart Venue Dashboard", area="header")
+        )
+        self.role_label.config(text=self._t("role", default="Bar Owner", area="header"))
         self.subtitle_label.config(
             text="📡 Automatic monitoring from the sensor hub. Display-only dashboard."
+        )
+
+        self.subtitle_label.config(
+            text=self._t(
+                "subtitle",
+                default="Automatic monitoring from the sensor hub. Display-only dashboard.",
+                area="main",
+            )
         )
 
         self._scroll_canvas = None
@@ -170,7 +180,7 @@ class BarOwnerView(BaseView):
         if not bars_with_sensors:
             tk.Label(
                 self.main_container,
-                text="No bar assigned to your account yet.",
+                text=self._t("no_bar_assigned", default="No bar assigned to your account yet.", area="main"),
                 fg="#718096",
                 bg="#f0f4f8",
                 font=("Helvetica", 13)
@@ -187,12 +197,23 @@ class BarOwnerView(BaseView):
             self.role_label.config(text="Bar Owner — Multiple Bars")
             self.sub_role_label.config(text="Smart Venue Dashboard")
 
+        owner_role = self._t("role", default="Bar Owner", area="header")
+        dashboard_label = self._t("sub_role", default="Smart Venue Dashboard", area="header")
+        if len(bars_with_sensors) == 1:
+            bar = bars_with_sensors[0]["bar"]
+            self.role_label.config(text=f"{owner_role} - {bar['name']}")
+            self.sub_role_label.config(text=f"{dashboard_label} - {bar['district']}")
+        else:
+            multiple_bars = self._t("multiple_bars", default="Multiple Bars", area="main")
+            self.role_label.config(text=f"{owner_role} - {multiple_bars}")
+            self.sub_role_label.config(text=dashboard_label)
+
         actions_row = tk.Frame(self.main_container, bg="#f0f4f8")
         actions_row.pack(fill="x", pady=(0, 12))
 
         ctk.CTkButton(
             actions_row,
-            text="Requests",
+            text=self._t("requests_button", default="Requests", area="main"),
             fg_color="#4da6ff",
             hover_color="#3d96ef",
             text_color="white",
@@ -220,7 +241,11 @@ class BarOwnerView(BaseView):
 
             tk.Label(
                 bar_header,
-                text=f"📍 {bar['name']} — {bar['district']}",
+                text=self._t(
+                    "bar_header",
+                    default="{name} - {district}",
+                    area="main",
+                ).format(name=bar["name"], district=bar["district"]),
                 fg="#2d3748",
                 bg="#f0f4f8",
                 font=("Helvetica", 13, "bold")
@@ -237,7 +262,11 @@ class BarOwnerView(BaseView):
             if not sensor_data.get("has_sensors", True):
                 tk.Label(
                     self.main_container,
-                    text="⚠️  No sensors assigned to this bar yet. Please contact the system administrator.",
+                    text=self._t(
+                        "no_sensors_assigned",
+                        default="No sensors assigned to this bar yet. Please contact the system administrator.",
+                        area="main",
+                    ),
                     fg="#718096",
                     bg="#f0f4f8",
                     font=("Helvetica", 11)
@@ -281,13 +310,13 @@ class BarOwnerView(BaseView):
         card.grid(row=0, column=0, padx=(0, 8), sticky="nsew")
 
         tk.Label(
-            card, text="Ambient Light & Outdoor Lights",
+            card, text=self._t("light_title", default="Ambient Light & Outdoor Lights", area="main"),
             fg="#2d3748", bg="white",
             font=("Helvetica", 13, "bold")
         ).pack(anchor="w", padx=16, pady=(16, 2))
 
         tk.Label(
-            card, text="LDR sensor decides when facade lights turn on.",
+            card, text=self._t("light_desc", default="LDR sensor decides when facade lights turn on.", area="main"),
             fg="#a0aec0", bg="white", font=("Helvetica", 10)
         ).pack(anchor="w", padx=16, pady=(0, 12))
 
@@ -296,7 +325,7 @@ class BarOwnerView(BaseView):
 
         tk.Label(metric, text="💡", bg="white",
                  font=("Helvetica", 16)).pack(side="left", padx=(0, 6))
-        tk.Label(metric, text="Ambient light:",
+        tk.Label(metric, text=self._t("ambient_light_label", default="Ambient light:", area="main"),
                  fg="#4a5568", bg="white",
                  font=("Helvetica", 11)).pack(side="left")
 
@@ -312,7 +341,11 @@ class BarOwnerView(BaseView):
         tk.Frame(bar_bg, bg="#378ADD", height=6).place(relwidth=pct, relheight=1)
 
         is_on = lux_value < 30
-        status_text = "Lights: ON (low light)" if is_on else "Lights: OFF (daylight)"
+        status_text = (
+            self._t("lights_on_status", default="Lights: ON (low light)", area="main")
+            if is_on else
+            self._t("lights_off_status", default="Lights: OFF (daylight)", area="main")
+        )
         status_color = "#A32D2D" if is_on else "#27500A"
         tk.Label(card, text=status_text,
                  fg=status_color, bg="white",
@@ -321,8 +354,12 @@ class BarOwnerView(BaseView):
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 8))
 
         for dot_color, text in [
-            ("#27500A", "Lights turn ON automatically when lux < 30"),
-            ("#378ADD", f"Current: {'low light' if is_on else 'bright daylight'}")
+            ("#27500A", self._t("lights_auto_text", default="Lights turn ON automatically when lux < 30", area="main")),
+            ("#378ADD", self._t(
+                "current_low_light" if is_on else "current_bright_daylight",
+                default=f"Current: {'low light' if is_on else 'bright daylight'}",
+                area="main",
+            ))
         ]:
             row = tk.Frame(card, bg="white")
             row.pack(fill="x", padx=16, pady=(0, 4))
@@ -346,13 +383,13 @@ class BarOwnerView(BaseView):
         card.grid(row=0, column=1, padx=8, sticky="nsew")
 
         tk.Label(
-            card, text="Indoor Air Quality",
+            card, text=self._t("air_title", default="Indoor Air Quality", area="main"),
             fg="#2d3748", bg="white",
             font=("Helvetica", 13, "bold")
         ).pack(anchor="w", padx=16, pady=(16, 2))
 
         tk.Label(
-            card, text="Live AQI from the interior sensor.",
+            card, text=self._t("air_desc", default="Live AQI from the interior sensor.", area="main"),
             fg="#a0aec0", bg="white", font=("Helvetica", 10)
         ).pack(anchor="w", padx=16, pady=(0, 12))
 
@@ -361,24 +398,24 @@ class BarOwnerView(BaseView):
 
         tk.Label(metric, text="🌿", bg="white",
                  font=("Helvetica", 16)).pack(side="left", padx=(0, 6))
-        tk.Label(metric, text="AQI:",
+        tk.Label(metric, text=self._t("aqi_label", default="AQI:", area="main"),
                  fg="#4a5568", bg="white",
                  font=("Helvetica", 11)).pack(side="left")
 
         if aqi_value <= 50:
             badge_fg, badge_bg = "#27500A", "#EAF3DE"
             bar_color = "#639922"
-            status_text = "Air quality: Good"
+            status_text = self._t("air_status_good", default="Air quality: Good", area="main")
             status_color = "#27500A"
         elif aqi_value <= 100:
             badge_fg, badge_bg = "#633806", "#FAEEDA"
             bar_color = "#EF9F27"
-            status_text = "Moderate — monitor closely"
+            status_text = self._t("air_status_moderate", default="Moderate - monitor closely", area="main")
             status_color = "#633806"
         else:
             badge_fg, badge_bg = "#791F1F", "#FCEBEB"
             bar_color = "#E24B4A"
-            status_text = "URGENT — Ventilate now!"
+            status_text = self._t("air_status_urgent", default="URGENT - Ventilate now!", area="main")
             status_color = "#A32D2D"
 
         tk.Label(metric, text=f"{int(aqi_value)} AQI",
@@ -399,9 +436,9 @@ class BarOwnerView(BaseView):
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 8))
 
         for dot_color, text in [
-            ("#639922", "0–50: Good"),
-            ("#EF9F27", "51–100: Moderate"),
-            ("#E24B4A", "100+: Poor — ventilation needed")
+            ("#639922", self._t("aq_range_good", default="0-50: Good", area="main")),
+            ("#EF9F27", self._t("aq_range_moderate", default="51-100: Moderate", area="main")),
+            ("#E24B4A", self._t("aq_range_poor", default="100+: Poor - ventilation needed", area="main"))
         ]:
             row = tk.Frame(card, bg="white")
             row.pack(fill="x", padx=16, pady=(0, 4))
@@ -427,13 +464,13 @@ class BarOwnerView(BaseView):
         card.grid(row=0, column=2, padx=(8, 0), sticky="nsew")
 
         tk.Label(
-            card, text="Outdoor Seating & Crowd",
+            card, text=self._t("crowd_title", default="Outdoor Seating & Crowd", area="main"),
             fg="#2d3748", bg="white",
             font=("Helvetica", 13, "bold")
         ).pack(anchor="w", padx=16, pady=(16, 2))
 
         tk.Label(
-            card, text="Camera + ultrasonic crowd monitoring.",
+            card, text=self._t("crowd_desc", default="Camera + ultrasonic crowd monitoring.", area="main"),
             fg="#a0aec0", bg="white", font=("Helvetica", 10)
         ).pack(anchor="w", padx=16, pady=(0, 12))
 
@@ -441,10 +478,17 @@ class BarOwnerView(BaseView):
         cam_row.pack(fill="x", padx=16, pady=(0, 6))
         tk.Label(cam_row, text="📷", bg="white",
                  font=("Helvetica", 16)).pack(side="left", padx=(0, 6))
-        tk.Label(cam_row, text="Camera count:",
+        people_label = self._t("people_label", default="people", area="main")
+        occupancy_text = self._t(
+            f"occupancy_{occupancy}",
+            default=occupancy.title(),
+            area="main",
+        )
+
+        tk.Label(cam_row, text=self._t("camera_count_label", default="Camera count:", area="main"),
                  fg="#4a5568", bg="white",
                  font=("Helvetica", 11)).pack(side="left")
-        tk.Label(cam_row, text=f"{people_count} people",
+        tk.Label(cam_row, text=f"{people_count} {people_label}",
                  fg="#0C447C", bg="#E6F1FB",
                  font=("Helvetica", 11, "bold"),
                  padx=8, pady=3).pack(side="right")
@@ -455,7 +499,7 @@ class BarOwnerView(BaseView):
         metric.pack(fill="x", padx=16)
         tk.Label(metric, text="👥", bg="white",
                  font=("Helvetica", 16)).pack(side="left", padx=(0, 6))
-        tk.Label(metric, text="Occupancy:",
+        tk.Label(metric, text=self._t("occupancy_label", default="Occupancy:", area="main"),
                  fg="#4a5568", bg="white",
                  font=("Helvetica", 11)).pack(side="left")
 
@@ -468,7 +512,7 @@ class BarOwnerView(BaseView):
         }
         badge_fg, badge_bg = occupancy_colors.get(occupancy, ("#718096", "#f0f4f8"))
 
-        tk.Label(metric, text=f"{people_count} people · {occupancy.title()}",
+        tk.Label(metric, text=f"{people_count} {people_label} - {occupancy_text}",
                  fg=badge_fg, bg=badge_bg,
                  font=("Helvetica", 11, "bold"),
                  padx=8, pady=3).pack(side="right")
@@ -487,7 +531,7 @@ class BarOwnerView(BaseView):
         bar_bg.pack_propagate(False)
         tk.Frame(bar_bg, bg="#378ADD", height=6).place(relwidth=pct, relheight=1)
 
-        tk.Label(card, text=f"Capacity: {capacity} guests",
+        tk.Label(card, text=self._t("capacity_label", default="Capacity: {capacity} guests", area="main").format(capacity=capacity),
                  fg="#718096", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=16, pady=(0, 8))
 
@@ -498,7 +542,7 @@ class BarOwnerView(BaseView):
 
         cam_label = tk.Label(
             cam_frame,
-            text="🎥  Click to view camera feed",
+            text=self._t("camera_feed_hint", default="Click to view camera feed", area="main"),
             fg="#378ADD", bg="#edf2f7",
             font=("Helvetica", 11)
         )
@@ -510,6 +554,7 @@ class BarOwnerView(BaseView):
     def open_camera_modal(self, bar_name: str, image_blob: bytes, people_count: int, occupancy: str, bar_id=None, camera_stream_url: str = ""):
         modal = tk.Toplevel(self)
         modal.title(f"{bar_name} — Camera Feed")
+        modal.title(f"{bar_name} - {self._t('camera_modal_title', default='Camera Feed', area='main')}")
         modal.geometry("620x500")
         modal.resizable(False, False)
         modal.configure(bg="white")
@@ -517,13 +562,19 @@ class BarOwnerView(BaseView):
 
         self.camera_running = True
         self.camera_latest_frame = None
+        people_label = self._t("people_label", default="people", area="main")
+        occupancy_text = self._t(
+            f"occupancy_{occupancy}",
+            default=occupancy.title(),
+            area="main",
+        )
 
         header = tk.Frame(modal, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 0))
 
         tk.Label(
             header,
-            text=f"{bar_name} — Live Camera Feed",
+            text=f"{bar_name} - {self._t('camera_modal_title', default='Camera Feed', area='main')}",
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 13, "bold")
@@ -546,7 +597,11 @@ class BarOwnerView(BaseView):
 
         tk.Label(
             modal,
-            text=f"ESP32-CAM live stream · Bar ID {bar_id}",
+            text=self._t(
+                "camera_stream_subtitle",
+                default="ESP32-CAM live stream - Bar ID {bar_id}",
+                area="main",
+            ).format(bar_id=bar_id),
             fg="#a0aec0",
             bg="white",
             font=("Helvetica", 10)
@@ -557,7 +612,7 @@ class BarOwnerView(BaseView):
             bg="#f0f4f8",
             width=560,
             height=320,
-            text="Connecting to camera...",
+            text=self._t("connecting_camera", default="Connecting to camera...", area="main"),
             fg="#718096",
             font=("Helvetica", 11)
         )
@@ -565,7 +620,11 @@ class BarOwnerView(BaseView):
 
         if not camera_stream_url:
             video_label.config(
-                text=f"No live camera stream configured for Bar ID {bar_id}."
+                text=self._t(
+                    "no_stream_configured",
+                    default="No live camera stream configured for Bar ID {bar_id}.",
+                    area="main",
+                ).format(bar_id=bar_id)
             )
 
         footer = tk.Frame(modal, bg="white")
@@ -573,7 +632,7 @@ class BarOwnerView(BaseView):
 
         status_label = tk.Label(
             footer,
-            text="Feed loading...",
+            text=self._t("feed_loading", default="Feed loading...", area="main"),
             fg="#718096",
             bg="white",
             font=("Helvetica", 10)
@@ -595,7 +654,7 @@ class BarOwnerView(BaseView):
 
         tk.Label(
             footer,
-            text=f"{people_count} people · {occupancy.title()}",
+            text=f"{people_count} {people_label} - {occupancy_text}",
             fg=badge_fg,
             bg=badge_bg,
             font=("Helvetica", 11, "bold"),
@@ -605,7 +664,7 @@ class BarOwnerView(BaseView):
 
         def read_stream():
             if not camera_stream_url:
-                status_label.config(text="No stream URL configured")
+                status_label.config(text=self._t("no_stream_url", default="No stream URL configured", area="main"))
                 self.camera_running = False
                 return
 
@@ -617,11 +676,16 @@ class BarOwnerView(BaseView):
                 )
 
                 if response.status_code != 200:
-                    status_label.config(text=f"Camera error: HTTP {response.status_code}")
+                    camera_error = self._t(
+                        "camera_error",
+                        default="Camera error: HTTP {status_code}",
+                        area="main",
+                    )
+                    status_label.config(text=camera_error.format(status_code=response.status_code))
                     self.camera_running = False
                     return
 
-                status_label.config(text="Feed active")
+                status_label.config(text=self._t("feed_active", default="Feed active", area="main"))
 
                 bytes_data = b""
 
@@ -650,7 +714,7 @@ class BarOwnerView(BaseView):
 
             except Exception as e:
                 print("Camera stream error:", e)
-                status_label.config(text="Camera connection failed")
+                status_label.config(text=self._t("camera_connection_failed", default="Camera connection failed", area="main"))
                 self.camera_running = False
 
         def update_video():
@@ -686,7 +750,7 @@ class BarOwnerView(BaseView):
         card.pack(fill="x", pady=(0, 16))
 
         tk.Label(
-            card, text="How the System Reacts",
+            card, text=self._t("system_reacts_title", default="How the System Reacts", area="main"),
             fg="#2d3748", bg="white",
             font=("Helvetica", 13, "bold")
         ).pack(anchor="w", padx=16, pady=(16, 12))
@@ -698,9 +762,9 @@ class BarOwnerView(BaseView):
         info_grid.columnconfigure(2, weight=1)
 
         items = [
-            "LDR Sensor: Lights turn ON when lux < 30.",
-            "Camera: Tracks terrace crowd in real time.",
-            "Air Quality Sensor: AQI > 100 requires ventilation.",
+            self._t("system_reacts_item_1", default="LDR Sensor: Lights turn ON when lux < 30.", area="main"),
+            self._t("system_reacts_item_2", default="Camera: Tracks terrace crowd in real time.", area="main"),
+            self._t("system_reacts_item_3", default="Air Quality Sensor: AQI > 100 requires ventilation.", area="main"),
         ]
 
         for i, text in enumerate(items):

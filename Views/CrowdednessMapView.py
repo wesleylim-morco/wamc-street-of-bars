@@ -170,6 +170,26 @@ class CrowdednessMapView(BaseView):
         except Exception:
             return default
 
+    def _occ_label(self, occ: str) -> str:
+        return self._t(f"level_{occ}", OCC_LABEL.get(occ, occ.title()))
+
+    def _status_text(self, occ: str) -> str:
+        return self._t(f"occ_status_{occ}", STATUS_STR.get(occ, self._occ_label(occ)))
+
+    def _badge_text(self, occ: str) -> str:
+        badge_lbl, _ = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
+        return self._t(f"badge_{badge_lbl.lower()}", badge_lbl)
+
+    def set_language(self, lang: str) -> None:
+        self.update_language_buttons()
+        for widget in self.inner.winfo_children():
+            widget.destroy()
+        for widget in self.main_container.winfo_children():
+            widget.destroy()
+        self._rebuild_base_header()
+        self._build_body()
+        self._full_refresh()
+
     PULSE_MS = 60
 
     def __init__(self, parent, controller):
@@ -226,7 +246,7 @@ class CrowdednessMapView(BaseView):
             widget.destroy()
 
         tk.Label(
-            self.inner, text="Live Bar Map",
+            self.inner, text=self._t("header_title", "Live Bar Crowdedness Map"),
             font=("Helvetica", 14, "bold"),
             bg="#4da6ff", fg="#ffffff",
         ).pack(side=tk.LEFT, padx=(0, 20))
@@ -235,7 +255,7 @@ class CrowdednessMapView(BaseView):
         right.pack(side=tk.RIGHT)
 
         ctk.CTkButton(
-            right, text="← Back",
+            right, text=self._t("back", "Back"),
             font=("Helvetica", 11),
             fg_color="#3a8fe8", text_color="#ffffff",
             hover_color="#2a7fd8",
@@ -244,7 +264,7 @@ class CrowdednessMapView(BaseView):
         ).pack(side=tk.RIGHT, padx=(8, 0))
 
         ctk.CTkButton(
-            right, text="⌂ Reset View",
+            right, text=self._t("reset_view", "Reset View"),
             font=("Helvetica", 11),
             fg_color="#5bc8ff", text_color="#ffffff",
             hover_color="#3ab8f0",
@@ -253,7 +273,7 @@ class CrowdednessMapView(BaseView):
         ).pack(side=tk.RIGHT, padx=(0, 4))
 
         self._sidebar_toggle_btn = ctk.CTkButton(
-            right, text="⊟ Hide Filters Panel",
+            right, text=self._t("hide_filters_panel", "Hide Filters Panel"),
             font=("Helvetica", 11),
             fg_color="#5bc8ff", text_color="#ffffff",
             hover_color="#3ab8f0",
@@ -282,13 +302,13 @@ class CrowdednessMapView(BaseView):
         self._countdown_lbl.pack(side=tk.LEFT, padx=(0, 2))
 
         tk.Label(
-            chip, text="s",
+            chip, text=self._t("seconds_short", "s"),
             font=("Helvetica", 10),
             bg="#5bc8ff", fg="#dbeafe",
         ).pack(side=tk.LEFT, padx=(0, 8))
 
         tk.Label(
-            right, text="Auto-refreshes in:",
+            right, text=self._t("auto_refreshes_in", "Auto-refreshes in:"),
             font=("Helvetica", 10),
             bg="#4da6ff", fg="#dbeafe",
         ).pack(side=tk.RIGHT, padx=(0, 4))
@@ -302,7 +322,7 @@ class CrowdednessMapView(BaseView):
         self._clock_lbl.pack(side=tk.RIGHT, padx=(0, 2))
 
         tk.Label(
-            right, text="Last updated:",
+            right, text=self._t("last_updated_label", "Last updated:"),
             font=("Helvetica", 10),
             bg="#4da6ff", fg="#dbeafe",
         ).pack(side=tk.RIGHT, padx=(0, 4))
@@ -312,11 +332,11 @@ class CrowdednessMapView(BaseView):
         if self._sidebar_visible:
             self._body.columnconfigure(1, minsize=SIDEBAR_W, weight=0)
             self._sb.grid()
-            self._sidebar_toggle_btn.configure(text="⊟ Hide Filters Panel")
+            self._sidebar_toggle_btn.configure(text=self._t("hide_filters_panel", "Hide Filters Panel"))
         else:
             self._sb.grid_remove()
             self._body.columnconfigure(1, minsize=0, weight=0)
-            self._sidebar_toggle_btn.configure(text="⊞ Show Filters Panel")
+            self._sidebar_toggle_btn.configure(text=self._t("show_filters_panel", "Show Filters Panel"))
 
     # ------------------------------------------------------------------
     # Body layout
@@ -362,7 +382,7 @@ class CrowdednessMapView(BaseView):
         ctrl = ctk.CTkFrame(sb, fg_color=BG_PANEL)
         ctrl.pack(fill=tk.X, padx=10, pady=(10, 0))
 
-        ctk.CTkLabel(ctrl, text="DISTRICT FILTER",
+        ctk.CTkLabel(ctrl, text=self._t("district_filter", "DISTRICT FILTER"),
                      font=("Helvetica", 10, "bold"),
                      text_color=COL_TXT3, fg_color=BG_PANEL).pack(anchor="w")
 
@@ -400,14 +420,19 @@ class CrowdednessMapView(BaseView):
         # ── Sort bar ───────────────────────────────────────────────
         sort_bar = ctk.CTkFrame(sb, fg_color="#f7fafc", corner_radius=0)
         sort_bar.pack(fill=tk.X)
-        ctk.CTkLabel(sort_bar, text="Sort",
+        ctk.CTkLabel(sort_bar, text=self._t("sort", "Sort"),
                      font=("Helvetica", 10), text_color=COL_TXT3,
                      fg_color="#f7fafc").pack(side=tk.LEFT, padx=(10, 6), pady=6)
 
         self._sort_btns: dict[str, ctk.CTkButton] = {}
+        sort_label_map = {
+            "district": self._t("sort_district", "District"),
+            "crowded": self._t("sort_busiest", "Busiest"),
+            "alpha": self._t("sort_alpha", "A-Z"),
+        }
         for mode, lbl in [("district", "District"), ("crowded", "Busiest"),
                           ("alpha", "A–Z")]:
-            b = ctk.CTkButton(sort_bar, text=lbl, font=("Helvetica", 10),
+            b = ctk.CTkButton(sort_bar, text=sort_label_map.get(mode, lbl), font=("Helvetica", 10),
                               corner_radius=5, height=26, width=66,
                               command=lambda m=mode: self._set_sort(m))
             b.pack(side=tk.LEFT, padx=2, pady=5)
@@ -461,7 +486,7 @@ class CrowdednessMapView(BaseView):
     def _rebuild_chips(self):
         for w in self._chip_frame.winfo_children():
             w.destroy()
-        self._make_chip("All", None)
+        self._make_chip(self._t("all", "All"), None)
         for d in self._dist_order:
             self._make_chip(d, d)
         self._chip_frame.update_idletasks()
@@ -653,7 +678,7 @@ class CrowdednessMapView(BaseView):
         self._draw_district_labels(c, w, h)
 
         if not self._laid_out:
-            c.create_text(w / 2, h / 2, text="No bars to display",
+            c.create_text(w / 2, h / 2, text=self._t("no_bars", "No bars to display"),
                           font=("Helvetica", 13), fill=COL_TXT3)
             self._reposition_legend()
             return
@@ -869,7 +894,10 @@ class CrowdednessMapView(BaseView):
             _rrect(c, sx - 45, sy - 14, sx + 45, sy + 14, r=14,
                    fill="#ffffff", outline=meta["border"], width=1)
             c.create_text(sx, sy,
-                          text=f"{len(db)} bars · {avg}% avg",
+                          text=self._t(
+                              "district_summary",
+                              "{count} bars - {avg}% avg",
+                          ).format(count=len(db), avg=avg),
                           font=("Helvetica", 7, "bold"), fill=COL_TXT2)
 
     # ------------------------------------------------------------------
@@ -1009,7 +1037,7 @@ class CrowdednessMapView(BaseView):
             w.destroy()
         bars = self._sorted_bars()
         if not bars:
-            tk.Label(self._li, text="No bars found",
+            tk.Label(self._li, text=self._t("no_bars_found", "No bars found"),
                      font=("Helvetica", 10), bg=BG_PANEL,
                      fg=COL_TXT3, pady=24).pack()
             return
@@ -1031,7 +1059,7 @@ class CrowdednessMapView(BaseView):
         tk.Label(hdr, text=f"  {dist.upper()}",
                  font=("Helvetica", 10, "bold"),
                  bg=bg, fg=col).pack(side=tk.LEFT)
-        ctk.CTkButton(hdr, text="⊕ Zoom", font=("Helvetica", 9),
+        ctk.CTkButton(hdr, text=self._t("zoom", "Zoom"), font=("Helvetica", 9),
                       fg_color=bg, text_color=col,
                       hover_color=_blend(bg, col, 0.15),
                       corner_radius=4, height=22, border_width=0,
@@ -1043,6 +1071,8 @@ class CrowdednessMapView(BaseView):
         col = OCC_COLOR.get(occ, COL_GREEN)
         pct = bar.get("occupancy_pct", 0)
         badge_lbl, badge_col = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
+        badge_lbl = self._badge_text(occ)
+        badge_lbl = self._badge_text(occ)
 
         outer = tk.Frame(self._li, bg=BG_PANEL, pady=2)
         outer.pack(fill=tk.X, padx=6)
@@ -1074,7 +1104,7 @@ class CrowdednessMapView(BaseView):
         cap    = bar.get("capacity", "—")
         trend  = "▲" if pct >= 80 else ("▼" if pct <= 20 else "─")
 
-        tk.Label(r2, text=STATUS_STR.get(occ, OCC_LABEL.get(occ, occ)),
+        tk.Label(r2, text=self._status_text(occ),
                  font=("Helvetica", 9), bg=BG_CARD,
                  fg=COL_TXT2).pack(side=tk.LEFT)
         tk.Label(r2, text=f"{pct}% {trend}",
@@ -1115,7 +1145,7 @@ class CrowdednessMapView(BaseView):
         leg = tk.Frame(self._canvas, bg=BG_CARD, padx=10, pady=8,
                        highlightbackground=COL_BORDER, highlightthickness=1)
 
-        tk.Label(leg, text="OCCUPANCY", font=("Helvetica", 7, "bold"),
+        tk.Label(leg, text=self._t("occupancy_legend", "OCCUPANCY"), font=("Helvetica", 7, "bold"),
                  bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0, 4))
         for occ, col in OCC_COLOR.items():
             row = tk.Frame(leg, bg=BG_CARD)
@@ -1125,17 +1155,17 @@ class CrowdednessMapView(BaseView):
             dot.create_oval(1, 1, 11, 11, fill=col,
                             outline="#ffffff", width=1.5)
             dot.pack(side=tk.LEFT, padx=(0, 7))
-            tk.Label(row, text=OCC_LABEL[occ], font=("Helvetica", 8),
+            tk.Label(row, text=self._occ_label(occ), font=("Helvetica", 8),
                      bg=BG_CARD, fg=COL_TXT2).pack(side=tk.LEFT)
 
         tk.Frame(leg, bg=COL_BORDER, height=1).pack(fill=tk.X, pady=(8, 6))
 
-        tk.Label(leg, text="TREND", font=("Helvetica", 7, "bold"),
+        tk.Label(leg, text=self._t("trend_legend", "TREND"), font=("Helvetica", 7, "bold"),
                  bg=BG_CARD, fg=COL_TXT3).pack(anchor="w", pady=(0, 4))
         for symbol, label, fg_col in [
-            ("▲", "Rising  (≥ 80%)",   COL_RED),
-            ("─", "Steady  (21–79%)",  COL_YELLOW),
-            ("▼", "Easing  (≤ 20%)",   COL_GREEN),
+            ("▲", self._t("trend_rising", "Rising  (>= 80%)"), COL_RED),
+            ("─", self._t("trend_steady", "Steady  (21-79%)"), COL_YELLOW),
+            ("▼", self._t("trend_easing", "Easing  (<= 20%)"), COL_GREEN),
         ]:
             row = tk.Frame(leg, bg=BG_CARD)
             row.pack(fill=tk.X, pady=2)
@@ -1223,7 +1253,7 @@ class CrowdednessMapView(BaseView):
         self._tt_dist.pack(fill=tk.X)
         tk.Frame(self._tt, bg=COL_BORDER, height=1).pack(fill=tk.X, pady=(8, 4))
         tk.Label(
-            self._tt, text="🖈  Click to pin details",
+            self._tt, text=self._t("click_to_pin_details", "Click to pin details"),
             font=("Helvetica", 7), bg="#ffffff", fg=COL_TXT2,
             anchor="w",
         ).pack(fill=tk.X)
@@ -1383,10 +1413,13 @@ class CrowdednessMapView(BaseView):
             tk.Label(r, text=value, font=("Helvetica", 8, "bold"),
                      bg=BG_CARD, fg=val_fg, anchor="w").pack(side=tk.LEFT)
 
-        _row("Status:", STATUS_STR.get(occ, OCC_LABEL.get(occ, occ)), col)
-        _row("Capacity:", f"{people} / {cap} people")
-        _row("Address:", address)
-        _row("District:", district)
+        _row(self._t("status_prefix", "Status:"), self._status_text(occ), col)
+        _row(self._t("capacity_label", "Capacity:"), self._t(
+            "people_over_capacity",
+            "{people}/{capacity} guests",
+        ).format(people=people, capacity=cap))
+        _row(self._t("address_label", "Address:"), address)
+        _row(self._t("district_label", "District:"), district)
 
         resize_bar = tk.Frame(popup, bg="#f7fafc", pady=2)
         resize_bar.pack(fill=tk.X, side=tk.BOTTOM)
@@ -1400,7 +1433,7 @@ class CrowdednessMapView(BaseView):
         resize_grip.pack(side=tk.RIGHT, padx=(0, 4))
 
         tk.Label(
-            resize_bar, text="drag corner to resize",
+            resize_bar, text=self._t("drag_corner_resize", "drag corner to resize"),
             font=("Helvetica", 8), bg="#f7fafc", fg=COL_TXT2, anchor="w",
         ).pack(side=tk.LEFT, padx=(6, 0))
 
@@ -1502,12 +1535,18 @@ class CrowdednessMapView(BaseView):
             self._hover_bar_id = hit.get("bar_id")
             occ = hit.get("occupancy", "empty")
             col = OCC_COLOR.get(occ, COL_GREEN)
-            badge_lbl, _ = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
+            badge_lbl = self._badge_text(occ)
             self._tt_name.config(text=hit.get("name", ""))
             self._tt_occ.config(
                 text=(f"{badge_lbl}  ·  {hit.get('occupancy_pct', 0)}%"
                       f"  ·  {STATUS_STR.get(occ, '')}"),
                 fg=col)
+            self._tt_occ.config(
+                text=(
+                    f"{badge_lbl} - {hit.get('occupancy_pct', 0)}%"
+                    f" - {self._status_text(occ)}"
+                )
+            )
             self._tt_addr.config(text=hit.get("address", ""))
             self._tt_dist.config(text=hit.get("district", ""))
             tx = min(e.x + 16, self._canvas_w - 220)

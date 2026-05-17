@@ -73,6 +73,8 @@
         "subtitle": "📡 Automatic monitoring from the sensor hub.\nDisplay-only dashboard.",
         "no_bar_assigned": "No bar assigned to your account yet.",
         "multiple_bars": "Multiple Bars",
+        "requests_button": "Requests",
+        "no_sensors_assigned": "No sensors assigned to this bar yet. Please contact the system administrator.",
         "bar_header": "📍 {name} — {district}",
         "light_title": "Ambient Light & Outdoor Lights",
         "light_desc": "LDR sensor decides when facade lights turn on.",
@@ -95,6 +97,7 @@
         "crowd_desc": "Camera + ultrasonic crowd monitoring.",
         "camera_count_label": "Camera count:",
         "people_label": "people",
+        "occupancy_label": "Occupancy:",
         "occupancy_empty": "Empty",
         "occupancy_quiet": "Quiet",
         "occupancy_moderate": "Moderate",
@@ -104,9 +107,16 @@
         "camera_feed_hint": "🎥  Click to view camera feed",
         "camera_modal_title": "Camera Feed",
         "camera_modal_subtitle": "Outdoor seating area",
+        "camera_stream_subtitle": "ESP32-CAM live stream - Bar ID {bar_id}",
         "image_load_error": "⚠️  Could not load image",
         "no_camera_image": "📷  No camera image available",
         "feed_active": "Feed active",
+        "connecting_camera": "Connecting to camera...",
+        "no_stream_configured": "No live camera stream configured for Bar ID {bar_id}.",
+        "feed_loading": "Feed loading...",
+        "no_stream_url": "No stream URL configured",
+        "camera_error": "Camera error: HTTP {status_code}",
+        "camera_connection_failed": "Camera connection failed",
         "system_reacts_title": "How the System Reacts",
         "system_reacts_item_1": "LDR Sensor: Lights turn ON when lux < 30.",
         "system_reacts_item_2": "Camera: Tracks terrace crowd in real time.",
@@ -237,7 +247,30 @@
       "field_location": "Location",
       "field_status": "Status",
       "field_latest_frame": "Latest Frame",
-      "field_last_image_ref": "Last Image Ref"
+      "field_last_image_ref": "Last Image Ref",
+      "camera_label": "Camera",
+      "live_stream_available": "Live stream available",
+      "picture_captured": "Picture Captured",
+      "error_title": "Error",
+      "no_camera_title": "No Camera",
+      "field_stream_url": "Stream URL",
+      "not_configured": "Not configured",
+      "no_frames_yet": "No frames yet",
+      "live_camera_feed": "Live Camera Feed",
+      "bar_id_label": "Bar ID",
+      "esp32_live_stream": "ESP32-CAM live stream",
+      "connecting_camera": "Connecting to camera...",
+      "no_live_stream_configured": "No live stream configured",
+      "image_load_error": "Could not load latest image",
+      "feed_loading": "Feed loading...",
+      "no_stream_url": "No stream URL configured",
+      "camera_error": "Camera error: HTTP {status_code}",
+      "camera_connection_failed": "Camera connection failed",
+      "occupancy_empty": "Empty",
+      "occupancy_quiet": "Quiet",
+      "occupancy_moderate": "Moderate",
+      "occupancy_busy": "Busy",
+      "occupancy_packed": "Packed"
     },
     "map": {
       "header_title": "🗺️  Live Bar Crowdedness Map",
@@ -264,6 +297,39 @@
       "street_name": "STREET OF BARS",
       "occupancy_label": "Occupancy"
       ,"status_prefix": "Status:"
+      ,"reset_view": "Reset View"
+      ,"hide_filters_panel": "Hide Filters Panel"
+      ,"show_filters_panel": "Show Filters Panel"
+      ,"seconds_short": "s"
+      ,"auto_refreshes_in": "Auto-refreshes in:"
+      ,"last_updated_label": "Last updated:"
+      ,"district_filter": "DISTRICT FILTER"
+      ,"sort": "Sort"
+      ,"sort_district": "District"
+      ,"sort_busiest": "Busiest"
+      ,"sort_alpha": "A-Z"
+      ,"zoom": "Zoom"
+      ,"all": "All"
+      ,"no_bars_found": "No bars found"
+      ,"occupancy_legend": "OCCUPANCY"
+      ,"trend_legend": "TREND"
+      ,"trend_rising": "Rising  (>= 80%)"
+      ,"trend_steady": "Steady  (21-79%)"
+      ,"trend_easing": "Easing  (<= 20%)"
+      ,"click_to_pin_details": "Click to pin details"
+      ,"badge_normal": "Normal"
+      ,"badge_warning": "Warning"
+      ,"badge_alert": "Alert"
+      ,"occ_status_empty": "Relaxed atmosphere"
+      ,"occ_status_quiet": "Light attendance"
+      ,"occ_status_moderate": "Steady crowd"
+      ,"occ_status_busy": "Getting crowded"
+      ,"occ_status_packed": "At capacity"
+      ,"capacity_label": "Capacity:"
+      ,"address_label": "Address:"
+      ,"district_label": "District:"
+      ,"drag_corner_resize": "drag corner to resize"
+      ,"district_summary": "{count} bars - {avg}% avg"
     },
     "report": {
       "back": "← Back",
@@ -382,6 +448,8 @@
         "subtitle": "📡 Monitoreo automático desde el hub de sensores.\nPanel solo de visualización.",
         "no_bar_assigned": "Ningún bar asignado a tu cuenta todavía.",
         "multiple_bars": "Múltiples bares",
+        "requests_button": "Solicitudes",
+        "no_sensors_assigned": "Aun no hay sensores asignados a este bar. Contacta con el administrador del sistema.",
         "bar_header": "📍 {name} — {district}",
         "light_title": "Luz ambiental y luces exteriores",
         "light_desc": "El sensor LDR decide cuándo se encienden las luces de la fachada.",
@@ -404,6 +472,7 @@
         "crowd_desc": "Monitoreo de multitud con cámara y ultrasónico.",
         "camera_count_label": "Conteo de cámara:",
         "people_label": "personas",
+        "occupancy_label": "Ocupacion:",
         "occupancy_empty": "Vacío",
         "occupancy_quiet": "Tranquilo",
         "occupancy_moderate": "Moderado",
@@ -413,9 +482,16 @@
         "camera_feed_hint": "🎥  Haz clic para ver la transmisión de la cámara",
         "camera_modal_title": "Transmisión de la cámara",
         "camera_modal_subtitle": "Área de asientos al aire libre",
+        "camera_stream_subtitle": "Transmision ESP32-CAM - ID de bar {bar_id}",
         "image_load_error": "⚠️  No se pudo cargar la imagen",
         "no_camera_image": "📷  No hay imagen de cámara disponible",
         "feed_active": "Transmisión activa",
+        "connecting_camera": "Conectando con la camara...",
+        "no_stream_configured": "No hay transmision en vivo configurada para el ID de bar {bar_id}.",
+        "feed_loading": "Cargando transmision...",
+        "no_stream_url": "No hay URL de transmision configurada",
+        "camera_error": "Error de camara: HTTP {status_code}",
+        "camera_connection_failed": "Fallo la conexion con la camara",
         "system_reacts_title": "Cómo reacciona el sistema",
         "system_reacts_item_1": "Sensor LDR: Las luces se encienden cuando lux < 30.",
         "system_reacts_item_2": "Cámara: Monitorea la multitud de la terraza en tiempo real.",
@@ -540,7 +616,30 @@
       "field_location": "Ubicación",
       "field_status": "Estado",
       "field_latest_frame": "Último fotograma",
-      "field_last_image_ref": "Última referencia de imagen"
+      "field_last_image_ref": "Última referencia de imagen",
+      "camera_label": "Camara",
+      "live_stream_available": "Transmision en vivo disponible",
+      "picture_captured": "Foto capturada",
+      "error_title": "Error",
+      "no_camera_title": "Sin camara",
+      "field_stream_url": "URL de transmision",
+      "not_configured": "No configurado",
+      "no_frames_yet": "Aun no hay fotogramas",
+      "live_camera_feed": "Transmision de camara en vivo",
+      "bar_id_label": "ID de bar",
+      "esp32_live_stream": "Transmision ESP32-CAM",
+      "connecting_camera": "Conectando con la camara...",
+      "no_live_stream_configured": "No hay transmision en vivo configurada",
+      "image_load_error": "No se pudo cargar la ultima imagen",
+      "feed_loading": "Cargando transmision...",
+      "no_stream_url": "No hay URL de transmision configurada",
+      "camera_error": "Error de camara: HTTP {status_code}",
+      "camera_connection_failed": "Fallo la conexion con la camara",
+      "occupancy_empty": "Vacio",
+      "occupancy_quiet": "Tranquilo",
+      "occupancy_moderate": "Moderado",
+      "occupancy_busy": "Ocupado",
+      "occupancy_packed": "Lleno"
     },
     "map": {
       "header_title": "🗺️  Mapa de concurrencia en vivo",
@@ -567,6 +666,39 @@
       "street_name": "CALLE DE BARES",
       "occupancy_label": "Ocupación"
       ,"status_prefix": "Estado:"
+      ,"reset_view": "Restablecer vista"
+      ,"hide_filters_panel": "Ocultar filtros"
+      ,"show_filters_panel": "Mostrar filtros"
+      ,"seconds_short": "s"
+      ,"auto_refreshes_in": "Actualizacion en:"
+      ,"last_updated_label": "Ultima actualizacion:"
+      ,"district_filter": "FILTRO DE DISTRITO"
+      ,"sort": "Ordenar"
+      ,"sort_district": "Distrito"
+      ,"sort_busiest": "Mas lleno"
+      ,"sort_alpha": "A-Z"
+      ,"zoom": "Acercar"
+      ,"all": "Todos"
+      ,"no_bars_found": "No se encontraron bares"
+      ,"occupancy_legend": "OCUPACION"
+      ,"trend_legend": "TENDENCIA"
+      ,"trend_rising": "Subiendo  (>= 80%)"
+      ,"trend_steady": "Estable  (21-79%)"
+      ,"trend_easing": "Bajando  (<= 20%)"
+      ,"click_to_pin_details": "Haz clic para fijar detalles"
+      ,"badge_normal": "Normal"
+      ,"badge_warning": "Advertencia"
+      ,"badge_alert": "Alerta"
+      ,"occ_status_empty": "Ambiente relajado"
+      ,"occ_status_quiet": "Asistencia ligera"
+      ,"occ_status_moderate": "Concurrencia estable"
+      ,"occ_status_busy": "Se esta llenando"
+      ,"occ_status_packed": "Aforo completo"
+      ,"capacity_label": "Capacidad:"
+      ,"address_label": "Direccion:"
+      ,"district_label": "Distrito:"
+      ,"drag_corner_resize": "arrastra la esquina para redimensionar"
+      ,"district_summary": "{count} bares - {avg}% promedio"
     },
     "report": {
       "back": "← Volver",
