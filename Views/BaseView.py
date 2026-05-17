@@ -1,5 +1,6 @@
 import tkinter as tk
 import customtkinter as ctk
+import functools
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -29,8 +30,7 @@ class BaseView(tk.Frame):
         self.header_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.header_wrap.grid(row=0, column=0, sticky="ew", padx=40, pady=(30, 0))
 
-        # FIX: removed fixed height=120 and pack_propagate(False)
-        # so CityCouncilView's extra buttons don't get clipped
+        # Responsive header. No fixed height, so extra buttons do not get clipped.
         self.header = ctk.CTkFrame(
             self.header_wrap,
             fg_color="#4da6ff",
@@ -93,8 +93,14 @@ class BaseView(tk.Frame):
         button_row = tk.Frame(right, bg="#4da6ff")
         button_row.pack(anchor="e")
 
+        self.button_left_frame = tk.Frame(button_row, bg="#4da6ff")
+        self.button_left_frame.pack(side="left")
+
+        self.button_right_frame = tk.Frame(button_row, bg="#4da6ff")
+        self.button_right_frame.pack(side="right")
+
         self.map_button = ctk.CTkButton(
-            button_row,
+            self.button_left_frame,
             text="Crowdedness Map",
             fg_color="#1e88e5",
             hover_color="#1669c1",
@@ -108,9 +114,8 @@ class BaseView(tk.Frame):
         )
         self.map_button.pack(side="left", padx=(0, 8))
 
-        # Inbox button with unread badge
-        # FIX: stored as instance vars so CustomerView can hide them
-        self._inbox_container = tk.Frame(button_row, bg="#4da6ff")
+        # Inbox button with unread badge.
+        self._inbox_container = tk.Frame(self.button_left_frame, bg="#4da6ff")
         self._inbox_container.pack(side="left", padx=(0, 8))
 
         self.inbox_button = ctk.CTkButton(
@@ -140,8 +145,25 @@ class BaseView(tk.Frame):
         )
         self._badge_label.place_forget()
 
+        self.language_buttons: dict[str, ctk.CTkButton] = {}
+        for code, label in [("en", "EN"), ("es", "ES")]:
+            btn = ctk.CTkButton(
+                self.button_right_frame,
+                text=label,
+                command=functools.partial(self.controller.set_language, code),
+                fg_color="#d1d5db",
+                hover_color="#cbd5e1",
+                text_color="#1f2937",
+                corner_radius=14,
+                width=40,
+                height=30,
+                font=("Helvetica", 12, "bold"),
+            )
+            btn.pack(side="left", padx=(0, 4))
+            self.language_buttons[code] = btn
+
         self.logout_button = ctk.CTkButton(
-            button_row,
+            self.button_right_frame,
             text="Logout",
             fg_color="#e74c3c",
             hover_color="#c0392b",
@@ -182,7 +204,7 @@ class BaseView(tk.Frame):
         self.content_area = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.content_area.grid(row=2, column=0, sticky="nsew", padx=40, pady=20)
 
-        # FIX: single column with full weight — no dead right column
+        # Single full-width content column.
         self.content_area.grid_rowconfigure(0, weight=1)
         self.content_area.grid_columnconfigure(0, weight=1)
 
@@ -218,8 +240,9 @@ class BaseView(tk.Frame):
             w.destroy()
 
     def hide_inbox_button(self):
-        """Call this from subclasses that should not show the inbox (e.g. CustomerView)."""
-        self._inbox_container.pack_forget()
+        """Call this from views that should not show the inbox."""
+        if hasattr(self, "_inbox_container") and self._inbox_container.winfo_exists():
+            self._inbox_container.pack_forget()
 
     def update_district_badge(self):
         district = self.controller.get_current_user_district()
@@ -263,28 +286,52 @@ class BaseView(tk.Frame):
         self._badge_label.place_forget()
 
     def _restore_dashboard(self):
-        """Called by MessageView when user clicks Back."""
         self.clear_main()
         self._rebuild_after_inbox()
 
     def _rebuild_after_inbox(self):
         """
         Called after returning from the inbox.
-        Default implementation calls on_show() — safe for views that fully
-        rebuild in on_show (BarOwnerView, PoliceOfficerView).
-        CityCouncilView overrides this because it caches widget references
-        in _stat_labels which get destroyed by clear_main().
+        Subclasses can override this if they need custom rebuilding logic.
         """
         self.on_show()
 
     def on_show(self):
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
+
+        if hasattr(self, "map_button") and self.map_button.winfo_exists():
+            self.map_button.configure(
+                text=self.controller.t(
+                    "common",
+                    "crowdedness_map",
+                    default="Crowdedness Map"
+                )
+            )
+
+        self.update_language_buttons()
         self.update_inbox_badge()
+        self.reload_view()
 
     def on_hide(self):
-        """Called by NavigationController before switching away. Override to unbind scroll etc."""
+        """Called by NavigationController before switching away."""
         pass
+
+    def set_language(self, lang: str) -> None:
+        if hasattr(self, "on_show"):
+            self.on_show()
+
+    def update_language_buttons(self) -> None:
+        current = getattr(self.controller, "lang", "en")
+
+        for code, btn in self.language_buttons.items():
+            if code == current:
+                btn.configure(fg_color="#1e88e5", text_color="white")
+            else:
+                btn.configure(fg_color="#d1d5db", text_color="#1f2937")
+
+    def reload_view(self) -> None:
+        return
 
     def logout(self):
         self.controller.model.user_model.current_user = None

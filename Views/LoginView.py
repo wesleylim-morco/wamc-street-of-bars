@@ -11,17 +11,17 @@ class LoginView(AccountView):
         self.email_var = tk.StringVar()
         self.password_var = tk.StringVar()
 
-        self.title_label.config(text="Login")
-        self.subtitle_label.config(text="Log in to continue")
+        self.title_label.config(text=self.controller.t("login", "title", default="Login"))
+        self.subtitle_label.config(text=self.controller.t("login", "subtitle", default="Log in to continue"))
 
         self.clear_inner()
 
         # Email
-        self._build_label("Email")
+        self.email_label = self._build_label(self.controller.t("login", "email_label", default="Email"))
         self.email_entry = self._build_entry(self.email_var)
 
         # Password row with toggle
-        self._build_label("Password")
+        self.password_label = self._build_label(self.controller.t("login", "password_label", default="Password"))
         pwd_row = tk.Frame(self.inner_container, bg="white")
         pwd_row.pack(fill="x", pady=(0, 4))
 
@@ -54,9 +54,12 @@ class LoginView(AccountView):
         )
         self.toggle_button.pack(side="right")
 
-        self.primaryButton.configure(text="Login", command=self.on_login)
+        self.primaryButton.configure(
+            text=self.controller.t("login", "primary_button", default="Login"),
+            command=self.on_login
+        )
         self.secondaryButton.configure(
-            text="Create an Account",
+            text=self.controller.t("login", "secondary_button", default="Create an Account"),
             command=lambda: self.controller.nav.show("Register")
         )
 
@@ -65,3 +68,16 @@ class LoginView(AccountView):
             self.email_var.get(),
             self.password_var.get()
         )
+
+    def set_language(self, lang: str) -> None:
+        self.title_label.config(text=self.controller.t("login", "title", default="Login"))
+        self.subtitle_label.config(text=self.controller.t("login", "subtitle", default="Log in to continue"))
+        self.email_label.config(text=self.controller.t("login", "email_label", default="Email"))
+        self.password_label.config(text=self.controller.t("login", "password_label", default="Password"))
+        self.primaryButton.configure(text=self.controller.t("login", "primary_button", default="Login"))
+        self.secondaryButton.configure(text=self.controller.t("login", "secondary_button", default="Create an Account"))
+        if hasattr(self, "update_language_buttons"):
+            self.update_language_buttons()
+
+    def on_show(self):
+        self.set_language(self.controller.lang)
