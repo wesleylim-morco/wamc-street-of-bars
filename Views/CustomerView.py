@@ -32,14 +32,22 @@ OCCUPANCY_PCT = {
 
 
 class CustomerView(BaseView):
+    
+
+    def _t(self, key: str, default: str = "") -> str:
+        try:
+            return self.controller.t("customer", key, default=default)
+        except Exception:
+            return default
+
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
         print("Customer Loaded")
 
-        self.sub_role_label.config(text="Discover")
-        self.role_label.config(text="Bars")
-        self.subtitle_label.config(text="Live traffic and air quality data to plan your perfect evening")
+        self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
+        self.role_label.config(text=self._t("role", default="Bars"))
+        self.subtitle_label.config(text=self._t("subtitle", default="Live traffic and air quality data to plan your perfect evening"))
 
         # customers have no messaging
         self.hide_inbox_button()
@@ -58,6 +66,21 @@ class CustomerView(BaseView):
         self.build_side_bar()
         self.build_scroll_area()
         self.reload_bars()
+
+    def set_language(self, lang: str) -> None:
+        try:
+            self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
+            self.role_label.config(text=self._t("role", default="Bars"))
+            self.subtitle_label.config(
+                text=self._t(
+                    "subtitle",
+                    default="Live traffic and air quality data to plan your perfect evening"
+                )
+            )
+        except Exception:
+            pass
+
+
 
     # ─────────────────────────────────────────────
     # Scroll area (left)
@@ -83,7 +106,6 @@ class CustomerView(BaseView):
 
         self.cards_container.bind("<Configure>", self._on_cards_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
-        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
     def build_filter_tabs(self):
         filter_frame = tk.Frame(self.content_wrap, bg="#f7fafc")
@@ -175,7 +197,29 @@ class CustomerView(BaseView):
         self.canvas.itemconfig(self.cards_window, width=event.width)
 
     def _on_mousewheel(self, event):
-        self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        try:
+            if self.canvas and self.canvas.winfo_exists():
+                self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        except Exception:
+            pass
+
+    def _bind_scroll(self):
+        if self.canvas and self.canvas.winfo_exists():
+            self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+
+    def _unbind_scroll(self):
+        try:
+            if self.canvas and self.canvas.winfo_exists():
+                self.canvas.unbind_all("<MouseWheel>")
+        except Exception:
+            pass
+
+    def on_show(self):
+        super().on_show()
+        self._bind_scroll()
+
+    def on_hide(self):
+        self._unbind_scroll()
 
     # ─────────────────────────────────────────────
     # Sidebar (right)

@@ -154,7 +154,22 @@ def _assign_positions(bars, cw, ch, coord_range, zoom, pan_x, pan_y):
 # VIEW
 # ---------------------------------------------------------------------------
 
+
+def _safe_translate(controller, section, key, default=""):
+    try:
+        return controller.t(section, key, default=default)
+    except Exception:
+        return default
+
 class CrowdednessMapView(BaseView):
+    
+
+    def _t(self, key: str, default: str = "") -> str:
+        try:
+            return self.controller.t("map", key, default=default)
+        except Exception:
+            return default
+
     PULSE_MS = 60
 
     def __init__(self, parent, controller):

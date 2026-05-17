@@ -4,6 +4,110 @@ from Model.db import Database
 
 
 class PoliceModel:
+    def create_officer_account(
+        self,
+        creator_email: str,
+        username: str,
+        email: str,
+        password: str,
+        confirm: str,
+    ) -> dict:
+        username = (username or "").strip()
+        email = (email or "").strip().lower()
+        password = (password or "").strip()
+        confirm = (confirm or "").strip()
+        creator_email = (creator_email or "").strip().lower()
+
+        if not username:
+            return {"ok": False, "error": "Name is required."}
+        if not email:
+            return {"ok": False, "error": "Email is required."}
+        if not password:
+            return {"ok": False, "error": "Password is required."}
+        if not confirm:
+            return {"ok": False, "error": "Please confirm the password."}
+        if password != confirm:
+            return {"ok": False, "error": "Passwords do not match."}
+
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute(
+                """
+                SELECT ois.station_id, ps.name AS station_name, d.name AS district_name
+                FROM officers_in_station ois
+                JOIN police_stations ps ON ps.station_id = ois.station_id
+                JOIN districts d ON d.district_id = ps.district_id
+                WHERE LOWER(ois.email) = LOWER(%s)
+                ORDER BY ois.officers_in_station_id
+                """,
+                (creator_email,),
+            )
+            stations = cursor.fetchall()
+            if not stations:
+                return {
+                    "ok": False,
+                    "error": "Your officer account is not assigned to a station.",
+                }
+
+            cursor.execute(
+                "SELECT email FROM users WHERE LOWER(email) = %s LIMIT 1",
+                (email,),
+            )
+            if cursor.fetchone():
+                return {"ok": False, "error": "Email already registered."}
+
+            cursor.execute(
+                "SELECT username FROM users WHERE username = %s LIMIT 1",
+                (username,),
+            )
+            if cursor.fetchone():
+                return {"ok": False, "error": "Username already registered."}
+
+            cursor.execute(
+                """
+                INSERT INTO users (
+                    email, username, password, role, station_id,
+                    approval_status, created_at, approved_at
+                )
+                VALUES (%s, %s, %s, 'officer', %s, 'approved', NOW(), NOW())
+                """,
+                (email, username, password, str(stations[0]["station_id"])),
+            )
+
+            for station in stations:
+                cursor.execute(
+                    """
+                    INSERT INTO officers_in_station (email, station_id)
+                    VALUES (%s, %s)
+                    """,
+                    (email, station["station_id"]),
+                )
+
+            conn.commit()
+            district_names = ", ".join(
+                station["district_name"] for station in stations
+            )
+            return {
+                "ok": True,
+                "message": (
+                    f"Officer account created for {district_names}."
+                ),
+            }
+
+        except Error as e:
+            if conn:
+                conn.rollback()
+            print(f"Police model error (create_officer_account): {e}")
+            return {"ok": False, "error": str(e)}
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
 
     def get_stats(self) -> dict:
         conn = None

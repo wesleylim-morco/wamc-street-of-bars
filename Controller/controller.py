@@ -27,7 +27,10 @@ class AuthController:
         user = self.app.model.authenticate(email, password)
 
         if not user:
-            messagebox.showerror("Login Error", "Invalid email or password")
+            messagebox.showerror(
+                self.app.t("common", "login_error_title", default="Login Error"),
+                self.app.t("common", "login_error_message", default="Invalid email or password")
+            )
             return False
 
         role = (user.role or "").strip().lower()
@@ -44,30 +47,24 @@ class AuthController:
             messagebox.showerror("Routing Error", f"Unknown role: {user.role}")
             return False
 
-        message = "\n".join([
-            "Login successful.",
-            "",
-            f"Email: {user.email}",
-            f"Role: {user.role.replace('_', ' ').title()}",
-        ])
-        messagebox.showinfo("Login Successful", message)
+        message = self.app.t(
+            "common",
+            "login_success_message",
+            default="Login successful.\n\nEmail: {email}\nRole: {role}"
+        ).format(
+            email=user.email,
+            role=user.role.replace("_", " ").title()
+        )
+        messagebox.showinfo(
+            self.app.t("common", "login_success_title", default="Login Successful"),
+            message
+        )
 
         self.app.nav.route(page)
         return True
 
     def register(self, username: str, email: str, password: str, confirm: str, role: str):
-        role_map = {
-            "Customer": "customer",
-            "Officer": "officer",
-            "City": "city_council",
-            "Bar Owner": "bar_owner",
-            "customer": "customer",
-            "officer": "officer",
-            "city": "city_council",
-            "bar owner": "bar_owner",
-        }
-
-        db_role = role_map.get((role or "").strip(), "")
+        db_role = "customer"
 
         result = self.app.model.create_account(username, email, password, confirm, db_role)
 
@@ -78,19 +75,24 @@ class AuthController:
                 return False
 
             messagebox.showerror(
-                "Registration Error",
-                result.form_error or "Registration failed"
+                self.app.t("common", "registration_error_title", default="Registration Error"),
+                result.form_error or self.app.t("common", "registration_error_message", default="Registration failed")
             )
             return False
 
-        message = "\n".join([
-            "Account created successfully.",
-            "",
-            f"Name: {username.strip()}",
-            f"Email: {email.strip()}",
-            f"Role: {role.strip()}",
-        ])
-        messagebox.showinfo("Account Created", message)
+        message = self.app.t(
+            "common",
+            "account_created_message",
+            default="Account created successfully.\n\nName: {name}\nEmail: {email}\nRole: {role}"
+        ).format(
+            name=username.strip(),
+            email=email.strip(),
+            role="Customer"
+        )
+        messagebox.showinfo(
+            self.app.t("common", "account_created_title", default="Account Created"),
+            message
+        )
 
         self.app.nav.route("Login")
         return True
@@ -156,6 +158,7 @@ class Controller:
         self.auth = AuthController(self)
 
         self.frames: dict[str, tk.Frame] = {}
+        self.lang = "en"
 
         self._register_views()
         self.nav.show("Login")
@@ -188,8 +191,24 @@ class Controller:
         user = self.model.current_user
         if user:
             pretty_role = (user.role or "").replace("_", " ").title()
-            return f"Hello Dear {pretty_role} {user.name}"
-        return "Hello Dear Guest"
+            # Try to get translated role from signup section role_options
+            translations = self.model.language_model.translations
+            if self.lang in translations and "signup" in translations[self.lang]:
+                role_options = translations[self.lang]["signup"].get("role_options", [])
+                en_role_options = translations.get("en", {}).get("signup", {}).get("role_options", [])
+                try:
+                    en_index = en_role_options.index(pretty_role)
+                    if en_index < len(role_options):
+                        pretty_role = role_options[en_index]
+                except (ValueError, IndexError):
+                    pass
+            return self.t(
+                "common",
+                "hello_user",
+                default=f"Hello Dear {pretty_role} {user.name}",
+                area=None
+            ).format(role=pretty_role, name=user.name)
+        return self.t("common", "hello_guest", default="Hello Guest")
 
     def get_current_user_district(self) -> str:
         user = self.model.current_user
@@ -217,6 +236,12 @@ class Controller:
 
     def get_all_districts(self) -> list[str]:
         return self.model.get_all_districts()
+
+    def get_districts_detailed(self) -> list[dict]:
+        return self.model.get_districts_detailed()
+
+    def create_district(self, name: str, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
+        return self.model.create_district(name, min_x, max_x, min_y, max_y)
 
     def load_bars_by_district(self, district: str) -> list[dict]:
         if not district or district == "All":
@@ -435,6 +460,52 @@ class Controller:
             return True, "Update request rejected successfully."
         return False, "Could not reject update request."
 
+    def get_owned_bars_for_delete(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_owned_bars_for_delete(user.email)
+
+    def submit_delete_request(self, bar_id, reason):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        if not bar_id:
+            return False, "Please select a bar."
+
+        return self.model.create_delete_request(
+            owner_email=user.email,
+            bar_id=bar_id,
+            reason=(reason or "").strip(),
+        )
+
+    def get_pending_delete_requests(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_delete_requests(user.email)
+
+    def approve_delete_request(self, delete_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_delete_request(delete_id, user.email)
+        if success:
+            return True, "Delete request approved successfully."
+        return False, "Could not approve delete request."
+
+    def reject_delete_request(self, delete_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_delete_request(delete_id, user.email)
+        if success:
+            return True, "Delete request rejected successfully."
+        return False, "Could not reject delete request."
+
     def submit_sensor_add_request(self, sensors):
         sensor_items, sensor_error = self._validate_sensor_items(sensors)
         if sensor_error:
@@ -474,6 +545,28 @@ class Controller:
         if success:
             return True, "Sensor request rejected successfully."
         return False, "Could not reject sensor request."
+
+    # --------------------------------------------------
+    # Translations
+    # --------------------------------------------------
+    def t(self, section: str, key: str, default: str = "", area: str | None = None) -> str:
+        return self.model.get_translation(self.lang, section, key, default, area)
+
+    def get_section_strings(self, section: str, area: str | None = None) -> dict:
+        return self.model.get_translations_section(self.lang, section, area)
+
+    def set_language(self, lang: str) -> None:
+        supported = self.model.language_model.available_languages()
+        if lang not in supported:
+            return
+        self.lang = lang
+        current_view = self.nav.current_view
+        frame = self.frames.get(current_view)
+        if frame is None:
+            return
+
+        if hasattr(frame, "set_language"):
+            frame.set_language(lang)
 
     # --------------------------------------------------
     # City Council Reports
@@ -768,6 +861,22 @@ class Controller:
 
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)
+
+    def create_police_account(self, username: str, email: str, password: str, confirm: str) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "No logged-in user found."}
+
+        if (user.role or "").strip().lower() != "officer":
+            return {"ok": False, "error": "Only police officers can create officer accounts."}
+
+        return self.police_model.create_officer_account(
+            creator_email=user.email,
+            username=username,
+            email=email,
+            password=password,
+            confirm=confirm,
+        )
 
     # Messaging
     def get_inbox(self) -> list[dict]:

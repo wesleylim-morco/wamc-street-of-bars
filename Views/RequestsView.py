@@ -8,7 +8,7 @@ from compat import bind_request_mousewheel, request_scroll_delta
 SENSOR_TYPES = ["distance", "camera", "air quality", "ldr"]
 
 
-class RequestsView(ctk.CTkToplevel):
+class RequestsView(tk.Toplevel):
     @classmethod
     def city_council(cls, parent, controller):
         return cls(parent, controller, mode="city_council")
@@ -38,6 +38,7 @@ class RequestsView(ctk.CTkToplevel):
     def _build_city_council_popup(self, parent):
         self.title("Incoming Requests")
         self.geometry("900x600")
+        self.configure(bg="#f7fafc")
         self.transient(parent)
         self.grab_set()
 
@@ -102,6 +103,7 @@ class RequestsView(ctk.CTkToplevel):
     def _build_customer_bar_request_popup(self, parent):
         self.title("Request to Open a Bar")
         self.geometry("460x680")
+        self.configure(bg="#f0f0f0")
         self.transient(parent)
         self.grab_set()
 
@@ -226,7 +228,7 @@ class RequestsView(ctk.CTkToplevel):
             button_row,
             text="Transfer Bar",
             command=self.show_owner_transfer_form,
-            width=150,
+            width=120,
             height=36,
         ).pack(side="left", padx=(0, 10))
 
@@ -234,7 +236,7 @@ class RequestsView(ctk.CTkToplevel):
             button_row,
             text="Modify Bar",
             command=self.show_owner_update_form,
-            width=150,
+            width=120,
             height=36,
         ).pack(side="left", padx=(0, 10))
 
@@ -565,6 +567,71 @@ class RequestsView(ctk.CTkToplevel):
 
         loc_entry.delete(0, "end")
 
+    def show_owner_delete_form(self):
+        self._clear_owner_request_content()
+
+        tk.Label(
+            self.owner_request_content_frame,
+            text="Delete Bar",
+            font=("Helvetica", 13, "bold"),
+            bg="#f0f4f8",
+            fg="#2d3748",
+        ).pack(anchor="w", pady=(0, 8))
+
+        tk.Label(
+            self.owner_request_content_frame,
+            text="Choose the bar you want City Council to review for deletion.",
+            font=("Helvetica", 10),
+            bg="#f0f4f8",
+            fg="#4a5568",
+            wraplength=440,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 10))
+
+        self.owner_delete_bars = self.controller.get_owned_bars_for_delete()
+        self.owner_delete_bar_by_label = {}
+
+        if not self.owner_delete_bars:
+            tk.Label(
+                self.owner_request_content_frame,
+                text="No bars available for deletion.",
+                font=("Helvetica", 11),
+                bg="#f0f4f8",
+                fg="#718096",
+            ).pack(anchor="w", pady=(0, 16))
+            return
+
+        labels = []
+        for bar in self.owner_delete_bars:
+            label = f"{bar['name']} ({bar['bar_id']}) - {bar['district_name']}"
+            labels.append(label)
+            self.owner_delete_bar_by_label[label] = bar
+
+        self.owner_delete_bar_box = ctk.CTkComboBox(
+            self.owner_request_content_frame,
+            values=labels,
+            width=440,
+        )
+        self.owner_delete_bar_box.pack(pady=(0, 10))
+        self.owner_delete_bar_box.set(labels[0])
+
+        self.owner_delete_reason_entry = ctk.CTkEntry(
+            self.owner_request_content_frame,
+            width=440,
+            placeholder_text="Reason for deletion (optional)",
+        )
+        self.owner_delete_reason_entry.pack(pady=(0, 16))
+
+        ctk.CTkButton(
+            self.owner_request_content_frame,
+            text="Send Delete Request",
+            command=self.submit_owner_delete_request,
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            width=180,
+            height=36,
+        ).pack(pady=(0, 10))
+
     def _add_sensor_row(self, parent, rows):
         row_frame = tk.Frame(parent, bg=parent.cget("bg"))
         row_frame.pack(fill="x", pady=(0, 8))
@@ -689,6 +756,22 @@ class RequestsView(ctk.CTkToplevel):
         else:
             messagebox.showerror("Request Error", message)
 
+    def submit_owner_delete_request(self):
+        selected_label = self.owner_delete_bar_box.get().strip()
+        selected_bar = self.owner_delete_bar_by_label.get(selected_label)
+        bar_id = selected_bar["bar_id"] if selected_bar else None
+
+        success, message = self.controller.submit_delete_request(
+            bar_id,
+            self.owner_delete_reason_entry.get().strip(),
+        )
+
+        if success:
+            messagebox.showinfo("Success", message)
+            self.destroy()
+        else:
+            messagebox.showerror("Request Error", message)
+
     def load_requests(self):
         for widget in self.requests_cards_container.winfo_children():
             widget.destroy()
@@ -696,19 +779,27 @@ class RequestsView(ctk.CTkToplevel):
         bar_requests = self.controller.get_pending_bar_requests()
         transfer_requests = self.controller.get_pending_transfer_requests()
         update_requests = self.controller.get_pending_update_requests()
+        delete_requests = self.controller.get_pending_delete_requests()
         sensor_requests = self.controller.get_pending_sensor_add_requests()
 
         total_count = (
             len(bar_requests)
             + len(transfer_requests)
             + len(update_requests)
+            + len(delete_requests)
             + len(sensor_requests)
         )
         self.requests_count_label.config(
             text=f"{total_count} pending request{'s' if total_count != 1 else ''}"
         )
 
-        if not bar_requests and not transfer_requests and not update_requests and not sensor_requests:
+        if (
+            not bar_requests
+            and not transfer_requests
+            and not update_requests
+            and not delete_requests
+            and not sensor_requests
+        ):
             tk.Label(
                 self.requests_cards_container,
                 text="No pending requests.",
@@ -754,6 +845,18 @@ class RequestsView(ctk.CTkToplevel):
 
             for request in update_requests:
                 self.build_update_request_card(request)
+
+        if delete_requests:
+            tk.Label(
+                self.requests_cards_container,
+                text="Bar Delete Requests",
+                fg="#2d3748",
+                bg="#f7fafc",
+                font=("Helvetica", 14, "bold"),
+            ).pack(anchor="w", pady=(16, 10))
+
+            for request in delete_requests:
+                self.build_delete_request_card(request)
 
         if sensor_requests:
             tk.Label(
@@ -1060,6 +1163,98 @@ class RequestsView(ctk.CTkToplevel):
             command=lambda r=request["update_id"]: self.reject_update_request(r),
         ).pack(side="left")
 
+    def build_delete_request_card(self, request):
+        card = ctk.CTkFrame(
+            self.requests_cards_container,
+            fg_color="white",
+            corner_radius=14,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        card.pack(fill="x", pady=(0, 12))
+
+        top_row = tk.Frame(card, bg="white")
+        top_row.pack(fill="x", padx=20, pady=(16, 8))
+
+        tk.Label(
+            top_row,
+            text=f"{request['bar_name']} ({request['bar_id']})",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 14, "bold"),
+        ).pack(side="left")
+
+        tk.Label(
+            top_row,
+            text="Delete Pending",
+            fg="#742a2a",
+            bg="#fed7d7",
+            font=("Helvetica", 10),
+            padx=8,
+            pady=3,
+        ).pack(side="right")
+
+        tk.Label(
+            card,
+            text=f"Owner: {request['owner_name']} ({request['owner_email']})",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"Address: {request['bar_address'] or '-'}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"District: {request['district_name']}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"Reason: {request['reason'] or '-'}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"Requested At: {request['requested_at']}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 10))
+
+        button_row = tk.Frame(card, bg="white")
+        button_row.pack(fill="x", padx=20, pady=(0, 16))
+
+        ctk.CTkButton(
+            button_row,
+            text="Approve",
+            fg_color="#38a169",
+            hover_color="#2f855a",
+            width=120,
+            command=lambda r=request["delete_id"]: self.approve_delete_request(r),
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            button_row,
+            text="Reject",
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            width=120,
+            command=lambda r=request["delete_id"]: self.reject_delete_request(r),
+        ).pack(side="left")
+
     def build_sensor_request_card(self, request):
         card = ctk.CTkFrame(
             self.requests_cards_container,
@@ -1172,6 +1367,29 @@ class RequestsView(ctk.CTkToplevel):
 
     def reject_update_request(self, update_id):
         success, message = self.controller.reject_update_request(update_id)
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def approve_delete_request(self, delete_id):
+        confirmed = messagebox.askyesno(
+            "Approve Delete Request",
+            "This will permanently delete the bar and its related sensor data. Continue?",
+        )
+        if not confirmed:
+            return
+
+        success, message = self.controller.approve_delete_request(delete_id)
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def reject_delete_request(self, delete_id):
+        success, message = self.controller.reject_delete_request(delete_id)
         if success:
             messagebox.showinfo("Success", message)
             self.load_requests()

@@ -109,6 +109,28 @@ class AccountView(tk.Frame):
         )
         self.subtitle_label.pack(pady=(0, 24))
 
+        self.language_button_row = tk.Frame(self.center_container, bg="white")
+        self.language_button_row.pack(anchor="center", padx=32, pady=(0, 8))
+
+        import functools
+
+        self.language_buttons: dict[str, ctk.CTkButton] = {}
+        for code, label in [("en", "EN"), ("es", "ES")]:
+            btn = ctk.CTkButton(
+                self.language_button_row,
+                text=label,
+                command=functools.partial(self.controller.set_language, code),
+                fg_color="#d1d5db",
+                hover_color="#cbd5e1",
+                text_color="#1f2937",
+                corner_radius=14,
+                width=40,
+                height=30,
+                font=("Helvetica", 12, "bold"),
+            )
+            btn.pack(side="left", padx=(0, 6))
+            self.language_buttons[code] = btn
+
         # Inner container for fields
         self.inner_container = tk.Frame(
             self.center_container,
@@ -169,13 +191,15 @@ class AccountView(tk.Frame):
         self.inner_container.pack_propagate(True)
 
     def _build_label(self, text):
-        tk.Label(
+        label = tk.Label(
             self.inner_container,
             text=text,
             font=("Helvetica", 12, "bold"),
             fg="#4a5568",
             bg="white"
-        ).pack(anchor="w", pady=(8, 2))
+        )
+        label.pack(anchor="w", pady=(8, 2))
+        return label
 
     def _build_entry(self, textvariable, show=""):
         entry = ctk.CTkEntry(
@@ -208,3 +232,22 @@ class AccountView(tk.Frame):
             except AttributeError:
                 pass
             self.toggle_button.configure(image=self.show_password_image)
+
+    def set_language(self, lang: str) -> None:
+        if hasattr(self, "on_show"):
+            self.on_show()
+
+    def update_language_buttons(self) -> None:
+        current = getattr(self.controller, "lang", "en")
+        for code, btn in self.language_buttons.items():
+            if code == current:
+                btn.configure(fg_color="#1e88e5", text_color="white")
+            else:
+                btn.configure(fg_color="#d1d5db", text_color="#1f2937")
+
+    def reload_view(self) -> None:
+        return
+
+    def on_show(self):
+        if hasattr(self, "update_language_buttons"):
+            self.update_language_buttons()

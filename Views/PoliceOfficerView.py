@@ -37,6 +37,15 @@ class PoliceOfficerView(BaseView):
         self.camera_running = False
         self.camera_thread = None
         self.camera_latest_frame = None
+        self._new_officer_vars = {}
+
+    
+
+    def _t(self, key: str, default: str = "") -> str:
+        try:
+            return self.controller.t("police", key, default=default)
+        except Exception:
+            return default
 
     def _setup_scroll(self):
         for widget in self.main_container.winfo_children():
@@ -163,6 +172,7 @@ class PoliceOfficerView(BaseView):
 
         row.columnconfigure(0, weight=1)
         row.columnconfigure(1, weight=1)
+        row.columnconfigure(2, weight=0)
 
         cards = [
             ("Active Cameras", stats.get("active_cameras", 0), "#378ADD"),
@@ -204,6 +214,169 @@ class PoliceOfficerView(BaseView):
                 font=("Helvetica", 22, "bold")
             ).pack(anchor="w")
 
+        action_card = ctk.CTkFrame(
+            row,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        action_card.grid(row=0, column=2, padx=(6, 0), sticky="nsew")
+
+        action_inner = tk.Frame(action_card, bg="white")
+        action_inner.pack(fill="both", expand=True, padx=16, pady=14)
+
+        tk.Label(
+            action_inner,
+            text="Officer Accounts",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w")
+
+        ctk.CTkButton(
+            action_inner,
+            text="Create Officer",
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            font=("Helvetica", 11),
+            command=self.open_create_officer_modal,
+        ).pack(anchor="w", pady=(8, 0))
+
+    def open_create_officer_modal(self):
+        district = self.controller.get_current_user_district() or "your district"
+
+        modal = tk.Toplevel(self)
+        modal.title("Create Officer Account")
+        modal.geometry("440x430")
+        modal.resizable(False, False)
+        modal.configure(bg="white")
+        modal.grab_set()
+
+        header = tk.Frame(modal, bg="white")
+        header.pack(fill="x", padx=20, pady=(18, 0))
+
+        tk.Label(
+            header,
+            text="Create Officer Account",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 15, "bold"),
+        ).pack(side="left")
+
+        tk.Button(
+            header,
+            text="X",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 12),
+            bd=0,
+            cursor="hand2",
+            command=modal.destroy,
+        ).pack(side="right")
+
+        tk.Label(
+            modal,
+            text=f"The new officer will be assigned to {district}.",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+        ).pack(anchor="w", padx=20, pady=(4, 16))
+
+        form = tk.Frame(modal, bg="white")
+        form.pack(fill="x", padx=20)
+
+        fields = [
+            ("Name", "username", ""),
+            ("Email", "email", ""),
+            ("Password", "password", "*"),
+            ("Confirm Password", "confirm", "*"),
+        ]
+
+        self._new_officer_vars = {}
+        for label, key, show in fields:
+            tk.Label(
+                form,
+                text=label,
+                fg="#4a5568",
+                bg="white",
+                font=("Helvetica", 11, "bold"),
+            ).pack(anchor="w", pady=(0, 4))
+
+            var = tk.StringVar()
+            self._new_officer_vars[key] = var
+            entry = ctk.CTkEntry(
+                form,
+                textvariable=var,
+                show=show,
+                fg_color="white",
+                border_color="#e2e8f0",
+                text_color="#2d3748",
+                height=38,
+            )
+            entry.pack(fill="x", pady=(0, 10))
+
+        self._new_officer_status = tk.Label(
+            modal,
+            text="",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+            wraplength=380,
+            justify="left",
+        )
+        self._new_officer_status.pack(anchor="w", padx=20, pady=(0, 10))
+
+        footer = tk.Frame(modal, bg="white")
+        footer.pack(fill="x", padx=20, pady=(0, 18))
+
+        ctk.CTkButton(
+            footer,
+            text="Cancel",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=36,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=modal.destroy,
+        ).pack(side="right", padx=(8, 0))
+
+        ctk.CTkButton(
+            footer,
+            text="Create Account",
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=36,
+            font=("Helvetica", 11),
+            command=lambda: self._submit_new_officer(modal),
+        ).pack(side="right")
+
+    def _submit_new_officer(self, modal):
+        result = self.controller.create_police_account(
+            self._new_officer_vars["username"].get(),
+            self._new_officer_vars["email"].get(),
+            self._new_officer_vars["password"].get(),
+            self._new_officer_vars["confirm"].get(),
+        )
+
+        if result.get("ok"):
+            messagebox.showinfo("Officer Created", result.get("message", "Officer account created."))
+            modal.destroy()
+            return
+
+        self._new_officer_status.config(
+            text=result.get("error", "Could not create officer account."),
+            fg="#e53e3e",
+        )
+
     def _build_two_panel(self):
         panels = tk.Frame(self.content_frame, bg="#f0f4f8")
         panels.pack(fill="both", expand=True)
@@ -238,7 +411,7 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(parent, bg="white")
         header.pack(fill="x", padx=16, pady=(14, 10))
 
-        tk.Label(header, text="Camera Frames", fg="#2d3748", bg="white",
+        tk.Label(header, text=self._t("camera_frames", default="Camera Frames"), fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
 
         filter_row = tk.Frame(parent, bg="white")
@@ -269,7 +442,7 @@ class PoliceOfficerView(BaseView):
 
         view_btn = ctk.CTkButton(
             filter_row,
-            text="View Details",
+            text=self._t("view_details", default="View Details"),
             fg_color="#f0f4f8",
             hover_color="#e2e8f0",
             text_color="#4a5568",
@@ -400,7 +573,7 @@ class PoliceOfficerView(BaseView):
 
         take_btn = ctk.CTkButton(
             info_row,
-            text="Take Picture",
+            text=self._t("take_picture", default="Take Picture"),
             fg_color="#378ADD" if is_active else "#a0aec0",
             hover_color="#2b6cb0" if is_active else "#a0aec0",
             text_color="white",
@@ -447,7 +620,7 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(parent, bg="white")
         header.pack(fill="x", padx=16, pady=(14, 10))
 
-        tk.Label(header, text="Recent Captures", fg="#2d3748", bg="white",
+        tk.Label(header, text=self._t("recent_captures_title", default="Recent Captures"), fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
 
         tk.Frame(parent, bg="#e2e8f0", height=1).pack(fill="x", padx=16, pady=(0, 6))
@@ -496,7 +669,7 @@ class PoliceOfficerView(BaseView):
 
         preview_btn = ctk.CTkButton(
             inner,
-            text="Preview",
+            text=self._t("preview", default="Preview"),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -668,6 +841,13 @@ class PoliceOfficerView(BaseView):
         )
         status_label.pack(side="left")
 
+        def set_status(text: str):
+            try:
+                if modal.winfo_exists() and status_label.winfo_exists():
+                    modal.after(0, lambda: status_label.config(text=text))
+            except Exception:
+                pass
+
         if occupancy and occupancy != "—":
             occ_colors = {
                 "empty":    ("#27500A", "#EAF3DE"),
@@ -695,11 +875,11 @@ class PoliceOfficerView(BaseView):
                 )
 
                 if response.status_code != 200:
-                    status_label.config(text=f"Camera error: HTTP {response.status_code}")
+                    set_status(f"Camera error: HTTP {response.status_code}")
                     self.camera_running = False
                     return
 
-                status_label.config(text="Feed active")
+                set_status("Feed active")
                 bytes_data = b""
 
                 for chunk in response.iter_content(chunk_size=4096):
@@ -726,7 +906,7 @@ class PoliceOfficerView(BaseView):
 
             except Exception as e:
                 print("Camera stream error:", e)
-                status_label.config(text="Camera connection failed")
+                set_status("Camera connection failed")
                 self.camera_running = False
 
         def update_video():
@@ -750,3 +930,8 @@ class PoliceOfficerView(BaseView):
             update_video()
 
         modal.protocol("WM_DELETE_WINDOW", close_modal)
+
+    def _translate_location(self, location: str) -> str:
+        if not location:
+            return ""
+        return self._t(f"location_{location.strip().lower()}", default=location)
