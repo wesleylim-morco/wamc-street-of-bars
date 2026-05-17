@@ -517,6 +517,73 @@ class Controller:
             return True, "Sensor request rejected successfully."
         return False, "Could not reject sensor request."
 
+    def get_police_transfer_choices(self):
+        user = self.model.current_user
+        if not user:
+            return {"current_assignments": [], "target_stations": []}
+
+        if (user.role or "").strip().lower() != "officer":
+            return {"current_assignments": [], "target_stations": []}
+
+        return self.model.get_police_transfer_choices(user.email)
+
+    def submit_police_transfer_request(self, source_station_id, target_station_id, reason):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        if (user.role or "").strip().lower() != "officer":
+            return False, "Only police officers can request district transfers."
+
+        return self.model.create_police_transfer_request(
+            officer_email=user.email,
+            source_station_id=source_station_id,
+            target_station_id=target_station_id,
+            reason=(reason or "").strip(),
+        )
+
+    def get_pending_police_transfer_requests(self):
+        user = self.model.current_user
+        if not user:
+            return []
+
+        if (user.role or "").strip().lower() != "city_council":
+            return []
+
+        return self.model.get_pending_police_transfer_requests(user.email)
+
+    def approve_police_transfer_request(self, police_transfer_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        if (user.role or "").strip().lower() != "city_council":
+            return False, "Only city council users can approve police transfers."
+
+        success = self.model.approve_police_transfer_request(
+            police_transfer_id,
+            user.email,
+        )
+        if success:
+            return True, "Police transfer request approved successfully."
+        return False, "Could not approve police transfer request."
+
+    def reject_police_transfer_request(self, police_transfer_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        if (user.role or "").strip().lower() != "city_council":
+            return False, "Only city council users can reject police transfers."
+
+        success = self.model.reject_police_transfer_request(
+            police_transfer_id,
+            user.email,
+        )
+        if success:
+            return True, "Police transfer request rejected successfully."
+        return False, "Could not reject police transfer request."
+
     # --------------------------------------------------
     # Translations
     # --------------------------------------------------

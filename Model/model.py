@@ -264,6 +264,40 @@ class Model:
             reviewed_by
         )
 
+    def get_police_transfer_choices(self, officer_email):
+        return self.requests_model.get_police_transfer_choices(officer_email)
+
+    def create_police_transfer_request(
+        self,
+        officer_email,
+        source_station_id,
+        target_station_id,
+        reason,
+    ):
+        return self.requests_model.create_police_transfer_request(
+            officer_email,
+            source_station_id,
+            target_station_id,
+            reason,
+        )
+
+    def get_pending_police_transfer_requests(self, council_email):
+        return self.requests_model.get_pending_police_transfer_requests(
+            council_email
+        )
+
+    def approve_police_transfer_request(self, police_transfer_id, reviewed_by):
+        return self.requests_model.approve_police_transfer_request(
+            police_transfer_id,
+            reviewed_by,
+        )
+
+    def reject_police_transfer_request(self, police_transfer_id, reviewed_by):
+        return self.requests_model.reject_police_transfer_request(
+            police_transfer_id,
+            reviewed_by,
+        )
+
     # ─────────────────────────────────────────────
     # Police
     # ─────────────────────────────────────────────

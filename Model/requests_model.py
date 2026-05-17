@@ -81,6 +81,35 @@ class RequestsModel:
             )
             """
         )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS police_transfer_requests (
+                police_transfer_id INT AUTO_INCREMENT PRIMARY KEY,
+                officer_email VARCHAR(100) NOT NULL,
+                source_station_id INT NOT NULL,
+                target_station_id INT NOT NULL,
+                source_district_id INT NOT NULL,
+                target_district_id INT NOT NULL,
+                reason TEXT DEFAULT NULL,
+                status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+                requested_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                reviewed_at DATETIME DEFAULT NULL,
+                reviewed_by VARCHAR(100) DEFAULT NULL,
+                INDEX (officer_email),
+                INDEX (source_station_id),
+                INDEX (target_station_id),
+                INDEX (source_district_id),
+                INDEX (target_district_id),
+                INDEX (reviewed_by),
+                FOREIGN KEY (officer_email) REFERENCES users(email),
+                FOREIGN KEY (source_station_id) REFERENCES police_stations(station_id),
+                FOREIGN KEY (target_station_id) REFERENCES police_stations(station_id),
+                FOREIGN KEY (source_district_id) REFERENCES districts(district_id),
+                FOREIGN KEY (target_district_id) REFERENCES districts(district_id),
+                FOREIGN KEY (reviewed_by) REFERENCES users(email)
+            )
+            """
+        )
 
     def _column_extra_contains(self, cursor, table_name: str, column_name: str, value: str) -> bool:
         cursor.execute(f"SHOW COLUMNS FROM {table_name} LIKE %s", (column_name,))
@@ -1734,6 +1763,418 @@ class RequestsModel:
 
         except Error as e:
             print(f"Database error while rejecting sensor request: {e}")
+            return False
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_police_transfer_choices(self, officer_email):
+        if not officer_email:
+            return {"current_assignments": [], "target_stations": []}
+
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT
+                    ois.station_id,
+                    ps.name AS station_name,
+                    ps.address AS station_address,
+                    d.district_id,
+                    d.name AS district_name
+                FROM officers_in_station ois
+                JOIN police_stations ps ON ps.station_id = ois.station_id
+                JOIN districts d ON d.district_id = ps.district_id
+                WHERE LOWER(ois.email) = LOWER(%s)
+                ORDER BY d.name, ps.name
+                """,
+                (officer_email,),
+            )
+            current_assignments = cursor.fetchall()
+            assigned_station_ids = {row["station_id"] for row in current_assignments}
+            assigned_district_ids = {row["district_id"] for row in current_assignments}
+
+            cursor.execute(
+                """
+                SELECT
+                    ps.station_id,
+                    ps.name AS station_name,
+                    ps.address AS station_address,
+                    d.district_id,
+                    d.name AS district_name
+                FROM police_stations ps
+                JOIN districts d ON d.district_id = ps.district_id
+                ORDER BY d.name, ps.name
+                """
+            )
+            target_stations = [
+                row for row in cursor.fetchall()
+                if row["station_id"] not in assigned_station_ids
+                and row["district_id"] not in assigned_district_ids
+            ]
+
+            return {
+                "current_assignments": current_assignments,
+                "target_stations": target_stations,
+            }
+
+        except Error as e:
+            print(f"Database error while loading police transfer choices: {e}")
+            return {"current_assignments": [], "target_stations": []}
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def create_police_transfer_request(
+        self,
+        officer_email,
+        source_station_id,
+        target_station_id,
+        reason,
+    ):
+        conn = None
+        cursor = None
+
+        try:
+            source_station_id = int(source_station_id)
+            target_station_id = int(target_station_id)
+        except (TypeError, ValueError):
+            return False, "Please choose valid stations."
+
+        if source_station_id == target_station_id:
+            return False, "Please choose a different target district."
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT
+                    ois.station_id,
+                    ps.name AS station_name,
+                    d.district_id,
+                    d.name AS district_name
+                FROM officers_in_station ois
+                JOIN police_stations ps ON ps.station_id = ois.station_id
+                JOIN districts d ON d.district_id = ps.district_id
+                WHERE LOWER(ois.email) = LOWER(%s)
+                  AND ois.station_id = %s
+                LIMIT 1
+                """,
+                (officer_email, source_station_id),
+            )
+            source = cursor.fetchone()
+            if not source:
+                return False, "Selected source district is not assigned to your account."
+
+            cursor.execute(
+                """
+                SELECT
+                    ps.station_id,
+                    ps.name AS station_name,
+                    d.district_id,
+                    d.name AS district_name
+                FROM police_stations ps
+                JOIN districts d ON d.district_id = ps.district_id
+                WHERE ps.station_id = %s
+                LIMIT 1
+                """,
+                (target_station_id,),
+            )
+            target = cursor.fetchone()
+            if not target:
+                return False, "Selected target district was not found."
+
+            cursor.execute(
+                """
+                SELECT 1
+                FROM officers_in_station ois
+                JOIN police_stations ps ON ps.station_id = ois.station_id
+                WHERE LOWER(ois.email) = LOWER(%s)
+                  AND (ois.station_id = %s OR ps.district_id = %s)
+                LIMIT 1
+                """,
+                (officer_email, target_station_id, target["district_id"]),
+            )
+            if cursor.fetchone():
+                return False, "Your account is already assigned to that district."
+
+            cursor.execute(
+                """
+                SELECT 1
+                FROM police_transfer_requests
+                WHERE LOWER(officer_email) = LOWER(%s)
+                  AND source_station_id = %s
+                  AND status = 'pending'
+                LIMIT 1
+                """,
+                (officer_email, source_station_id),
+            )
+            if cursor.fetchone():
+                return False, "This source district already has a pending transfer request."
+
+            cursor.execute(
+                """
+                INSERT INTO police_transfer_requests (
+                    officer_email,
+                    source_station_id,
+                    target_station_id,
+                    source_district_id,
+                    target_district_id,
+                    reason,
+                    status,
+                    requested_at
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, 'pending', NOW())
+                """,
+                (
+                    officer_email,
+                    source_station_id,
+                    target_station_id,
+                    source["district_id"],
+                    target["district_id"],
+                    (reason or "").strip() or None,
+                ),
+            )
+
+            conn.commit()
+            return True, "Police transfer request sent to City Council."
+
+        except Error as e:
+            print(f"Database error while creating police transfer request: {e}")
+            if conn:
+                conn.rollback()
+            return False, "Failed to create police transfer request."
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def get_pending_police_transfer_requests(self, council_email):
+        if not council_email:
+            return []
+
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT
+                    ptr.police_transfer_id,
+                    ptr.officer_email,
+                    u.username AS officer_name,
+                    ptr.source_station_id,
+                    source_ps.name AS source_station_name,
+                    source_d.name AS source_district_name,
+                    ptr.target_station_id,
+                    target_ps.name AS target_station_name,
+                    target_d.name AS target_district_name,
+                    ptr.reason,
+                    ptr.status,
+                    ptr.requested_at
+                FROM police_transfer_requests ptr
+                JOIN users u ON u.email = ptr.officer_email
+                JOIN police_stations source_ps ON source_ps.station_id = ptr.source_station_id
+                JOIN districts source_d ON source_d.district_id = ptr.source_district_id
+                JOIN police_stations target_ps ON target_ps.station_id = ptr.target_station_id
+                JOIN districts target_d ON target_d.district_id = ptr.target_district_id
+                WHERE ptr.status = 'pending'
+                  AND ptr.target_district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                ORDER BY ptr.requested_at DESC
+                """,
+                (council_email,),
+            )
+            return cursor.fetchall()
+
+        except Error as e:
+            print(f"Database error while loading police transfer requests: {e}")
+            return []
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def approve_police_transfer_request(self, police_transfer_id, reviewed_by):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                SELECT
+                    ptr.police_transfer_id,
+                    ptr.officer_email,
+                    ptr.source_station_id,
+                    ptr.target_station_id,
+                    ptr.target_district_id
+                FROM police_transfer_requests ptr
+                WHERE ptr.police_transfer_id = %s
+                  AND ptr.status = 'pending'
+                  AND ptr.target_district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                LIMIT 1
+                """,
+                (police_transfer_id, reviewed_by),
+            )
+            request_row = cursor.fetchone()
+            if not request_row:
+                return False
+
+            officer_email = request_row["officer_email"]
+            source_station_id = request_row["source_station_id"]
+            target_station_id = request_row["target_station_id"]
+
+            cursor.execute(
+                """
+                SELECT 1
+                FROM officers_in_station
+                WHERE LOWER(email) = LOWER(%s)
+                  AND station_id = %s
+                LIMIT 1
+                """,
+                (officer_email, source_station_id),
+            )
+            if not cursor.fetchone():
+                conn.rollback()
+                return False
+
+            cursor.execute(
+                """
+                SELECT 1
+                FROM officers_in_station
+                WHERE LOWER(email) = LOWER(%s)
+                  AND station_id = %s
+                LIMIT 1
+                """,
+                (officer_email, target_station_id),
+            )
+            target_exists = cursor.fetchone() is not None
+
+            cursor.execute(
+                """
+                DELETE FROM officers_in_station
+                WHERE LOWER(email) = LOWER(%s)
+                  AND station_id = %s
+                """,
+                (officer_email, source_station_id),
+            )
+
+            if not target_exists:
+                cursor.execute(
+                    """
+                    INSERT INTO officers_in_station (email, station_id)
+                    VALUES (%s, %s)
+                    """,
+                    (officer_email, target_station_id),
+                )
+
+            cursor.execute(
+                """
+                UPDATE users
+                SET station_id = %s
+                WHERE LOWER(email) = LOWER(%s)
+                  AND station_id = %s
+                """,
+                (str(target_station_id), officer_email, str(source_station_id)),
+            )
+
+            cursor.execute(
+                """
+                UPDATE police_transfer_requests
+                SET status = 'approved',
+                    reviewed_at = NOW(),
+                    reviewed_by = %s
+                WHERE police_transfer_id = %s
+                """,
+                (reviewed_by, police_transfer_id),
+            )
+
+            conn.commit()
+            return True
+
+        except Error as e:
+            print(f"Database error while approving police transfer request: {e}")
+            if conn:
+                conn.rollback()
+            return False
+
+        finally:
+            if cursor:
+                cursor.close()
+            if conn:
+                conn.close()
+
+    def reject_police_transfer_request(self, police_transfer_id, reviewed_by):
+        conn = None
+        cursor = None
+
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+            self._ensure_sensor_request_tables(cursor)
+
+            cursor.execute(
+                """
+                UPDATE police_transfer_requests ptr
+                SET ptr.status = 'rejected',
+                    ptr.reviewed_at = NOW(),
+                    ptr.reviewed_by = %s
+                WHERE ptr.police_transfer_id = %s
+                  AND ptr.status = 'pending'
+                  AND ptr.target_district_id IN (
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
+                  )
+                """,
+                (reviewed_by, police_transfer_id, reviewed_by),
+            )
+
+            conn.commit()
+            return cursor.rowcount > 0
+
+        except Error as e:
+            print(f"Database error while rejecting police transfer request: {e}")
             return False
 
         finally:

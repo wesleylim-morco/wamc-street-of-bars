@@ -609,6 +609,7 @@ class RequestsView(tk.Toplevel):
         update_requests = self.controller.get_pending_update_requests()
         delete_requests = self.controller.get_pending_delete_requests()
         sensor_requests = self.controller.get_pending_sensor_add_requests()
+        police_transfer_requests = self.controller.get_pending_police_transfer_requests()
 
         total_count = (
             len(bar_requests)
@@ -616,6 +617,7 @@ class RequestsView(tk.Toplevel):
             + len(update_requests)
             + len(delete_requests)
             + len(sensor_requests)
+            + len(police_transfer_requests)
         )
         self.requests_count_label.config(
             text=f"{total_count} pending request{'s' if total_count != 1 else ''}"
@@ -627,6 +629,7 @@ class RequestsView(tk.Toplevel):
             and not update_requests
             and not delete_requests
             and not sensor_requests
+            and not police_transfer_requests
         ):
             tk.Label(
                 self.requests_cards_container,
@@ -697,6 +700,18 @@ class RequestsView(tk.Toplevel):
 
             for request in sensor_requests:
                 self.build_sensor_request_card(request)
+
+        if police_transfer_requests:
+            tk.Label(
+                self.requests_cards_container,
+                text="Police Transfer Requests",
+                fg="#2d3748",
+                bg="#f7fafc",
+                font=("Helvetica", 14, "bold"),
+            ).pack(anchor="w", pady=(16, 10))
+
+            for request in police_transfer_requests:
+                self.build_police_transfer_request_card(request)
 
         self._bind_request_scroll()
 
@@ -1144,6 +1159,90 @@ class RequestsView(tk.Toplevel):
             command=lambda r=request["sensor_request_id"]: self.reject_sensor_request(r),
         ).pack(side="left")
 
+    def build_police_transfer_request_card(self, request):
+        card = ctk.CTkFrame(
+            self.requests_cards_container,
+            fg_color="white",
+            corner_radius=14,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        card.pack(fill="x", pady=(0, 12))
+
+        top_row = tk.Frame(card, bg="white")
+        top_row.pack(fill="x", padx=20, pady=(16, 8))
+
+        tk.Label(
+            top_row,
+            text=f"{request['officer_name']} ({request['officer_email']})",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 14, "bold"),
+        ).pack(side="left")
+
+        tk.Label(
+            top_row,
+            text="Transfer Pending",
+            fg="#975a16",
+            bg="#fefcbf",
+            font=("Helvetica", 10),
+            padx=8,
+            pady=3,
+        ).pack(side="right")
+
+        tk.Label(
+            card,
+            text=f"From: {request['source_district_name']} - {request['source_station_name']}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"To: {request['target_district_name']} - {request['target_station_name']}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"Reason: {request['reason'] or '-'}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"Requested At: {request['requested_at']}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 10))
+
+        button_row = tk.Frame(card, bg="white")
+        button_row.pack(fill="x", padx=20, pady=(0, 16))
+
+        ctk.CTkButton(
+            button_row,
+            text="Approve",
+            fg_color="#38a169",
+            hover_color="#2f855a",
+            width=120,
+            command=lambda r=request["police_transfer_id"]: self.approve_police_transfer_request(r),
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            button_row,
+            text="Reject",
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            width=120,
+            command=lambda r=request["police_transfer_id"]: self.reject_police_transfer_request(r),
+        ).pack(side="left")
+
     def approve_request(self, request_id):
         success, message = self.controller.approve_bar_request(request_id)
         if success:
@@ -1225,6 +1324,22 @@ class RequestsView(tk.Toplevel):
 
     def reject_sensor_request(self, sensor_request_id):
         success, message = self.controller.reject_sensor_add_request(sensor_request_id)
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def approve_police_transfer_request(self, police_transfer_id):
+        success, message = self.controller.approve_police_transfer_request(police_transfer_id)
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def reject_police_transfer_request(self, police_transfer_id):
+        success, message = self.controller.reject_police_transfer_request(police_transfer_id)
         if success:
             messagebox.showinfo("Success", message)
             self.load_requests()

@@ -1724,6 +1724,27 @@ INSERT INTO `police_stations` (`station_id`, `name`, `address`, `district_id`) V
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `police_transfer_requests`
+--
+
+DROP TABLE IF EXISTS `police_transfer_requests`;
+CREATE TABLE `police_transfer_requests` (
+  `police_transfer_id` int(11) NOT NULL,
+  `officer_email` varchar(100) NOT NULL,
+  `source_station_id` int(11) NOT NULL,
+  `target_station_id` int(11) NOT NULL,
+  `source_district_id` int(11) NOT NULL,
+  `target_district_id` int(11) NOT NULL,
+  `reason` text DEFAULT NULL,
+  `status` enum('pending','approved','rejected') DEFAULT 'pending',
+  `requested_at` datetime DEFAULT current_timestamp(),
+  `reviewed_at` datetime DEFAULT NULL,
+  `reviewed_by` varchar(100) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `sensors`
 --
 
@@ -2017,6 +2038,18 @@ ALTER TABLE `police_stations`
   ADD KEY `district_id` (`district_id`);
 
 --
+-- Indexes for table `police_transfer_requests`
+--
+ALTER TABLE `police_transfer_requests`
+  ADD PRIMARY KEY (`police_transfer_id`),
+  ADD KEY `officer_email` (`officer_email`),
+  ADD KEY `source_station_id` (`source_station_id`),
+  ADD KEY `target_station_id` (`target_station_id`),
+  ADD KEY `source_district_id` (`source_district_id`),
+  ADD KEY `target_district_id` (`target_district_id`),
+  ADD KEY `reviewed_by` (`reviewed_by`);
+
+--
 -- Indexes for table `sensors`
 --
 ALTER TABLE `sensors`
@@ -2135,6 +2168,12 @@ ALTER TABLE `messages`
 --
 ALTER TABLE `officers_in_station`
   MODIFY `officers_in_station_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+
+--
+-- AUTO_INCREMENT for table `police_transfer_requests`
+--
+ALTER TABLE `police_transfer_requests`
+  MODIFY `police_transfer_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `sensors_per_bar`
@@ -2280,6 +2319,17 @@ ALTER TABLE `officers_in_station`
 --
 ALTER TABLE `police_stations`
   ADD CONSTRAINT `police_stations_ibfk_1` FOREIGN KEY (`district_id`) REFERENCES `districts` (`district_id`);
+
+--
+-- Constraints for table `police_transfer_requests`
+--
+ALTER TABLE `police_transfer_requests`
+  ADD CONSTRAINT `police_transfer_requests_ibfk_1` FOREIGN KEY (`officer_email`) REFERENCES `users` (`email`),
+  ADD CONSTRAINT `police_transfer_requests_ibfk_2` FOREIGN KEY (`source_station_id`) REFERENCES `police_stations` (`station_id`),
+  ADD CONSTRAINT `police_transfer_requests_ibfk_3` FOREIGN KEY (`target_station_id`) REFERENCES `police_stations` (`station_id`),
+  ADD CONSTRAINT `police_transfer_requests_ibfk_4` FOREIGN KEY (`source_district_id`) REFERENCES `districts` (`district_id`),
+  ADD CONSTRAINT `police_transfer_requests_ibfk_5` FOREIGN KEY (`target_district_id`) REFERENCES `districts` (`district_id`),
+  ADD CONSTRAINT `police_transfer_requests_ibfk_6` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`email`);
 
 --
 -- Constraints for table `sensors`

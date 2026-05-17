@@ -246,6 +246,18 @@ class PoliceOfficerView(BaseView):
             command=self.open_create_officer_modal,
         ).pack(anchor="w", pady=(8, 0))
 
+        ctk.CTkButton(
+            action_inner,
+            text="Request District Transfer",
+            fg_color="#f59e0b",
+            hover_color="#d97706",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            font=("Helvetica", 11),
+            command=self.open_transfer_request_modal,
+        ).pack(anchor="w", pady=(8, 0))
+
     def open_create_officer_modal(self):
         district = self.controller.get_current_user_district() or "your district"
 
@@ -376,6 +388,195 @@ class PoliceOfficerView(BaseView):
             text=result.get("error", "Could not create officer account."),
             fg="#e53e3e",
         )
+
+    def open_transfer_request_modal(self):
+        choices = self.controller.get_police_transfer_choices()
+        current_assignments = choices.get("current_assignments", [])
+        target_stations = choices.get("target_stations", [])
+
+        self._transfer_source_by_label = {
+            self._station_choice_label(station): station["station_id"]
+            for station in current_assignments
+        }
+        self._transfer_target_by_label = {
+            self._station_choice_label(station): station["station_id"]
+            for station in target_stations
+        }
+
+        source_labels = list(self._transfer_source_by_label.keys())
+        target_labels = list(self._transfer_target_by_label.keys())
+
+        modal = tk.Toplevel(self)
+        modal.title("Request District Transfer")
+        modal.geometry("480x470")
+        modal.resizable(False, False)
+        modal.configure(bg="white")
+        modal.grab_set()
+
+        header = tk.Frame(modal, bg="white")
+        header.pack(fill="x", padx=20, pady=(18, 0))
+
+        tk.Label(
+            header,
+            text="Request District Transfer",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 15, "bold"),
+        ).pack(side="left")
+
+        tk.Button(
+            header,
+            text="X",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 12),
+            bd=0,
+            cursor="hand2",
+            command=modal.destroy,
+        ).pack(side="right")
+
+        tk.Label(
+            modal,
+            text="City Council for the target district will review this request.",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+            wraplength=420,
+            justify="left",
+        ).pack(anchor="w", padx=20, pady=(4, 16))
+
+        form = tk.Frame(modal, bg="white")
+        form.pack(fill="x", padx=20)
+
+        tk.Label(
+            form,
+            text="Current District",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11, "bold"),
+        ).pack(anchor="w", pady=(0, 4))
+
+        self._transfer_source_box = ctk.CTkComboBox(
+            form,
+            values=source_labels if source_labels else ["No assigned districts"],
+            state="readonly",
+            fg_color="white",
+            border_color="#e2e8f0",
+            text_color="#2d3748",
+            height=38,
+        )
+        self._transfer_source_box.pack(fill="x", pady=(0, 10))
+        self._transfer_source_box.set(source_labels[0] if source_labels else "No assigned districts")
+
+        tk.Label(
+            form,
+            text="Target District",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11, "bold"),
+        ).pack(anchor="w", pady=(0, 4))
+
+        self._transfer_target_box = ctk.CTkComboBox(
+            form,
+            values=target_labels if target_labels else ["No available districts"],
+            state="readonly",
+            fg_color="white",
+            border_color="#e2e8f0",
+            text_color="#2d3748",
+            height=38,
+        )
+        self._transfer_target_box.pack(fill="x", pady=(0, 10))
+        self._transfer_target_box.set(target_labels[0] if target_labels else "No available districts")
+
+        tk.Label(
+            form,
+            text="Reason",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11, "bold"),
+        ).pack(anchor="w", pady=(0, 4))
+
+        self._transfer_reason_entry = ctk.CTkEntry(
+            form,
+            placeholder_text="Optional reason",
+            fg_color="white",
+            border_color="#e2e8f0",
+            text_color="#2d3748",
+            height=38,
+        )
+        self._transfer_reason_entry.pack(fill="x", pady=(0, 10))
+
+        self._transfer_status = tk.Label(
+            modal,
+            text="",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+            wraplength=420,
+            justify="left",
+        )
+        self._transfer_status.pack(anchor="w", padx=20, pady=(0, 10))
+
+        footer = tk.Frame(modal, bg="white")
+        footer.pack(fill="x", padx=20, pady=(0, 18))
+
+        ctk.CTkButton(
+            footer,
+            text="Cancel",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=36,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=modal.destroy,
+        ).pack(side="right", padx=(8, 0))
+
+        ctk.CTkButton(
+            footer,
+            text="Submit Request",
+            fg_color="#f59e0b",
+            hover_color="#d97706",
+            text_color="white",
+            corner_radius=8,
+            height=36,
+            font=("Helvetica", 11),
+            command=lambda: self._submit_transfer_request(modal),
+        ).pack(side="right")
+
+    def _station_choice_label(self, station):
+        return (
+            f"{station.get('district_name', '')} - "
+            f"{station.get('station_name', '')}"
+        ).strip(" -")
+
+    def _submit_transfer_request(self, modal):
+        source_label = self._transfer_source_box.get().strip()
+        target_label = self._transfer_target_box.get().strip()
+        source_station_id = self._transfer_source_by_label.get(source_label)
+        target_station_id = self._transfer_target_by_label.get(target_label)
+
+        if not source_station_id or not target_station_id:
+            self._transfer_status.config(
+                text="Please choose a valid current and target district.",
+                fg="#e53e3e",
+            )
+            return
+
+        success, message = self.controller.submit_police_transfer_request(
+            source_station_id,
+            target_station_id,
+            self._transfer_reason_entry.get().strip(),
+        )
+
+        if success:
+            messagebox.showinfo("Transfer Requested", message)
+            modal.destroy()
+            return
+
+        self._transfer_status.config(text=message, fg="#e53e3e")
 
     def _build_two_panel(self):
         panels = tk.Frame(self.content_frame, bg="#f0f4f8")
