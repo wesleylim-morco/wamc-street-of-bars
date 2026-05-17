@@ -60,6 +60,7 @@ class CityCouncilView(BaseView):
         right_frame.grid_columnconfigure(1, weight=0)
         right_frame.grid_columnconfigure(2, weight=0)
         right_frame.grid_columnconfigure(3, weight=0)
+        right_frame.grid_columnconfigure(4, weight=0)
 
         ctk.CTkButton(
             right_frame,
@@ -97,9 +98,9 @@ class CityCouncilView(BaseView):
             command=self._on_weekly_report,
         ).grid(row=0, column=2, padx=(0, 8), pady=10)
 
-        # Inbox button with unread badge
+        # Inbox button with unread badge — fixed to column 3 (was clashing with Weekly Report at column 2)
         inbox_container = tk.Frame(right_frame, bg="#4da6ff")
-        inbox_container.grid(row=0, column=2, padx=(0, 8), pady=10)
+        inbox_container.grid(row=0, column=3, padx=(0, 8), pady=10)
 
         self.inbox_button = ctk.CTkButton(
             inbox_container,
@@ -140,7 +141,7 @@ class CityCouncilView(BaseView):
             font=("Helvetica", 12),
             command=self.logout
         )
-        self.logout_button.grid(row=0, column=3, padx=(8, 0), pady=10, sticky="e")
+        self.logout_button.grid(row=0, column=4, padx=(8, 0), pady=10, sticky="e")
 
     # --------------------------------------------------
     # Override: fully rebuild dashboard after returning
