@@ -1,6 +1,7 @@
 import tkinter as tk
 import customtkinter as ctk
 from Views.BaseView import BaseView
+from Views.RequestsView import RequestsView
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -581,91 +582,7 @@ class CustomerView(BaseView):
     # ─────────────────────────────────────────────
 
     def open_bar_request_form(self):
-        self.request_window = ctk.CTkToplevel(self.winfo_toplevel())
-        self.request_window.title("Request to Open a Bar")
-        self.request_window.geometry("420x520")
-        self.request_window.transient(self)
-        self.request_window.grab_set()
-
-        ctk.CTkLabel(
-            self.request_window,
-            text="Open a Bar Request",
-            font=("Helvetica", 20, "bold")
-        ).pack(pady=(20, 10))
-
-        ctk.CTkLabel(
-            self.request_window,
-            text="Submit your request for city council review",
-            font=("Helvetica", 11),
-            text_color="#718096"
-        ).pack(pady=(0, 20))
-
-        self.req_bar_name = ctk.CTkEntry(
-            self.request_window,
-            placeholder_text="Bar Name",
-            width=320
+        self.request_window = RequestsView.customer_bar_request(
+            self.winfo_toplevel(),
+            self.controller,
         )
-        self.req_bar_name.pack(pady=10)
-
-        self.req_bar_address = ctk.CTkEntry(
-            self.request_window,
-            placeholder_text="Bar Address",
-            width=320
-        )
-        self.req_bar_address.pack(pady=10)
-
-        self.req_license_type = ctk.CTkComboBox(
-            self.request_window,
-            values=["Alcohol", "Music", "Outdoor Seating", "Late Night", "VIP Service"],
-            width=320
-        )
-        self.req_license_type.pack(pady=10)
-        self.req_license_type.set("Alcohol")
-
-        district_names = [
-            d for d in self.controller.get_all_districts()
-            if d not in {"All Districts", "All"}
-        ]
-
-        self.req_district = ctk.CTkComboBox(
-            self.request_window,
-            values=district_names if district_names else ["Downtown"],
-            width=320
-        )
-        self.req_district.pack(pady=10)
-        self.req_district.set(district_names[0] if district_names else "Downtown")
-
-        ctk.CTkButton(
-            self.request_window,
-            text="Submit Request",
-            fg_color="#4da6ff",
-            hover_color="#3d96ef",
-            height=40,
-            width=320,
-            command=self.submit_bar_request
-        ).pack(pady=(25, 10))
-
-        self.request_status_label = ctk.CTkLabel(
-            self.request_window,
-            text="",
-            font=("Helvetica", 11)
-        )
-        self.request_status_label.pack(pady=(5, 10))
-
-    def submit_bar_request(self):
-        data = {
-            "bar_name":     self.req_bar_name.get().strip(),
-            "bar_address":  self.req_bar_address.get().strip(),
-            "license_type": self.req_license_type.get().strip(),
-            "district":     self.req_district.get().strip(),
-        }
-
-        success, message = self.controller.submit_bar_request(data)
-
-        self.request_status_label.configure(
-            text=message,
-            text_color="green" if success else "red",
-        )
-
-        if success:
-            self.request_window.after(1200, self.request_window.destroy)

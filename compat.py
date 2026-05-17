@@ -67,3 +67,25 @@ def _bind(widget, callback):
     if IS_LINUX:
         widget.bind("<Button-4>", callback)
         widget.bind("<Button-5>", callback)
+
+
+# Request popup scroll helpers
+
+def request_scroll_delta(event) -> int:
+    num = getattr(event, "num", None)
+    delta = getattr(event, "delta", 0) or 0
+
+    if num == 4:
+        return -1
+    if num == 5:
+        return 1
+    if delta:
+        units = int(abs(delta) / 120) or 1
+        return -units if delta > 0 else units
+    return 0
+
+
+def bind_request_mousewheel(widget, callback):
+    _bind(widget, callback)
+    for child in widget.winfo_children():
+        bind_request_mousewheel(child, callback)
