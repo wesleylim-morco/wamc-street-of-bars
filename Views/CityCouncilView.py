@@ -1,7 +1,9 @@
 import tkinter as tk
 import customtkinter as ctk
+from tkinter import messagebox
 from Views.BaseView import BaseView
 from Views.RequestsView import RequestsView
+from compat import scroll_delta, bind_mousewheel_all, unbind_mousewheel_all
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -56,11 +58,20 @@ class CityCouncilView(BaseView):
         for widget in right_frame.winfo_children():
             widget.destroy()
 
-        right_frame.grid_columnconfigure(0, weight=0)
-        right_frame.grid_columnconfigure(1, weight=0)
-        right_frame.grid_columnconfigure(2, weight=0)
-        right_frame.grid_columnconfigure(3, weight=0)
-        right_frame.grid_columnconfigure(4, weight=0)
+        for col in range(6):
+            right_frame.grid_columnconfigure(col, weight=0)
+
+        ctk.CTkButton(
+            right_frame,
+            text="🗺  Manage Districts",
+            fg_color="#7c3aed",
+            hover_color="#6d28d9",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            font=("Helvetica", 12),
+            command=self._on_manage_districts,
+        ).grid(row=0, column=0, padx=(0, 8), pady=10)
 
         ctk.CTkButton(
             right_frame,
@@ -72,7 +83,7 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self.open_requests_popup,
-        ).grid(row=0, column=0, padx=(0, 8), pady=10)
+        ).grid(row=0, column=1, padx=(0, 8), pady=10)
 
         ctk.CTkButton(
             right_frame,
@@ -84,7 +95,7 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self._on_all_time_report,
-        ).grid(row=0, column=1, padx=(0, 8), pady=10)
+        ).grid(row=0, column=2, padx=(0, 8), pady=10)
 
         ctk.CTkButton(
             right_frame,
@@ -96,11 +107,11 @@ class CityCouncilView(BaseView):
             height=36,
             font=("Helvetica", 12),
             command=self._on_weekly_report,
-        ).grid(row=0, column=2, padx=(0, 8), pady=10)
+        ).grid(row=0, column=3, padx=(0, 8), pady=10)
 
-        # Inbox button with unread badge — fixed to column 3 (was clashing with Weekly Report at column 2)
+        # Inbox button with unread badge
         inbox_container = tk.Frame(right_frame, bg="#4da6ff")
-        inbox_container.grid(row=0, column=3, padx=(0, 8), pady=10)
+        inbox_container.grid(row=0, column=4, padx=(0, 8), pady=10)
 
         self.inbox_button = ctk.CTkButton(
             inbox_container,
@@ -141,7 +152,7 @@ class CityCouncilView(BaseView):
             font=("Helvetica", 12),
             command=self.logout
         )
-        self.logout_button.grid(row=0, column=4, padx=(8, 0), pady=10, sticky="e")
+        self.logout_button.grid(row=0, column=5, padx=(8, 0), pady=10, sticky="e")
 
     # --------------------------------------------------
     # Override: fully rebuild dashboard after returning
@@ -405,7 +416,7 @@ class CityCouncilView(BaseView):
 
         self.canvas.bind("<Configure>", self._on_canvas_configure)
 
-        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+        bind_mousewheel_all(self.canvas, self._on_mousewheel)
 
     def _on_cards_configure(self, _e):
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
@@ -416,7 +427,7 @@ class CityCouncilView(BaseView):
     def _on_mousewheel(self, e):
         try:
             if self.canvas and self.canvas.winfo_exists():
-                self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+                self.canvas.yview_scroll(scroll_delta(e), "units")
         except Exception:
             pass
 
@@ -669,6 +680,9 @@ class CityCouncilView(BaseView):
             font=("Helvetica", 10)
         ).pack(anchor="w", padx=20, pady=(0, 14))
 
+    def _on_manage_districts(self):
+        DistrictManagerDialog(self.winfo_toplevel(), self.controller)
+
     def on_show(self):
         super().on_show()
         self.update_district_badge()
@@ -685,3 +699,259 @@ class CityCouncilView(BaseView):
             self.winfo_toplevel(),
             self.controller,
         )
+
+
+# ---------------------------------------------------------------------------
+# District Manager Dialog
+# ---------------------------------------------------------------------------
+
+class DistrictManagerDialog(tk.Toplevel):
+    def __init__(self, parent, controller):
+        super().__init__(parent)
+        self.controller = controller
+        self.title("Manage Districts")
+        self.geometry("700x560")
+        self.transient(parent)
+        self.grab_set()
+        self.resizable(False, False)
+        # Match CTk light-mode background so CTk child widgets blend in
+        self.configure(bg="#f0f0f0")
+
+        self._build()
+        self._load_districts()
+
+    #UI 
+
+    def _build(self):
+        # Title 
+        ctk.CTkLabel(
+            self,
+            text="🗺  District Management",
+            font=("Helvetica", 18, "bold"),
+        ).pack(pady=(20, 4))
+
+        ctk.CTkLabel(
+            self,
+            text="View existing districts and create new ones for the city map",
+            font=("Helvetica", 11),
+            text_color="#718096",
+        ).pack(pady=(0, 16))
+
+        # Body — left: list, right: form 
+        body = ctk.CTkFrame(self, fg_color="transparent")
+        body.pack(fill="both", expand=True, padx=20, pady=(0, 20))
+        body.grid_columnconfigure(0, weight=1)
+        body.grid_columnconfigure(1, weight=0)
+        body.grid_rowconfigure(0, weight=1)
+
+        # ---- District list (left) — CTkScrollableFrame handles scroll/cross-platform ---
+        list_frame = ctk.CTkFrame(body, corner_radius=12)
+        list_frame.grid(row=0, column=0, sticky="nsew", padx=(0, 12))
+        list_frame.grid_rowconfigure(1, weight=1)
+        list_frame.grid_columnconfigure(0, weight=1)
+
+        ctk.CTkLabel(
+            list_frame,
+            text="Existing Districts",
+            font=("Helvetica", 13, "bold"),
+            anchor="w",
+        ).grid(row=0, column=0, sticky="w", padx=16, pady=(14, 6))
+
+        self._scrollable = ctk.CTkScrollableFrame(
+            list_frame,
+            corner_radius=0,
+            fg_color="transparent",
+        )
+        self._scrollable.grid(row=1, column=0, sticky="nsew", padx=4, pady=(0, 8))
+        self._scrollable.grid_columnconfigure(0, weight=1)
+
+        # Store reference to the inner frame that we pack rows into
+        self._list_inner = self._scrollable
+
+        # Create form (right) 
+        form_frame = ctk.CTkFrame(body, corner_radius=12, width=260)
+        form_frame.grid(row=0, column=1, sticky="nsew")
+        form_frame.grid_propagate(False)
+
+        ctk.CTkLabel(
+            form_frame,
+            text="Create New District",
+            font=("Helvetica", 13, "bold"),
+            anchor="w",
+        ).pack(anchor="w", padx=16, pady=(14, 2))
+
+        ctk.CTkLabel(
+            form_frame,
+            text="Bounds use the 0–100 map coordinate space",
+            font=("Helvetica", 10),
+            text_color="#718096",
+            anchor="w",
+            wraplength=220,
+        ).pack(anchor="w", padx=16, pady=(0, 10))
+
+        self._name_entry = ctk.CTkEntry(
+            form_frame,
+            placeholder_text="District Name",
+            width=228,
+            height=36,
+        )
+        self._name_entry.pack(padx=16, pady=(0, 8))
+
+        # 2×2 coordinate grid — use CTkFrame so bg matches the panel
+        coord_outer = ctk.CTkFrame(form_frame, fg_color="transparent")
+        coord_outer.pack(padx=16, pady=(0, 4))
+        coord_outer.grid_columnconfigure(0, weight=1)
+        coord_outer.grid_columnconfigure(1, weight=1)
+
+        self._coord_entries: dict[str, ctk.CTkEntry] = {}
+        for idx, (key, ph) in enumerate([
+            ("min_x", "Min X"), ("max_x", "Max X"),
+            ("min_y", "Min Y"), ("max_y", "Max Y"),
+        ]):
+            col = idx % 2
+            row = idx // 2
+            entry = ctk.CTkEntry(
+                coord_outer,
+                placeholder_text=ph,
+                width=106,
+                height=34,
+            )
+            entry.grid(row=row, column=col, padx=(0 if col == 0 else 4, 0), pady=3)
+            self._coord_entries[key] = entry
+
+        # Error label. hidden until needed (avoids permanent gap)
+        self._err_label = ctk.CTkLabel(
+            form_frame,
+            text="",
+            font=("Helvetica", 10),
+            text_color="#e53e3e",
+            wraplength=220,
+            anchor="w",
+            justify="left",
+        )
+
+        ctk.CTkButton(
+            form_frame,
+            text="➕  Create District",
+            fg_color="#7c3aed",
+            hover_color="#6d28d9",
+            text_color="white",
+            corner_radius=10,
+            height=38,
+            font=("Helvetica", 12, "bold"),
+            width=228,
+            command=self._on_create,
+        ).pack(padx=16, pady=(12, 6))
+
+        ctk.CTkButton(
+            form_frame,
+            text="Close",
+            fg_color="transparent",
+            hover_color=("#e2e8f0", "#3a3a3a"),
+            text_color=("#4a5568", "#cbd5e0"),
+            border_width=1,
+            border_color=("#cbd5e0", "#555555"),
+            corner_radius=10,
+            height=36,
+            width=228,
+            font=("Helvetica", 12),
+            command=self.destroy,
+        ).pack(padx=16, pady=(0, 14))
+
+    def _show_error(self, msg: str):
+        self._err_label.configure(text=msg)
+        self._err_label.pack(anchor="w", padx=16, pady=(4, 0))
+
+    def _clear_error(self):
+        self._err_label.configure(text="")
+        self._err_label.pack_forget()
+
+    def _load_districts(self):
+        for w in self._list_inner.winfo_children():
+            w.destroy()
+
+        districts = self.controller.get_districts_detailed()
+
+        if not districts:
+            ctk.CTkLabel(
+                self._list_inner,
+                text="No districts found.",
+                text_color="#a0aec0",
+                font=("Helvetica", 11),
+                anchor="w",
+            ).pack(anchor="w", padx=16, pady=16)
+            return
+
+        # Column headers
+        hdr = ctk.CTkFrame(self._list_inner, fg_color=("#edf2f7", "#2d2d2d"), corner_radius=6)
+        hdr.pack(fill="x", pady=(0, 2))
+        hdr.grid_columnconfigure(0, weight=1)
+        for col, text in enumerate(["Name", "X Range", "Y Range", "Bars"]):
+            ctk.CTkLabel(
+                hdr, text=text,
+                text_color=("#718096", "#a0aec0"),
+                font=("Helvetica", 10, "bold"),
+                anchor="w",
+            ).grid(row=0, column=col, sticky="w",
+                   padx=(12 if col == 0 else 8, 0), pady=6)
+
+        for i, d in enumerate(districts):
+            row_fg = ("#ffffff", "#2b2b2b") if i % 2 == 0 else ("#f7fafc", "#323232")
+            row = ctk.CTkFrame(self._list_inner, fg_color=row_fg, corner_radius=0)
+            row.pack(fill="x")
+            row.grid_columnconfigure(0, weight=1)
+
+            ctk.CTkLabel(
+                row, text=d["name"],
+                text_color=("#2d3748", "#e2e8f0"),
+                font=("Helvetica", 11, "bold"),
+                anchor="w",
+            ).grid(row=0, column=0, sticky="w", padx=(12, 0), pady=7)
+
+            for col, val in enumerate([
+                f"{d['min_x']}–{d['max_x']}",
+                f"{d['min_y']}–{d['max_y']}",
+                str(d.get("bar_count", 0)),
+            ], start=1):
+                ctk.CTkLabel(
+                    row, text=val,
+                    text_color=("#718096", "#a0aec0"),
+                    font=("Helvetica", 10),
+                    anchor="w",
+                ).grid(row=0, column=col, sticky="w", padx=(8, 0), pady=7)
+
+    def _on_list_scroll(self, e):
+        # Kept for backward compat — CTkScrollableFrame handles its own scroll
+        pass
+
+    def _on_create(self):
+        self._clear_error()
+        name = self._name_entry.get().strip()
+
+        raw = {k: v.get().strip() for k, v in self._coord_entries.items()}
+        try:
+            min_x = int(raw["min_x"])
+            max_x = int(raw["max_x"])
+            min_y = int(raw["min_y"])
+            max_y = int(raw["max_y"])
+        except ValueError:
+            self._show_error("Coordinate fields must be whole numbers.")
+            return
+
+        result = self.controller.create_district(name, min_x, max_x, min_y, max_y)
+
+        if not result.get("ok"):
+            self._show_error(result.get("error", "Unknown error."))
+            return
+
+        # Clear form
+        self._name_entry.delete(0, "end")
+        for entry in self._coord_entries.values():
+            entry.delete(0, "end")
+
+        messagebox.showinfo(
+            "District Created",
+            f"District '{name}' was created successfully.",
+            parent=self,
+        )
+        self._load_districts()

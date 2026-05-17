@@ -556,6 +556,55 @@ class BarModel:
         finally:
             self._close(conn, cursor)
 
+    def get_districts_detailed(self) -> list[dict]:
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT d.district_id, d.name,
+                       d.min_x, d.max_x, d.min_y, d.max_y,
+                       COUNT(b.bar_id) AS bar_count
+                FROM districts d
+                LEFT JOIN bars b ON b.district_id = d.district_id
+                GROUP BY d.district_id, d.name, d.min_x, d.max_x, d.min_y, d.max_y
+                ORDER BY d.name
+            """)
+            return cursor.fetchall()
+        except Error as e:
+            print(f"Error loading districts: {e}")
+            return []
+        finally:
+            self._close(conn, cursor)
+
+    def create_district(self, name: str, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
+    # Returns {'ok': True} or {'ok': False, 'error': str}.
+        conn = None
+        cursor = None
+        name = (name or "").strip()
+        if not name:
+            return {"ok": False, "error": "District name is required."}
+        if min_x >= max_x or min_y >= max_y:
+            return {"ok": False, "error": "Invalid bounds: min must be less than max."}
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor()
+            # Check duplicate name
+            cursor.execute("SELECT 1 FROM districts WHERE LOWER(name) = LOWER(%s)", (name,))
+            if cursor.fetchone():
+                return {"ok": False, "error": f"A district named '{name}' already exists."}
+            cursor.execute(
+                "INSERT INTO districts (name, min_x, max_x, min_y, max_y) VALUES (%s, %s, %s, %s, %s)",
+                (name, min_x, max_x, min_y, max_y),
+            )
+            conn.commit()
+            return {"ok": True}
+        except Error as e:
+            return {"ok": False, "error": str(e)}
+        finally:
+            self._close(conn, cursor)
+
     def _close(self, conn, cursor):
         if cursor: cursor.close()
         if conn:   conn.close()

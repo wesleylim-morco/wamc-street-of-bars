@@ -8,7 +8,7 @@ from compat import bind_request_mousewheel, request_scroll_delta
 SENSOR_TYPES = ["distance", "camera", "air quality", "ldr"]
 
 
-class RequestsView(ctk.CTkToplevel):
+class RequestsView(tk.Toplevel):
     @classmethod
     def city_council(cls, parent, controller):
         return cls(parent, controller, mode="city_council")
@@ -38,6 +38,7 @@ class RequestsView(ctk.CTkToplevel):
     def _build_city_council_popup(self, parent):
         self.title("Incoming Requests")
         self.geometry("900x600")
+        self.configure(bg="#f7fafc")
         self.transient(parent)
         self.grab_set()
 
@@ -102,6 +103,7 @@ class RequestsView(ctk.CTkToplevel):
     def _build_customer_bar_request_popup(self, parent):
         self.title("Request to Open a Bar")
         self.geometry("460x680")
+        self.configure(bg="#f0f0f0")
         self.transient(parent)
         self.grab_set()
 
@@ -198,7 +200,7 @@ class RequestsView(ctk.CTkToplevel):
     def _build_bar_owner_requests_popup(self):
         self.title("Requests")
         self.geometry("560x540")
-        self.configure(fg_color="#f0f4f8")
+        self.configure(bg="#f0f4f8")
         self.resizable(False, False)
 
         tk.Label(

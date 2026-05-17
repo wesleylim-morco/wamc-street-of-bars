@@ -112,3 +112,9 @@ class Model:
 
     def get_active_alerts(self) -> list[dict]:
         return self.bar_model.get_active_alerts()
+
+    def get_districts_detailed(self) -> list[dict]:
+        return self.bar_model.get_districts_detailed()
+
+    def create_district(self, name: str, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
+        return self.bar_model.create_district(name, min_x, max_x, min_y, max_y)

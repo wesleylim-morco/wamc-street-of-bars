@@ -219,6 +219,12 @@ class Controller:
     def get_all_districts(self) -> list[str]:
         return self.model.get_all_districts()
 
+    def get_districts_detailed(self) -> list[dict]:
+        return self.model.get_districts_detailed()
+
+    def create_district(self, name: str, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
+        return self.model.create_district(name, min_x, max_x, min_y, max_y)
+
     def load_bars_by_district(self, district: str) -> list[dict]:
         if not district or district == "All":
             return self.load_bars()
