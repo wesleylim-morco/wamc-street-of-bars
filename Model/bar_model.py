@@ -618,18 +618,18 @@ class BarModel:
                     b.name,
                     b.address,
                     b.capacity,
+                    b.approval_status,
                     d.name AS district,
-                    l.license_id,
-                    l.license_type,
-                    l.license_number,
-                    l.issued_date,
+                    boh.license_id,
+                    br.license_type,
                     u.username AS owner_name,
                     u.email AS owner_email
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
-                LEFT JOIN licenses l ON l.bar_id = b.bar_id
                 LEFT JOIN bar_ownership_history boh
                     ON boh.bar_id = b.bar_id AND boh.is_owned = 1 AND boh.end_date IS NULL
+                LEFT JOIN bar_requests br
+                    ON br.request_id = boh.license_id
                 LEFT JOIN users u ON u.email = boh.email
                 ORDER BY d.name, b.name
             """)
@@ -641,22 +641,26 @@ class BarModel:
             self._close(conn, cursor)
 
     def council_revoke_license(self, bar_id: int, reviewed_by: str) -> dict:
-        """Revoke (delete) a bar's license without deleting the bar itself."""
+        """Revoke a bar's license by clearing its license_id and marking bar unapproved."""
         conn = None
         cursor = None
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
-            # Check bar exists
             cursor.execute("SELECT bar_id, name FROM bars WHERE bar_id = %s", (bar_id,))
             bar = cursor.fetchone()
             if not bar:
                 return {"ok": False, "error": "Bar not found."}
-            # Delete license rows (handle optional junction table)
-            cursor.execute("SHOW TABLES LIKE 'licenses_per_bar'")
-            if cursor.fetchone():
-                cursor.execute("DELETE FROM licenses_per_bar WHERE bar_id = %s", (bar_id,))
-            cursor.execute("DELETE FROM licenses WHERE bar_id = %s", (bar_id,))
+            # Clear license_id from ownership history
+            cursor.execute(
+                "UPDATE bar_ownership_history SET license_id = NULL WHERE bar_id = %s",
+                (bar_id,),
+            )
+            # Mark bar as no longer approved
+            cursor.execute(
+                "UPDATE bars SET approval_status = 'revoked' WHERE bar_id = %s",
+                (bar_id,),
+            )
             conn.commit()
             return {"ok": True}
         except Error as e:
@@ -701,12 +705,7 @@ class BarModel:
                 if cursor.fetchone():
                     cursor.execute(f"DELETE FROM {tbl} WHERE bar_id = %s", (bar_id,))
 
-            cursor.execute("SHOW TABLES LIKE 'licenses_per_bar'")
-            if cursor.fetchone():
-                cursor.execute("DELETE FROM licenses_per_bar WHERE bar_id = %s", (bar_id,))
-
             cursor.execute("DELETE FROM sensors WHERE bar_id = %s", (bar_id,))
-            cursor.execute("DELETE FROM licenses WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bar_transfer_requests WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bar_update_requests WHERE bar_id = %s", (bar_id,))
 
