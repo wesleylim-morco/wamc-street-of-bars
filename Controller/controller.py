@@ -16,6 +16,9 @@ from Views.CrowdednessMapView import CrowdednessMapView
 from Views.ReportView import ReportView
 
 
+VALID_SENSOR_TYPES = {"air quality", "ldr", "distance", "camera"}
+
+
 class AuthController:
     def __init__(self, app):
         self.app = app
@@ -233,14 +236,43 @@ class Controller:
     # --------------------------------------------------
     # Requests
     # --------------------------------------------------
+    def _validate_sensor_items(self, sensors):
+        cleaned = []
+        for sensor in sensors or []:
+            sensor_type = (sensor.get("sensor_type") or "").strip().lower()
+            location = (sensor.get("location") or "").strip()
+
+            if sensor_type == "air_quality":
+                sensor_type = "air quality"
+
+            if sensor_type not in VALID_SENSOR_TYPES:
+                return None, "Please choose a valid sensor type."
+
+            if not location:
+                return None, "Please enter a location for every sensor."
+
+            cleaned.append({
+                "sensor_type": sensor_type,
+                "location": location,
+            })
+
+        if not cleaned:
+            return None, "Please add at least one sensor."
+
+        return cleaned, None
+
     def submit_bar_request(self, data):
         bar_name = data.get("bar_name", "").strip()
         bar_address = data.get("bar_address", "").strip()
         license_type = data.get("license_type", "").strip()
         district_name = data.get("district", "").strip()
+        sensors, sensor_error = self._validate_sensor_items(data.get("sensors"))
 
         if not bar_name or not bar_address or not license_type or not district_name:
             return False, "Please fill in all fields."
+
+        if sensor_error:
+            return False, sensor_error
 
         user = self.model.current_user
         if not user:
@@ -256,6 +288,7 @@ class Controller:
             bar_address=bar_address,
             license_type=license_type,
             district_id=district_id,
+            sensors=sensors,
         )
 
         if success:
@@ -369,6 +402,46 @@ class Controller:
         if success:
             return True, "Update request rejected successfully."
         return False, "Could not reject update request."
+
+    def submit_sensor_add_request(self, sensors):
+        sensor_items, sensor_error = self._validate_sensor_items(sensors)
+        if sensor_error:
+            return False, sensor_error
+
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        return self.model.create_sensor_add_request(
+            owner_email=user.email,
+            sensors=sensor_items,
+        )
+
+    def get_pending_sensor_add_requests(self):
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_pending_sensor_add_requests(user.email)
+
+    def approve_sensor_add_request(self, sensor_request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.approve_sensor_add_request(sensor_request_id, user.email)
+        if success:
+            return True, "Sensor request approved successfully."
+        return False, "Could not approve sensor request."
+
+    def reject_sensor_add_request(self, sensor_request_id):
+        user = self.model.current_user
+        if not user:
+            return False, "No logged-in user found."
+
+        success = self.model.reject_sensor_add_request(sensor_request_id, user.email)
+        if success:
+            return True, "Sensor request rejected successfully."
+        return False, "Could not reject sensor request."
 
     # --------------------------------------------------
     # City Council Reports

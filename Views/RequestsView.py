@@ -5,6 +5,9 @@ from tkinter import messagebox
 from compat import bind_request_mousewheel, request_scroll_delta
 
 
+SENSOR_TYPES = ["distance", "camera", "air quality", "ldr"]
+
+
 class RequestsView(ctk.CTkToplevel):
     @classmethod
     def city_council(cls, parent, controller):
@@ -98,7 +101,7 @@ class RequestsView(ctk.CTkToplevel):
 
     def _build_customer_bar_request_popup(self, parent):
         self.title("Request to Open a Bar")
-        self.geometry("420x520")
+        self.geometry("460x680")
         self.transient(parent)
         self.grab_set()
 
@@ -151,6 +154,30 @@ class RequestsView(ctk.CTkToplevel):
         self.req_district.pack(pady=10)
         self.req_district.set(district_names[0] if district_names else "Downtown")
 
+        tk.Label(
+            self,
+            text="Sensors",
+            font=("Helvetica", 12, "bold"),
+            bg="#f0f0f0",
+            fg="#2d3748",
+        ).pack(anchor="w", padx=70, pady=(8, 4))
+
+        self.customer_sensor_rows = []
+        self.customer_sensors_frame = tk.Frame(self, bg="#f0f0f0")
+        self.customer_sensors_frame.pack(fill="x", padx=70, pady=(0, 8))
+        self._add_sensor_row(self.customer_sensors_frame, self.customer_sensor_rows)
+
+        ctk.CTkButton(
+            self,
+            text="Add Sensor",
+            width=120,
+            height=30,
+            command=lambda: self._add_sensor_row(
+                self.customer_sensors_frame,
+                self.customer_sensor_rows,
+            ),
+        ).pack(anchor="w", padx=70, pady=(0, 10))
+
         ctk.CTkButton(
             self,
             text="Submit Request",
@@ -170,7 +197,7 @@ class RequestsView(ctk.CTkToplevel):
 
     def _build_bar_owner_requests_popup(self):
         self.title("Requests")
-        self.geometry("520x460")
+        self.geometry("560x540")
         self.configure(fg_color="#f0f4f8")
         self.resizable(False, False)
 
@@ -213,6 +240,14 @@ class RequestsView(ctk.CTkToplevel):
             button_row,
             text="Modify Bar Data",
             command=self.show_owner_update_form,
+            width=150,
+            height=36,
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            button_row,
+            text="Add Sensors",
+            command=self.show_owner_sensor_form,
             width=150,
             height=36,
         ).pack(side="left")
@@ -314,6 +349,96 @@ class RequestsView(ctk.CTkToplevel):
             height=36,
         ).pack(pady=(0, 10))
 
+    def show_owner_sensor_form(self):
+        self._clear_owner_request_content()
+
+        tk.Label(
+            self.owner_request_content_frame,
+            text="Add Sensors",
+            font=("Helvetica", 13, "bold"),
+            bg="#f0f4f8",
+            fg="#2d3748",
+        ).pack(anchor="w", pady=(0, 8))
+
+        self.owner_sensor_rows = []
+        self.owner_sensors_frame = tk.Frame(self.owner_request_content_frame, bg="#f0f4f8")
+        self.owner_sensors_frame.pack(fill="x", pady=(0, 10))
+        self._add_sensor_row(self.owner_sensors_frame, self.owner_sensor_rows)
+
+        action_row = tk.Frame(self.owner_request_content_frame, bg="#f0f4f8")
+        action_row.pack(fill="x", pady=(0, 16))
+
+        ctk.CTkButton(
+            action_row,
+            text="Add Sensor",
+            command=lambda: self._add_sensor_row(
+                self.owner_sensors_frame,
+                self.owner_sensor_rows,
+            ),
+            width=130,
+            height=34,
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            action_row,
+            text="Send Sensor Request",
+            command=self.submit_owner_sensor_request,
+            width=180,
+            height=34,
+        ).pack(side="left")
+
+    def _add_sensor_row(self, parent, rows):
+        row_frame = tk.Frame(parent, bg=parent.cget("bg"))
+        row_frame.pack(fill="x", pady=(0, 8))
+
+        type_box = ctk.CTkComboBox(
+            row_frame,
+            values=SENSOR_TYPES,
+            width=135,
+        )
+        type_box.pack(side="left", padx=(0, 8))
+        type_box.set(SENSOR_TYPES[0])
+
+        location_entry = ctk.CTkEntry(
+            row_frame,
+            width=210,
+            placeholder_text="Sensor location",
+        )
+        location_entry.pack(side="left", padx=(0, 8))
+
+        row_data = {
+            "frame": row_frame,
+            "type": type_box,
+            "location": location_entry,
+        }
+
+        def remove_row():
+            if row_data in rows:
+                rows.remove(row_data)
+            row_frame.destroy()
+
+        ctk.CTkButton(
+            row_frame,
+            text="Remove",
+            width=80,
+            height=28,
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            command=remove_row,
+        ).pack(side="left")
+
+        rows.append(row_data)
+
+    def _collect_sensor_rows(self, rows):
+        return [
+            {
+                "sensor_type": row["type"].get().strip(),
+                "location": row["location"].get().strip(),
+            }
+            for row in rows
+            if row["frame"].winfo_exists()
+        ]
+
     def _bind_request_scroll(self):
         bind_request_mousewheel(self, self._on_mousewheel)
 
@@ -334,6 +459,7 @@ class RequestsView(ctk.CTkToplevel):
             "bar_address": self.req_bar_address.get().strip(),
             "license_type": self.req_license_type.get().strip(),
             "district": self.req_district.get().strip(),
+            "sensors": self._collect_sensor_rows(self.customer_sensor_rows),
         }
 
         success, message = self.controller.submit_bar_request(data)
@@ -370,6 +496,17 @@ class RequestsView(ctk.CTkToplevel):
         else:
             messagebox.showerror("Request Error", message)
 
+    def submit_owner_sensor_request(self):
+        success, message = self.controller.submit_sensor_add_request(
+            self._collect_sensor_rows(self.owner_sensor_rows),
+        )
+
+        if success:
+            messagebox.showinfo("Success", message)
+            self.destroy()
+        else:
+            messagebox.showerror("Request Error", message)
+
     def load_requests(self):
         for widget in self.requests_cards_container.winfo_children():
             widget.destroy()
@@ -377,13 +514,19 @@ class RequestsView(ctk.CTkToplevel):
         bar_requests = self.controller.get_pending_bar_requests()
         transfer_requests = self.controller.get_pending_transfer_requests()
         update_requests = self.controller.get_pending_update_requests()
+        sensor_requests = self.controller.get_pending_sensor_add_requests()
 
-        total_count = len(bar_requests) + len(transfer_requests) + len(update_requests)
+        total_count = (
+            len(bar_requests)
+            + len(transfer_requests)
+            + len(update_requests)
+            + len(sensor_requests)
+        )
         self.requests_count_label.config(
             text=f"{total_count} pending request{'s' if total_count != 1 else ''}"
         )
 
-        if not bar_requests and not transfer_requests and not update_requests:
+        if not bar_requests and not transfer_requests and not update_requests and not sensor_requests:
             tk.Label(
                 self.requests_cards_container,
                 text="No pending requests.",
@@ -430,7 +573,47 @@ class RequestsView(ctk.CTkToplevel):
             for request in update_requests:
                 self.build_update_request_card(request)
 
+        if sensor_requests:
+            tk.Label(
+                self.requests_cards_container,
+                text="Sensor Addition Requests",
+                fg="#2d3748",
+                bg="#f7fafc",
+                font=("Helvetica", 14, "bold"),
+            ).pack(anchor="w", pady=(16, 10))
+
+            for request in sensor_requests:
+                self.build_sensor_request_card(request)
+
         self._bind_request_scroll()
+
+    def _pack_sensor_list(self, card, sensors):
+        tk.Label(
+            card,
+            text="Requested Sensors:",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 11, "bold"),
+        ).pack(anchor="w", padx=20, pady=(4, 4))
+
+        if not sensors:
+            tk.Label(
+                card,
+                text="-",
+                fg="#4a5568",
+                bg="white",
+                font=("Helvetica", 11),
+            ).pack(anchor="w", padx=30, pady=(0, 8))
+            return
+
+        for sensor in sensors:
+            tk.Label(
+                card,
+                text=f"{sensor['sensor_type']} - {sensor['location']}",
+                fg="#4a5568",
+                bg="white",
+                font=("Helvetica", 11),
+            ).pack(anchor="w", padx=30, pady=(0, 3))
 
     def build_request_card(self, request):
         card = ctk.CTkFrame(
@@ -493,7 +676,9 @@ class RequestsView(ctk.CTkToplevel):
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
-        ).pack(anchor="w", padx=20, pady=(0, 10))
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        self._pack_sensor_list(card, request.get("sensors", []))
 
         button_row = tk.Frame(card, bg="white")
         button_row.pack(fill="x", padx=20, pady=(0, 16))
@@ -684,6 +869,76 @@ class RequestsView(ctk.CTkToplevel):
             command=lambda r=request["update_id"]: self.reject_update_request(r),
         ).pack(side="left")
 
+    def build_sensor_request_card(self, request):
+        card = ctk.CTkFrame(
+            self.requests_cards_container,
+            fg_color="white",
+            corner_radius=14,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        card.pack(fill="x", pady=(0, 12))
+
+        top_row = tk.Frame(card, bg="white")
+        top_row.pack(fill="x", padx=20, pady=(16, 8))
+
+        tk.Label(
+            top_row,
+            text=f"{request['bar_name']} ({request['bar_id']})",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 14, "bold"),
+        ).pack(side="left")
+
+        tk.Label(
+            top_row,
+            text="Sensors Pending",
+            fg="#975a16",
+            bg="#fefcbf",
+            font=("Helvetica", 10),
+            padx=8,
+            pady=3,
+        ).pack(side="right")
+
+        tk.Label(
+            card,
+            text=f"Owner: {request['owner_name']} ({request['owner_email']})",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        tk.Label(
+            card,
+            text=f"Requested At: {request['requested_at']}",
+            fg="#4a5568",
+            bg="white",
+            font=("Helvetica", 11),
+        ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        self._pack_sensor_list(card, request.get("sensors", []))
+
+        button_row = tk.Frame(card, bg="white")
+        button_row.pack(fill="x", padx=20, pady=(0, 16))
+
+        ctk.CTkButton(
+            button_row,
+            text="Approve",
+            fg_color="#38a169",
+            hover_color="#2f855a",
+            width=120,
+            command=lambda r=request["sensor_request_id"]: self.approve_sensor_request(r),
+        ).pack(side="left", padx=(0, 10))
+
+        ctk.CTkButton(
+            button_row,
+            text="Reject",
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            width=120,
+            command=lambda r=request["sensor_request_id"]: self.reject_sensor_request(r),
+        ).pack(side="left")
+
     def approve_request(self, request_id):
         success, message = self.controller.approve_bar_request(request_id)
         if success:
@@ -726,6 +981,22 @@ class RequestsView(ctk.CTkToplevel):
 
     def reject_update_request(self, update_id):
         success, message = self.controller.reject_update_request(update_id)
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def approve_sensor_request(self, sensor_request_id):
+        success, message = self.controller.approve_sensor_add_request(sensor_request_id)
+        if success:
+            messagebox.showinfo("Success", message)
+            self.load_requests()
+        else:
+            messagebox.showerror("Error", message)
+
+    def reject_sensor_request(self, sensor_request_id):
+        success, message = self.controller.reject_sensor_add_request(sensor_request_id)
         if success:
             messagebox.showinfo("Success", message)
             self.load_requests()
