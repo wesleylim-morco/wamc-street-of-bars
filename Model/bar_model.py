@@ -404,6 +404,29 @@ class BarModel:
         finally:
             self._close(conn, cursor)
 
+    def get_sensors_by_bar(self, bar_id: int) -> list[dict]:
+        """Get active sensors for a specific bar."""
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute(
+                """
+                SELECT sensor_id, sensor_type, location
+                FROM sensors
+                WHERE bar_id = %s AND is_active = 1
+                ORDER BY sensor_type, location
+                """,
+                (bar_id,),
+            )
+            return cursor.fetchall()
+        except Error as e:
+            print(f"Error retrieving sensors for bar: {e}")
+            return []
+        finally:
+            self._close(conn, cursor)
+
     def get_all_sensors(self) -> list[dict]:
         """Get all active sensors in the system."""
         conn = None
