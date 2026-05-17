@@ -174,12 +174,28 @@ class ReportView(tk.Frame):
             "<Configure>",
             lambda e: self._canvas.itemconfig(self._win, width=e.width)
         )
-        self._canvas.bind_all(
-            "<MouseWheel>",
-            lambda e: self._canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
-        )
+        self._scroll_handler = self._on_mousewheel
+
+    def _on_mousewheel(self, event):
+        try:
+            if self._canvas and self._canvas.winfo_exists():
+                self._canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        except Exception:
+            pass
+
+    def _bind_scroll(self):
+        if self._canvas and self._canvas.winfo_exists():
+            self._canvas.bind_all("<MouseWheel>", self._scroll_handler)
+
+    def _unbind_scroll(self):
+        try:
+            if self._canvas and self._canvas.winfo_exists():
+                self._canvas.unbind_all("<MouseWheel>")
+        except Exception:
+            pass
 
     def on_show(self):
+        self._bind_scroll()
         self._welcome.config(text=self.controller.get_current_user())
 
         self._label = self._t(self._label_key, default=self._label)
@@ -203,6 +219,9 @@ class ReportView(tk.Frame):
             self._subtitle_label.config(text=self._t("historical_data", default="Historical sensor data"))
 
         self._render()
+
+    def on_hide(self):
+        self._unbind_scroll()
 
     def _render(self):
         for w in self._body.winfo_children():

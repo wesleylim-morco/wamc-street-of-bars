@@ -461,7 +461,6 @@ class CityCouncilView(BaseView):
 
         self.cards_container.bind("<Configure>", self._on_cards_configure)
         self.canvas.bind("<Configure>", self._on_canvas_configure)
-        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
     def _on_cards_configure(self, _e):
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
@@ -473,6 +472,17 @@ class CityCouncilView(BaseView):
         try:
             if self.canvas and self.canvas.winfo_exists():
                 self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+        except Exception:
+            pass
+
+    def _bind_scroll(self):
+        if self.canvas and self.canvas.winfo_exists():
+            self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+
+    def _unbind_scroll(self):
+        try:
+            if self.canvas and self.canvas.winfo_exists():
+                self.canvas.unbind_all("<MouseWheel>")
         except Exception:
             pass
 
@@ -748,8 +758,12 @@ class CityCouncilView(BaseView):
     def on_show(self):
         super().on_show()
         self.update_district_badge()
+        self._bind_scroll()
         self.reload_bars()
         self.update_inbox_badge()
+
+    def on_hide(self):
+        self._unbind_scroll()
 
     def _on_all_time_report(self):
         self.controller.nav.route("ReportAll")
