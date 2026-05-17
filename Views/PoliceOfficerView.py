@@ -15,7 +15,7 @@ class PoliceOfficerView(BaseView):
 
         print("Police Officer Loaded")
 
-        self.sub_role_label.config(text="Smart City · Downtown, Old Town")
+        self.sub_role_label.config(text="Smart City")
         self.role_label.config(text="Police Surveillance")
         self.subtitle_label.config(
             text="Camera frame inventory, recent captures, and quick actions for Street of Bars"

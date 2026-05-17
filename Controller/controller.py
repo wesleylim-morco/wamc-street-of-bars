@@ -641,10 +641,24 @@ class Controller:
         return self.model.get_active_alerts()
 
     def get_police_all_cameras(self) -> list[dict]:
-        return self.police_model.get_all_cameras()
+        user = self.model.current_user
+        if not user:
+            return []
+        districts = [d.strip() for d in (user.district or "").split(",") if d.strip()]
+        cameras = self.police_model.get_all_cameras()
+        if not districts:
+            return cameras
+        return [c for c in cameras if c["district_name"] in districts]
 
     def get_police_recent_captures(self, limit: int = 10) -> list[dict]:
-        return self.police_model.get_recent_captures(limit)
+        user = self.model.current_user
+        if not user:
+            return []
+        districts = [d.strip() for d in (user.district or "").split(",") if d.strip()]
+        captures = self.police_model.get_recent_captures(limit)
+        if not districts:
+            return captures
+        return [c for c in captures if c["district_name"] in districts]
 
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)

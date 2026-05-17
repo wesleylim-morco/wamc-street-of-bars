@@ -72,54 +72,45 @@ class UserModel:
             if conn: conn.close()
 
     def _fetch_district(self, cursor, email: str, role: str) -> str:
-        """
-        Retrieves district name based on role-specific relationships in the new schema.
-        """
         try:
             if role == "city_council":
-                # members_per_council -> city_councils -> districts
-                cursor.execute(
-                    """
+                cursor.execute("""
                     SELECT d.name AS district
                     FROM members_per_council mpc
                     JOIN city_councils cc ON cc.council_id = mpc.council_id
                     JOIN districts d ON d.district_id = cc.district_id
-                    WHERE mpc.email = %s LIMIT 1
-                    """, (email,)
-                )
-
-            elif role == "bar_owner":
-                # bar_ownership_history -> bars -> districts
-                cursor.execute(
-                    """
-                    SELECT d.name AS district
-                    FROM bar_ownership_history boh
-                    JOIN bars        b  ON b.bar_id      = boh.bar_id
-                    JOIN districts   d  ON d.district_id = b.district_id
-                    WHERE boh.email = %s
-                      AND boh.is_owned = 1
-                      AND boh.end_date IS NULL
-                    LIMIT 1
-                    """,
-                    (email,)
-                )
+                    WHERE mpc.email = %s
+                """, (email,))
+                rows = cursor.fetchall()
+                return ",".join(r.get("district", "") for r in rows if r.get("district"))
 
             elif role == "officer":
-                # officers_in_station -> police_stations -> districts
-                cursor.execute(
-                    """
+                cursor.execute("""
                     SELECT d.name AS district
                     FROM officers_in_station ois
                     JOIN police_stations ps ON ps.station_id = ois.station_id
                     JOIN districts d ON d.district_id = ps.district_id
-                    WHERE ois.email = %s LIMIT 1
-                    """, (email,)
-                )
+                    WHERE ois.email = %s
+                """, (email,))
+                rows = cursor.fetchall()
+                return ",".join(r.get("district", "") for r in rows if r.get("district"))
+
+            elif role == "bar_owner":
+                cursor.execute("""
+                    SELECT d.name AS district
+                    FROM bar_ownership_history boh
+                    JOIN bars b ON b.bar_id = boh.bar_id
+                    JOIN districts d ON d.district_id = b.district_id
+                    WHERE boh.email = %s
+                    AND boh.is_owned = 1
+                    AND boh.end_date IS NULL
+                    LIMIT 1
+                """, (email,))
+                row = cursor.fetchone()
+                return (row.get("district") or "").strip() if row else ""
+
             else:
                 return ""
-
-            row = cursor.fetchone()
-            return (row.get("district") or "").strip() if row else ""
 
         except Error as e:
             print(f"Could not fetch district for {email}: {e}")
