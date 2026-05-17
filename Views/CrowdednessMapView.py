@@ -164,8 +164,13 @@ class CrowdednessMapView(BaseView):
         self._rebuild_base_header()
 
         self.main_container.config(bg=BG_MAP)
-        self.main_container.pack_configure(padx=0, pady=0)
         self.main_frame.config(bg=BG_MAP)
+
+        # Override BaseView padding — content_area is gridded with padx=40,
+        # pady=20 which shrinks the map.  Re-grid it flush to the frame.
+        self.content_area.grid_configure(padx=0, pady=0)
+        # main_container is also gridded inside content_area; remove its padding too.
+        self.main_container.grid_configure(padx=0, pady=0, sticky="nsew")
 
         # State
         self._bars: list[dict] = []
