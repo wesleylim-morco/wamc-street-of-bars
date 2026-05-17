@@ -605,6 +605,141 @@ class BarModel:
         finally:
             self._close(conn, cursor)
 
+    def get_all_bars_for_council(self) -> list[dict]:
+        """Return all bars with license and owner info for council management."""
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("""
+                SELECT
+                    b.bar_id,
+                    b.name,
+                    b.address,
+                    b.capacity,
+                    d.name AS district,
+                    l.license_id,
+                    l.license_type,
+                    l.license_number,
+                    l.issued_date,
+                    u.username AS owner_name,
+                    u.email AS owner_email
+                FROM bars b
+                JOIN districts d ON b.district_id = d.district_id
+                LEFT JOIN licenses l ON l.bar_id = b.bar_id
+                LEFT JOIN bar_ownership_history boh
+                    ON boh.bar_id = b.bar_id AND boh.is_owned = 1 AND boh.end_date IS NULL
+                LEFT JOIN users u ON u.email = boh.email
+                ORDER BY d.name, b.name
+            """)
+            return cursor.fetchall()
+        except Error as e:
+            print(f"Error loading bars for council: {e}")
+            return []
+        finally:
+            self._close(conn, cursor)
+
+    def council_revoke_license(self, bar_id: int, reviewed_by: str) -> dict:
+        """Revoke (delete) a bar's license without deleting the bar itself."""
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            # Check bar exists
+            cursor.execute("SELECT bar_id, name FROM bars WHERE bar_id = %s", (bar_id,))
+            bar = cursor.fetchone()
+            if not bar:
+                return {"ok": False, "error": "Bar not found."}
+            # Delete license rows (handle optional junction table)
+            cursor.execute("SHOW TABLES LIKE 'licenses_per_bar'")
+            if cursor.fetchone():
+                cursor.execute("DELETE FROM licenses_per_bar WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM licenses WHERE bar_id = %s", (bar_id,))
+            conn.commit()
+            return {"ok": True}
+        except Error as e:
+            if conn:
+                conn.rollback()
+            return {"ok": False, "error": str(e)}
+        finally:
+            self._close(conn, cursor)
+
+    def council_delete_bar(self, bar_id: int, reviewed_by: str) -> dict:
+        """Directly delete a bar and all related data (council power action)."""
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute("SELECT bar_id FROM bars WHERE bar_id = %s", (bar_id,))
+            if not cursor.fetchone():
+                return {"ok": False, "error": "Bar not found."}
+
+            # Collect sensor IDs
+            cursor.execute("SELECT sensor_id FROM sensors WHERE bar_id = %s", (bar_id,))
+            sensor_ids = [r["sensor_id"] for r in cursor.fetchall()]
+
+            if sensor_ids:
+                placeholders = ", ".join(["%s"] * len(sensor_ids))
+                for tbl in ("aqi_readings", "camera_readings", "distance_readings", "ldr_readings"):
+                    cursor.execute(f"DELETE FROM {tbl} WHERE sensor_id IN ({placeholders})", tuple(sensor_ids))
+
+            # Collect sensor_add_request IDs
+            cursor.execute("SELECT sensor_request_id FROM sensor_add_requests WHERE bar_id = %s", (bar_id,))
+            sr_ids = [r["sensor_request_id"] for r in cursor.fetchall()]
+            if sr_ids:
+                ph = ", ".join(["%s"] * len(sr_ids))
+                cursor.execute(f"DELETE FROM sensor_add_request_items WHERE sensor_request_id IN ({ph})", tuple(sr_ids))
+
+            cursor.execute("DELETE FROM sensor_add_requests WHERE bar_id = %s", (bar_id,))
+
+            # Optional junction tables
+            for tbl in ("sensors_per_bar", "users_access_bar", "bars_in_district"):
+                cursor.execute(f"SHOW TABLES LIKE '{tbl}'")
+                if cursor.fetchone():
+                    cursor.execute(f"DELETE FROM {tbl} WHERE bar_id = %s", (bar_id,))
+
+            cursor.execute("SHOW TABLES LIKE 'licenses_per_bar'")
+            if cursor.fetchone():
+                cursor.execute("DELETE FROM licenses_per_bar WHERE bar_id = %s", (bar_id,))
+
+            cursor.execute("DELETE FROM sensors WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM licenses WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM bar_transfer_requests WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM bar_update_requests WHERE bar_id = %s", (bar_id,))
+
+            # Get owner before deleting history
+            cursor.execute(
+                "SELECT email FROM bar_ownership_history WHERE bar_id = %s AND is_owned = 1 AND end_date IS NULL LIMIT 1",
+                (bar_id,),
+            )
+            owner_row = cursor.fetchone()
+            owner_email = owner_row["email"] if owner_row else None
+
+            cursor.execute("DELETE FROM bar_ownership_history WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM bar_delete_requests WHERE bar_id = %s", (bar_id,))
+            cursor.execute("DELETE FROM bars WHERE bar_id = %s", (bar_id,))
+
+            # Demote owner to customer if they have no remaining bars
+            if owner_email:
+                cursor.execute(
+                    "SELECT 1 FROM bar_ownership_history WHERE email = %s AND is_owned = 1 AND end_date IS NULL LIMIT 1",
+                    (owner_email,),
+                )
+                if not cursor.fetchone():
+                    cursor.execute("UPDATE users SET role = 'customer' WHERE email = %s", (owner_email,))
+
+            conn.commit()
+            return {"ok": True}
+        except Error as e:
+            if conn:
+                conn.rollback()
+            return {"ok": False, "error": str(e)}
+        finally:
+            self._close(conn, cursor)
+
     def _close(self, conn, cursor):
         if cursor: cursor.close()
         if conn:   conn.close()

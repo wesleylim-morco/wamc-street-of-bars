@@ -257,3 +257,12 @@ class Model:
 
     def get_active_alerts(self) -> list[dict]:
         return self.bar_model.get_active_alerts()
+
+    def get_all_bars_for_council(self) -> list[dict]:
+        return self.bar_model.get_all_bars_for_council()
+
+    def council_revoke_license(self, bar_id: int, reviewed_by: str) -> dict:
+        return self.bar_model.council_revoke_license(bar_id, reviewed_by)
+
+    def council_delete_bar(self, bar_id: int, reviewed_by: str) -> dict:
+        return self.bar_model.council_delete_bar(bar_id, reviewed_by)
