@@ -579,23 +579,33 @@ class BarModel:
             self._close(conn, cursor)
 
     def create_district(self, name: str, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
-    # Returns {'ok': True} or {'ok': False, 'error': str}.
+        # Returns {'ok': True} or {'ok': False, 'error': str}.
         conn = None
         cursor = None
         name = (name or "").strip()
         if not name:
             return {"ok": False, "error": "District name is required."}
-        if min_x >= max_x or min_y >= max_y:
-            return {"ok": False, "error": "Invalid bounds: min must be less than max."}
+        if len(name) > 50:
+            return {"ok": False, "error": "Name must be 50 characters or fewer."}
+        if not (0 <= min_x < max_x and 0 <= min_y < max_y):
+            return {"ok": False, "error": "Coordinates must be ≥ 0 and min < max."}
+        if (max_x - min_x) < 5 or (max_y - min_y) < 5:
+            return {"ok": False, "error": "District must be at least 5 units wide and tall."}
         try:
             conn = Database.get_connection()
-            cursor = conn.cursor()
-            # Check duplicate name
+            cursor = conn.cursor(dictionary=True)
             cursor.execute("SELECT 1 FROM districts WHERE LOWER(name) = LOWER(%s)", (name,))
             if cursor.fetchone():
                 return {"ok": False, "error": f"A district named '{name}' already exists."}
-            cursor.execute("SELECT COALESCE(MAX(district_id), 0) + 1 FROM districts")
-            next_id = cursor.fetchone()[0]
+            cursor.execute("""
+                SELECT name FROM districts
+                WHERE min_x < %s AND max_x > %s AND min_y < %s AND max_y > %s
+            """, (max_x, min_x, max_y, min_y))
+            overlap = cursor.fetchone()
+            if overlap:
+                return {"ok": False, "error": f"Bounds overlap with district '{overlap['name']}'."}
+            cursor.execute("SELECT COALESCE(MAX(district_id), 0) + 1 AS next_id FROM districts")
+            next_id = cursor.fetchone()["next_id"]
             cursor.execute(
                 "INSERT INTO districts (district_id, name, min_x, max_x, min_y, max_y) VALUES (%s, %s, %s, %s, %s, %s)",
                 (next_id, name, min_x, max_x, min_y, max_y),

@@ -60,7 +60,8 @@ class MiniDistrictMap(tk.Frame):
         self._hit_boxes: list = []
         self._districts: list = []
         self._bars:      list = []
-        self._hover_bar        = None
+        self._hover_bar  = None
+        self._preview    = None  # (min_x, min_y, max_x, max_y, overlaps)
 
         self.rowconfigure(0, weight=1)
         self.columnconfigure(0, weight=1)
@@ -96,11 +97,40 @@ class MiniDistrictMap(tk.Frame):
             # Canvas not sized yet — defer until after layout is applied
             self._c.after(0, self._draw)
 
-    # ── drawing 
+    # ── drawing
+
+    def _world_bounds(self):
+        xs, ys = [0, 100], [0, 100]
+        for d in self._districts:
+            for k in ("min_x", "max_x"):
+                v = d.get(k)
+                if v is not None:
+                    xs.append(int(v))
+            for k in ("min_y", "max_y"):
+                v = d.get(k)
+                if v is not None:
+                    ys.append(int(v))
+        for b in self._bars:
+            try:
+                xs.append(int(b.get("map_x") or 50))
+                ys.append(int(b.get("map_y") or 50))
+            except (TypeError, ValueError):
+                pass
+        if self._preview:
+            for k in ("min_x", "max_x"):
+                if k in self._preview:
+                    xs.append(self._preview[k])
+            for k in ("min_y", "max_y"):
+                if k in self._preview:
+                    ys.append(self._preview[k])
+        pad = max(5, int((max(xs) - min(xs) + max(ys) - min(ys)) * 0.06))
+        return (max(0, min(xs) - pad), max(xs) + pad,
+                max(0, min(ys) - pad), max(ys) + pad)
 
     def _ws(self, wx, wy):
+        mn_x, mx_x, mn_y, mx_y = self._world_bounds()
         return self._w2s(wx, wy, self._canvas_w, self._canvas_h,
-                         0, 100, 0, 100, self._zoom, self._pan_x, self._pan_y)
+                         mn_x, mx_x, mn_y, mx_y, self._zoom, self._pan_x, self._pan_y)
 
     def _draw(self):
         c = self._c
@@ -120,9 +150,7 @@ class MiniDistrictMap(tk.Frame):
         for gy in range(int(oy), h + gs, gs):
             c.create_line(0, gy, w, gy, fill=self._GRID, width=1)
 
-        # District regions — two-pass render so labels/borders are always on top
-        # even when districts overlap (original 6 tile the full 100×100 grid,
-        # so newly created districts always overlap with at least one).
+        # District regions — two-pass render so labels are always on top of fills.
         drawn = []
         for idx, d in enumerate(self._districts):
             fill, lbl_col, border = self._PAL[idx % len(self._PAL)]
@@ -178,7 +206,54 @@ class MiniDistrictMap(tk.Frame):
                           font=("Helvetica", max(5, int(6 * s)), "bold"),
                           fill="#2563eb")
 
+        # Live preview: draw guide lines for each known coordinate, fill when complete
+        if self._preview:
+            p   = self._preview
+            bad = p.get("overlaps", False)
+            col = "#ef4444" if bad else "#10b981"
+            dk  = (6, 3)
+            has = {k: k in p for k in ("min_x", "max_x", "min_y", "max_y")}
+
+            if has["min_x"]:
+                sx, _ = self._ws(p["min_x"], 0)
+                c.create_line(sx, 0, sx, h, fill=col, width=2, dash=dk)
+            if has["max_x"]:
+                sx, _ = self._ws(p["max_x"], 0)
+                c.create_line(sx, 0, sx, h, fill=col, width=2, dash=dk)
+            if has["min_y"]:
+                _, sy = self._ws(0, p["min_y"])
+                c.create_line(0, sy, w, sy, fill=col, width=2, dash=dk)
+            if has["max_y"]:
+                _, sy = self._ws(0, p["max_y"])
+                c.create_line(0, sy, w, sy, fill=col, width=2, dash=dk)
+
+            if all(has.values()):
+                sx1, sy1 = self._ws(p["min_x"], p["min_y"])
+                sx2, sy2 = self._ws(p["max_x"], p["max_y"])
+                if sx2 > sx1 and sy2 > sy1:
+                    c.create_rectangle(sx1, sy1, sx2, sy2,
+                                       fill=col, outline="", stipple="gray25")
+                    c.create_rectangle(sx1, sy1, sx2, sy2,
+                                       fill="", outline=col, width=2, dash=dk)
+                    lbl = "overlap!" if bad else "new"
+                    c.create_text((sx1 + sx2) / 2, (sy1 + sy2) / 2, text=lbl,
+                                  fill=col,
+                                  font=("Helvetica", max(7, min(10, int((sx2 - sx1) / 8))), "bold"))
+
         c.create_rectangle(0, 0, w - 1, h - 1, outline="#c4b5fd", width=1, fill="")
+
+    # ── preview ──────────────────────────────────────────────────────────
+
+    def update_preview(self, coords: dict):
+        self._preview = coords or None
+        if self._canvas_w > 0 and self._canvas_h > 0:
+            self._draw()
+
+    def clear_preview(self):
+        if self._preview is not None:
+            self._preview = None
+            if self._canvas_w > 0 and self._canvas_h > 0:
+                self._draw()
 
     # ── tooltip ───────────────────────────────────────────────────────────
 
@@ -1080,10 +1155,10 @@ class CityCouncilView(BaseView):
 
         field_defs = [
             ("Name", "name_entry"),
-            ("Min X (0–100)", "minx_entry"),
-            ("Max X (0–100)", "maxx_entry"),
-            ("Min Y (0–100)", "miny_entry"),
-            ("Max Y (0–100)", "maxy_entry"),
+            ("Min X", "minx_entry"),
+            ("Max X", "maxx_entry"),
+            ("Min Y", "miny_entry"),
+            ("Max Y", "maxy_entry"),
         ]
         entries = {}
         for i, (label, key) in enumerate(field_defs):
@@ -1106,18 +1181,31 @@ class CityCouncilView(BaseView):
 
         def _do_create():
             name = entries["name_entry"].get().strip()
+            if not name:
+                status_lbl.configure(text="District name is required.",
+                                     text_color="#dc2626")
+                return
+            if len(name) > 50:
+                status_lbl.configure(text="Name must be 50 characters or fewer.",
+                                     text_color="#dc2626")
+                return
             try:
                 min_x = int(entries["minx_entry"].get().strip())
                 max_x = int(entries["maxx_entry"].get().strip())
                 min_y = int(entries["miny_entry"].get().strip())
                 max_y = int(entries["maxy_entry"].get().strip())
             except ValueError:
-                status_lbl.configure(text="Coordinates must be integers.",
+                status_lbl.configure(text="Coordinates must be whole numbers.",
                                      text_color="#dc2626")
                 return
-            if not (0 <= min_x < max_x <= 100 and 0 <= min_y < max_y <= 100):
+            if not (0 <= min_x < max_x and 0 <= min_y < max_y):
                 status_lbl.configure(
-                    text="Coordinates must be in 0–100 range, min < max.",
+                    text="Coordinates must be ≥ 0 and min < max.",
+                    text_color="#dc2626")
+                return
+            if (max_x - min_x) < 5 or (max_y - min_y) < 5:
+                status_lbl.configure(
+                    text="District must be at least 5 units wide and tall.",
                     text_color="#dc2626")
                 return
             result = self.controller.create_district(name, min_x, max_x, min_y, max_y)
@@ -1126,6 +1214,8 @@ class CityCouncilView(BaseView):
                                      text_color="#16a34a")
                 for e in entries.values():
                     e.delete(0, "end")
+                if mini_map is not None:
+                    mini_map.clear_preview()
                 _load_list()
             else:
                 status_lbl.configure(text=result.get("error", "Failed."),
@@ -1143,6 +1233,48 @@ class CityCouncilView(BaseView):
             font=("Helvetica", 11),
             command=_do_create,
         ).grid(row=1, column=len(field_defs) * 2, padx=(4, 20), pady=(0, 14))
+
+        _COORD_FIELDS = [
+            ("min_x", "minx_entry"),
+            ("max_x", "maxx_entry"),
+            ("min_y", "miny_entry"),
+            ("max_y", "maxy_entry"),
+        ]
+
+        def _update_preview(*_):
+            if mini_map is None:
+                return
+            known = {}
+            for key, entry_key in _COORD_FIELDS:
+                raw = entries[entry_key].get().strip()
+                try:
+                    val = int(raw)
+                    if val >= 0:
+                        known[key] = val
+                except ValueError:
+                    pass
+
+            if not known:
+                mini_map.clear_preview()
+                return
+
+            # Overlap check only when all four coordinates are valid
+            if all(k in known for k in ("min_x", "max_x", "min_y", "max_y")):
+                mn_x, mx_x = known["min_x"], known["max_x"]
+                mn_y, mx_y = known["min_y"], known["max_y"]
+                if mn_x < mx_x and mn_y < mx_y:
+                    known["overlaps"] = any(
+                        int(d.get("min_x") or 0) < mx_x and
+                        int(d.get("max_x") or 0) > mn_x and
+                        int(d.get("min_y") or 0) < mx_y and
+                        int(d.get("max_y") or 0) > mn_y
+                        for d in mini_map._districts
+                    )
+
+            mini_map.update_preview(known)
+
+        for _, coord_key in _COORD_FIELDS:
+            entries[coord_key].bind("<KeyRelease>", _update_preview)
 
         # Existing districts list
         list_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
