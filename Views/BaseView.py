@@ -313,6 +313,14 @@ class BaseView(tk.Frame):
                     default="Crowdedness Map"
                 )
             )
+        if hasattr(self, "inbox_button") and self.inbox_button.winfo_exists():
+            self.inbox_button.configure(
+                text=self.controller.t("common", "inbox", default="✉  Inbox")
+            )
+        if hasattr(self, "logout_button") and self.logout_button.winfo_exists():
+            self.logout_button.configure(
+                text=self.controller.t("common", "logout", default="Logout")
+            )
 
         self.update_language_buttons()
         self.update_inbox_badge()
