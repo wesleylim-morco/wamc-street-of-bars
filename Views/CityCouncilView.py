@@ -958,11 +958,36 @@ class CityCouncilView(BaseView):
             command=popup.destroy,
         ).pack(side="right", padx=12, pady=10)
 
-        body = tk.Frame(popup, bg="#f0f9ff")
-        body.pack(fill="both", expand=True, padx=24, pady=20)
+        # ── scrollable body ──
+        scroll_wrap = tk.Frame(popup, bg="#f0f9ff")
+        scroll_wrap.pack(fill="both", expand=True)
+        scroll_wrap.rowconfigure(0, weight=1)
+        scroll_wrap.columnconfigure(0, weight=1)
+
+        canvas = tk.Canvas(scroll_wrap, bg="#f0f9ff", highlightthickness=0)
+        canvas.grid(row=0, column=0, sticky="nsew")
+        scrollbar = tk.Scrollbar(scroll_wrap, orient="vertical", command=canvas.yview)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        body = tk.Frame(canvas, bg="#f0f9ff")
+        body_win = canvas.create_window((0, 0), window=body, anchor="nw")
+
+        body.bind("<Configure>", lambda _: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfig(body_win, width=e.width))
+
+        def _on_scroll(e):
+            delta = -1 if e.delta > 0 else 1
+            canvas.yview_scroll(delta, "units")
+
+        canvas.bind("<MouseWheel>", _on_scroll)
+        body.bind("<MouseWheel>", _on_scroll)
+
+        body_inner = tk.Frame(body, bg="#f0f9ff")
+        body_inner.pack(fill="both", expand=True, padx=24, pady=20)
 
         # ── info row ──
-        info_row = tk.Frame(body, bg="#f0f9ff")
+        info_row = tk.Frame(body_inner, bg="#f0f9ff")
         info_row.pack(fill="x", pady=(0, 16))
         tk.Label(info_row, text=f"{bar.get('address', '—')}  ·  {bar.get('district', '—')}",
                  fg="#64748b", bg="#f0f9ff", font=("Helvetica", 10)).pack(side="left")
@@ -971,7 +996,7 @@ class CityCouncilView(BaseView):
                  font=("Helvetica", 10, "bold")).pack(side="right")
 
         # ── Edit fields card ──
-        edit_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
+        edit_card = ctk.CTkFrame(body_inner, fg_color="white", corner_radius=12,
                                   border_width=1, border_color="#bae6fd")
         edit_card.pack(fill="x", pady=(0, 14))
 
@@ -1053,7 +1078,7 @@ class CityCouncilView(BaseView):
         ).pack(fill="x", padx=16, pady=(0, 14))
 
         # ── Danger zone card ──
-        danger_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
+        danger_card = ctk.CTkFrame(body_inner, fg_color="white", corner_radius=12,
                                     border_width=1, border_color="#fecaca")
         danger_card.pack(fill="x")
 
