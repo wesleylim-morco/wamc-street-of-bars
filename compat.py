@@ -91,15 +91,23 @@ def bind_request_mousewheel(widget, callback):
         bind_request_mousewheel(child, callback)
 
 
-def patch_ctk_toplevel_root(root) -> None:
-    """Patch a plain tk.Tk root so CTkToplevel's DPI scaling tracker doesn't crash.
+def make_popup(parent, title: str, width: int, height: int) -> tk.Toplevel:
+    popup = tk.Toplevel()
+    popup.withdraw()
+    popup.title(title)
+    popup.configure(bg="white")
+    popup.resizable(False, False)
+    sw = parent.winfo_screenwidth()
+    sh = parent.winfo_screenheight()
+    x = (sw - width) // 2
+    y = (sh - height) // 2
+    popup.geometry(f"{width}x{height}+{x}+{y}")
+    popup.after(20, popup.deiconify)
+    popup.after(30, popup.lift)
+    return popup
 
-    CTkToplevel expects its root to be a ctk.CTk window and calls
-    block_update_dimensions_event / unblock_update_dimensions_event on it.
-    When the root is a plain tk.Tk (cross-platform app entrypoint), those
-    attributes are missing and cause an AttributeError.  This no-op patch
-    is safe on all platforms (Windows, macOS, Linux) and is idempotent.
-    """
+
+def patch_ctk_toplevel_root(root) -> None:
     if not hasattr(root, "block_update_dimensions_event"):
         root.block_update_dimensions_event = lambda: None
     if not hasattr(root, "unblock_update_dimensions_event"):

@@ -2,7 +2,7 @@ import tkinter as tk
 import customtkinter as ctk
 from Views.BaseView import BaseView
 from Views.RequestsView import RequestsView
-from compat import scroll_delta, bind_mousewheel_all, unbind_mousewheel_all, CURSOR_HAND
+from compat import scroll_delta, bind_mousewheel_all, unbind_mousewheel_all, CURSOR_HAND, make_popup
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -412,13 +412,7 @@ class CustomerView(BaseView):
     # ─────────────────────────────────────────────
 
     def open_detail_popup(self, bar_data: dict, sensor: dict):
-        popup = ctk.CTkToplevel(self.winfo_toplevel())
-        popup.title(bar_data["name"])
-        popup.geometry("520x460")
-        popup.resizable(False, False)
-        popup.configure(fg_color="white")
-        popup.transient(self.winfo_toplevel())
-        popup.grab_set()
+        popup = make_popup(self.winfo_toplevel(), bar_data["name"], 540, 500)
 
         occupancy    = (sensor.get("occupancy") or "empty").strip().lower()
         people_count = sensor.get("people_count", 0)
@@ -432,34 +426,36 @@ class CustomerView(BaseView):
         )
 
         # Header
-        hdr = tk.Frame(popup, bg="white")
+        hdr = ctk.CTkFrame(popup, fg_color="white", corner_radius=0)
         hdr.pack(fill="x", padx=20, pady=(18, 0))
 
-        tk.Label(hdr, text=bar_data["name"], fg="#2d3748", bg="white",
-                 font=("Helvetica", 14, "bold")).pack(side="left")
-        tk.Button(hdr, text="✕", fg="#718096", bg="white",
-                  font=("Helvetica", 12), bd=0, cursor=CURSOR_HAND,
-                  command=popup.destroy).pack(side="right")
+        ctk.CTkLabel(hdr, text=bar_data["name"], text_color="#2d3748",
+                     fg_color="white", font=("Helvetica", 14, "bold")).pack(side="left")
+        ctk.CTkButton(hdr, text="✕", width=32, height=32,
+                      fg_color="white", hover_color="#f0f4f8",
+                      text_color="#718096", font=("Helvetica", 12),
+                      corner_radius=6, border_width=0, cursor=CURSOR_HAND,
+                      command=popup.destroy).pack(side="right")
 
-        tk.Label(popup,
-                 text=f"{bar_data.get('address', '')} · {bar_data.get('district', '')}",
-                 fg="#a0aec0", bg="white",
-                 font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(2, 10))
+        ctk.CTkLabel(popup,
+                     text=f"{bar_data.get('address', '')} · {bar_data.get('district', '')}",
+                     text_color="#a0aec0", fg_color="white",
+                     font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(2, 10))
 
         # Status strip
-        status_strip = tk.Frame(popup, bg="#f8fafc")
+        status_strip = ctk.CTkFrame(popup, fg_color="#f8fafc", corner_radius=8)
         status_strip.pack(fill="x", padx=20, pady=(0, 14))
 
-        tk.Label(status_strip, text=badge_text,
-                 fg=badge_fg, bg=badge_bg,
-                 font=("Helvetica", 10), padx=8, pady=4).pack(side="left")
-        tk.Label(status_strip,
-                 text=f"  {capacity} guest capacity · {people_count} people now",
-                 fg="#718096", bg="#f8fafc",
-                 font=("Helvetica", 10)).pack(side="left", padx=(8, 0))
+        ctk.CTkLabel(status_strip, text=badge_text,
+                     text_color=badge_fg, fg_color=badge_bg,
+                     font=("Helvetica", 10), corner_radius=6).pack(side="left", padx=(8, 0), pady=6)
+        ctk.CTkLabel(status_strip,
+                     text=f"  {capacity} guest capacity · {people_count} people now",
+                     text_color="#718096", fg_color="#f8fafc",
+                     font=("Helvetica", 10)).pack(side="left", padx=(8, 0))
 
         # 3 sensor tiles
-        tiles_frame = tk.Frame(popup, bg="#e2e8f0")
+        tiles_frame = ctk.CTkFrame(popup, fg_color="#e2e8f0", corner_radius=0)
         tiles_frame.pack(fill="x", padx=20, pady=(0, 14))
         tiles_frame.columnconfigure(0, weight=1)
         tiles_frame.columnconfigure(1, weight=1)
@@ -524,38 +520,40 @@ class CustomerView(BaseView):
 
         # Info rows
         info_rows = [
-            ("District",  bar_data.get("district", "—")),
-            ("Address",   bar_data.get("address",  "—")),
-            ("Capacity",  f"{capacity} guests"),
+            ("District", bar_data.get("district", "—")),
+            ("Address",  bar_data.get("address",  "—")),
+            ("Capacity", f"{capacity} guests"),
         ]
 
-        info_wrap = tk.Frame(popup, bg="white")
+        info_wrap = ctk.CTkFrame(popup, fg_color="white", corner_radius=0)
         info_wrap.pack(fill="x", padx=20)
 
         for i, (lbl, val) in enumerate(info_rows):
             if i > 0:
-                tk.Frame(info_wrap, bg="#e2e8f0", height=1).pack(fill="x")
-            row = tk.Frame(info_wrap, bg="white")
+                ctk.CTkFrame(info_wrap, fg_color="#e2e8f0", height=1,
+                             corner_radius=0).pack(fill="x")
+            row = ctk.CTkFrame(info_wrap, fg_color="white", corner_radius=0)
             row.pack(fill="x", pady=5)
-            tk.Label(row, text=lbl, fg="#a0aec0", bg="white",
-                     font=("Helvetica", 10)).pack(side="left")
-            tk.Label(row, text=val, fg="#2d3748", bg="white",
-                     font=("Helvetica", 10, "bold")).pack(side="right")
+            ctk.CTkLabel(row, text=lbl, text_color="#a0aec0", fg_color="white",
+                         font=("Helvetica", 10)).pack(side="left")
+            ctk.CTkLabel(row, text=val, text_color="#2d3748", fg_color="white",
+                         font=("Helvetica", 10, "bold")).pack(side="right")
 
         # Footer
-        tk.Frame(popup, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(14, 0))
+        ctk.CTkFrame(popup, fg_color="#e2e8f0", height=1,
+                     corner_radius=0).pack(fill="x", padx=20, pady=(14, 0))
 
-        footer = tk.Frame(popup, bg="white")
+        footer = ctk.CTkFrame(popup, fg_color="white", corner_radius=0)
         footer.pack(fill="x", padx=20, pady=(8, 16))
 
         dot = tk.Canvas(footer, width=8, height=8, bg="white", highlightthickness=0)
         dot.pack(side="left", padx=(0, 6))
         dot.create_oval(1, 1, 7, 7, fill="#48bb78", outline="")
 
-        tk.Label(footer, text="Live sensor data", fg="#718096", bg="white",
-                 font=("Helvetica", 10)).pack(side="left")
-        tk.Label(footer, text="Updated just now", fg="#a0aec0", bg="white",
-                 font=("Helvetica", 9)).pack(side="right")
+        ctk.CTkLabel(footer, text="Live sensor data", text_color="#718096",
+                     fg_color="white", font=("Helvetica", 10)).pack(side="left")
+        ctk.CTkLabel(footer, text="Updated just now", text_color="#a0aec0",
+                     fg_color="white", font=("Helvetica", 9)).pack(side="right")
 
     def _sensor_tile(self, parent, col: int,
                      icon: str, label: str,
@@ -564,29 +562,27 @@ class CustomerView(BaseView):
         pad_left  = 0 if col == 0 else 1
         pad_right = 0 if col == 2 else 1
 
-        tile = tk.Frame(parent, bg="white")
+        tile = ctk.CTkFrame(parent, fg_color="white", corner_radius=0)
         tile.grid(row=0, column=col,
                   padx=(pad_left, pad_right), pady=1,
-                  sticky="nsew", ipadx=10, ipady=10)
+                  sticky="nsew")
 
-        tk.Label(tile, text=f"{icon}  {label}",
-                 fg="#718096", bg="white",
-                 font=("Helvetica", 10)).pack(anchor="w", padx=12, pady=(10, 2))
+        ctk.CTkLabel(tile, text=f"{icon}  {label}",
+                     text_color="#718096", fg_color="white",
+                     font=("Helvetica", 10)).pack(anchor="w", padx=12, pady=(10, 2))
 
-        tk.Label(tile, text=value,
-                 fg="#2d3748", bg="white",
-                 font=("Helvetica", 18, "bold")).pack(anchor="w", padx=12)
+        ctk.CTkLabel(tile, text=value,
+                     text_color="#2d3748", fg_color="white",
+                     font=("Helvetica", 18, "bold")).pack(anchor="w", padx=12)
 
-        tk.Label(tile, text=detail,
-                 fg=detail_color, bg="white",
-                 font=("Helvetica", 10)).pack(anchor="w", padx=12, pady=(0, 6))
+        ctk.CTkLabel(tile, text=detail,
+                     text_color=detail_color, fg_color="white",
+                     font=("Helvetica", 10)).pack(anchor="w", padx=12, pady=(0, 4))
 
-        bar_bg = tk.Frame(tile, bg="#e2e8f0", height=5)
-        bar_bg.pack(fill="x", padx=12, pady=(0, 10))
-        bar_bg.pack_propagate(False)
-        tk.Frame(bar_bg, bg=bar_color, height=5).place(
-            relwidth=min(bar_pct, 1.0), relheight=1
-        )
+        bar = ctk.CTkProgressBar(tile, height=5, corner_radius=3,
+                                 progress_color=bar_color, fg_color="#e2e8f0")
+        bar.set(min(bar_pct, 1.0))
+        bar.pack(fill="x", padx=12, pady=(0, 10))
 
     # ─────────────────────────────────────────────
     # Data loading
