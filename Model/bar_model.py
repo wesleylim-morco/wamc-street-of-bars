@@ -225,16 +225,23 @@ class BarModel:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
-            # Shared sensor pool: every bar reads from the latest active sensor
-            # reading of each type, regardless of which bar originally owns it.
+            cursor.execute(
+                "SELECT capacity FROM bars WHERE bar_id = %s",
+                (bar_id,),
+            )
+            bar_row = cursor.fetchone()
+            capacity = (bar_row or {}).get("capacity") or 100
+
             cursor.execute("""
                 SELECT lr.adc_value
                 FROM ldr_readings lr
                 JOIN sensors s ON lr.sensor_id = s.sensor_id
                 WHERE s.sensor_type = 'ldr'
+                  AND s.bar_id = %s
                   AND s.is_active = 1
+                  AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
                 ORDER BY lr.timestamp DESC LIMIT 1
-            """)
+            """, (bar_id,))
             ldr_row = cursor.fetchone()
 
             cursor.execute("""
@@ -242,18 +249,22 @@ class BarModel:
                 FROM aqi_readings aq
                 JOIN sensors s ON aq.sensor_id = s.sensor_id
                 WHERE s.sensor_type IN ('air quality', 'air_quality')
+                  AND s.bar_id = %s
                   AND s.is_active = 1
+                  AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
                 ORDER BY aq.timestamp DESC LIMIT 1
-            """)
+            """, (bar_id,))
             air_row = cursor.fetchone()
 
             cursor.execute("""
                 SELECT dr.distance_cm, dr.occupancy FROM distance_readings dr
                 JOIN sensors s ON dr.sensor_id = s.sensor_id
                 WHERE s.sensor_type = 'distance'
+                  AND s.bar_id = %s
                   AND s.is_active = 1
+                  AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
                 ORDER BY dr.timestamp DESC LIMIT 1
-            """)
+            """, (bar_id,))
             dist_row = cursor.fetchone()
 
             cursor.execute("""
@@ -261,7 +272,9 @@ class BarModel:
                 FROM sensors s
                 LEFT JOIN camera_readings cr ON cr.sensor_id = s.sensor_id
                 WHERE s.sensor_type = 'camera'
+                  AND s.bar_id = %s
                   AND s.is_active = 1
+                  AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
                 ORDER BY
                     CASE
                         WHEN s.stream_url IS NOT NULL AND s.stream_url <> '' THEN 0
@@ -269,15 +282,14 @@ class BarModel:
                     END,
                     cr.timestamp DESC
                 LIMIT 1
-            """)
+            """, (bar_id,))
             cam_row = cursor.fetchone()
 
             # Calculations
             has_sensors = any([ldr_row, air_row, dist_row, cam_row])
             occupancy = (dist_row.get("occupancy") if dist_row else "empty")
             occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
-            pct = occupancy_map.get(occupancy, 0.1)
-            capacity = 100  # default; extend if capacity column is queried
+            pct = occupancy_map.get(occupancy, 0.1) if dist_row else 0
             people_count = int(pct * capacity)
             aqi_raw = air_row.get("adc_value") if air_row else 50
 
@@ -289,7 +301,7 @@ class BarModel:
                 "distance_cm":   float(dist_row.get("distance_cm")) if dist_row else 100.0,
                 "occupancy":     occupancy,
                 "occupancy_pct": round(pct * 100),
-                "people_count":  people_count,
+                "people_count":  people_count if dist_row else 0,
                 "capacity":      capacity,
                 "image_blob":    cam_row.get("image_blob") if cam_row else None,
                 "camera_stream_url": cam_row.get("stream_url") if cam_row else "",
@@ -323,28 +335,19 @@ class BarModel:
                 SELECT
                     b.bar_id, b.name, b.address, d.name AS district,
                     b.capacity, b.map_x, b.map_y,
-                    dr.occupancy,
-                    (SELECT COALESCE(
-                        CASE
-                            WHEN dr.occupancy = 'empty'    THEN 10
-                            WHEN dr.occupancy = 'quiet'    THEN 30
-                            WHEN dr.occupancy = 'moderate' THEN 50
-                            WHEN dr.occupancy = 'busy'     THEN 70
-                            WHEN dr.occupancy = 'packed'   THEN 90
-                            ELSE 0
-                        END, 0)
-                    ) AS occupancy_pct
+                    (
+                        SELECT dr.occupancy
+                        FROM distance_readings dr
+                        JOIN sensors s ON s.sensor_id = dr.sensor_id
+                        WHERE s.bar_id = b.bar_id
+                          AND s.sensor_type = 'distance'
+                          AND s.is_active = 1
+                          AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
+                        ORDER BY dr.timestamp DESC
+                        LIMIT 1
+                    ) AS occupancy
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
-                LEFT JOIN (
-                    SELECT dr.occupancy
-                    FROM distance_readings dr
-                    JOIN sensors s ON s.sensor_id = dr.sensor_id
-                    WHERE s.sensor_type = 'distance'
-                      AND s.is_active = 1
-                    ORDER BY dr.timestamp DESC
-                    LIMIT 1
-                ) dr ON 1 = 1
                 ORDER BY b.name
             """
             cursor.execute(query)
@@ -354,10 +357,12 @@ class BarModel:
             occupancy_map = {"empty": 0.1, "quiet": 0.3, "moderate": 0.5, "busy": 0.70, "packed": 0.90}
 
             for row in rows:
+                has_distance = row.get("occupancy") is not None
                 occupancy = row.get("occupancy") or "empty"
                 capacity = row.get("capacity") or 100
-                occupancy_pct = row.get("occupancy_pct") or 10
-                people_count = int(occupancy_map.get(occupancy, 0) * capacity)
+                pct = occupancy_map.get(occupancy, 0) if has_distance else 0
+                occupancy_pct = round(pct * 100)
+                people_count = int(pct * capacity)
 
                 result.append({
                     "bar_id":        row["bar_id"],

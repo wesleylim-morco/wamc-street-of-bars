@@ -839,19 +839,12 @@ class Controller:
         if not bars:
             return []
 
-        # The current sensor model reads from the shared latest sensor pool, so
-        # fetching it once avoids repeating the same database work per owned bar.
-        shared_sensor_data = self.model.get_bar_sensor_data(bars[0]["bar_id"])
-        return [
-            {
-                "bar": bar,
-                "sensors": {
-                    **shared_sensor_data,
-                    "capacity": bar.get("capacity") or shared_sensor_data.get("capacity"),
-                },
-            }
-            for bar in bars
-        ]
+        result = []
+        for bar in bars:
+            sensor_data = self.model.get_bar_sensor_data(bar["bar_id"])
+            sensor_data["capacity"] = bar.get("capacity") or sensor_data.get("capacity")
+            result.append({"bar": bar, "sensors": sensor_data})
+        return result
 
     # Map
     def load_bars_for_map(self) -> list[dict]:
@@ -865,9 +858,8 @@ class Controller:
         bar_data = self.model.get_bar_sensor_data(bar_id)
         all_bars = self.model.get_bars_for_map()
         for b in all_bars:
-            if b["bar_id"] == bar_id:
+            if str(b["bar_id"]) == str(bar_id):
                 bar_data["capacity"] = b["capacity"]
-                bar_data["people_count"] = b["people_count"]
                 break
         return bar_data
 
