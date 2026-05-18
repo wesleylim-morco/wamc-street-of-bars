@@ -2,6 +2,7 @@ import tkinter as tk
 import customtkinter as ctk
 from Views.BaseView import BaseView
 from Views.RequestsView import RequestsView
+from compat import scroll_delta, bind_mousewheel_all, unbind_mousewheel_all, CURSOR_HAND
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -199,18 +200,18 @@ class CustomerView(BaseView):
     def _on_mousewheel(self, event):
         try:
             if self.canvas and self.canvas.winfo_exists():
-                self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+                self.canvas.yview_scroll(scroll_delta(event), "units")
         except Exception:
             pass
 
     def _bind_scroll(self):
         if self.canvas and self.canvas.winfo_exists():
-            self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+            bind_mousewheel_all(self.canvas, self._on_mousewheel)
 
     def _unbind_scroll(self):
         try:
             if self.canvas and self.canvas.winfo_exists():
-                self.canvas.unbind_all("<MouseWheel>")
+                unbind_mousewheel_all(self.canvas)
         except Exception:
             pass
 
@@ -437,7 +438,7 @@ class CustomerView(BaseView):
         tk.Label(hdr, text=bar_data["name"], fg="#2d3748", bg="white",
                  font=("Helvetica", 14, "bold")).pack(side="left")
         tk.Button(hdr, text="✕", fg="#718096", bg="white",
-                  font=("Helvetica", 12), bd=0, cursor="hand2",
+                  font=("Helvetica", 12), bd=0, cursor=CURSOR_HAND,
                   command=popup.destroy).pack(side="right")
 
         tk.Label(popup,

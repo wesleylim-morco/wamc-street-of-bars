@@ -8,6 +8,7 @@ import requests
 import cv2
 import numpy as np
 import threading
+from compat import scroll_delta, CURSOR_HAND
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -130,7 +131,7 @@ class PoliceOfficerView(BaseView):
     def _safe_scroll(self, e):
         try:
             if self._scroll_canvas and self._scroll_canvas.winfo_exists():
-                self._scroll_canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+                self._scroll_canvas.yview_scroll(scroll_delta(e), "units")
         except Exception:
             pass
 
@@ -274,7 +275,7 @@ class PoliceOfficerView(BaseView):
             bg="white",
             font=("Helvetica", 12),
             bd=0,
-            cursor="hand2",
+            cursor=CURSOR_HAND,
             command=modal.destroy,
         ).pack(side="right")
 
@@ -493,7 +494,7 @@ class PoliceOfficerView(BaseView):
 
         feed_frame = tk.Frame(
             card, bg=feed_bg, height=120,
-            cursor="hand2" if is_active else "arrow"
+            cursor=CURSOR_HAND if is_active else "arrow"
         )
         feed_frame.pack(fill="x")
         feed_frame.pack_propagate(False)
@@ -702,7 +703,7 @@ class PoliceOfficerView(BaseView):
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
         tk.Button(header, text="✕", fg="#718096", bg="white",
-                  font=("Helvetica", 12), bd=0, cursor="hand2",
+                  font=("Helvetica", 12), bd=0, cursor=CURSOR_HAND,
                   command=modal.destroy).pack(side="right")
 
         tk.Frame(modal, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(12, 12))
@@ -792,7 +793,7 @@ class PoliceOfficerView(BaseView):
             modal.destroy()
 
         tk.Button(header, text="✕", fg="#718096", bg="white",
-                  font=("Helvetica", 12), bd=0, cursor="hand2",
+                  font=("Helvetica", 12), bd=0, cursor=CURSOR_HAND,
                   command=close_modal).pack(side="right")
 
         details = []

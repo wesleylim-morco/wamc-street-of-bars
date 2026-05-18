@@ -2,6 +2,7 @@ import tkinter as tk
 import customtkinter as ctk
 from Views.BaseView import BaseView
 from Views.RequestsView import RequestsView
+from compat import scroll_delta, bind_mousewheel_all, unbind_mousewheel_all, CURSOR_HAND
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -873,18 +874,18 @@ class CityCouncilView(BaseView):
     def _on_mousewheel(self, e):
         try:
             if self.canvas and self.canvas.winfo_exists():
-                self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+                self.canvas.yview_scroll(scroll_delta(e), "units")
         except Exception:
             pass
 
     def _bind_scroll(self):
         if self.canvas and self.canvas.winfo_exists():
-            self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
+            bind_mousewheel_all(self.canvas, self._on_mousewheel)
 
     def _unbind_scroll(self):
         try:
             if self.canvas and self.canvas.winfo_exists():
-                self.canvas.unbind_all("<MouseWheel>")
+                unbind_mousewheel_all(self.canvas)
         except Exception:
             pass
 
@@ -1436,7 +1437,7 @@ class CityCouncilView(BaseView):
                     fg="#3b0764" if active else "#5b21b6",
                     bg=bg_idle,
                     font=("Helvetica", 10, "bold"), anchor="w",
-                    cursor="hand2", relief="flat", padx=4,
+                    cursor=CURSOR_HAND, relief="flat", padx=4,
                 )
                 lbl.grid(row=0, column=ci, sticky="ew",
                          padx=(6 if ci == 0 else 2, 2), pady=(4, 4))
@@ -1480,7 +1481,7 @@ class CityCouncilView(BaseView):
                         cell = tk.Label(
                             table, text=val, fg="#7c3aed", bg=bg_row,
                             font=("Helvetica", 10, "underline"), anchor="w",
-                            cursor="hand2",
+                            cursor=CURSOR_HAND,
                         )
                         cell.grid(row=base_row, column=ci, sticky="ew",
                                   padx=(4, 4), pady=(4, 4))
@@ -1577,8 +1578,7 @@ class CityCouncilView(BaseView):
         canvas.bind("<Configure>", lambda e: canvas.itemconfig(body_win, width=e.width))
 
         def _on_scroll(e):
-            delta = -1 if e.delta > 0 else 1
-            canvas.yview_scroll(delta, "units")
+            canvas.yview_scroll(scroll_delta(e), "units")
 
         canvas.bind("<MouseWheel>", _on_scroll)
         body.bind("<MouseWheel>", _on_scroll)

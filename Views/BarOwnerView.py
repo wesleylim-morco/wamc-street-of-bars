@@ -8,6 +8,7 @@ import requests
 import cv2
 import numpy as np
 import threading
+from compat import scroll_delta, CURSOR_HAND
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -103,7 +104,7 @@ class BarOwnerView(BaseView):
         self._scroll_frame.bind("<Configure>", on_frame_configure)
         self._scroll_canvas.bind("<Configure>", on_canvas_configure)
 
-        self._scroll_canvas.bind_all("<MouseWheel>", lambda e: self._scroll_canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
+        self._scroll_canvas.bind_all("<MouseWheel>", lambda e: self._scroll_canvas.yview_scroll(scroll_delta(e), "units"))
         self._scroll_canvas.bind_all("<Button-4>", lambda e: self._scroll_canvas.yview_scroll(-1, "units"))
         self._scroll_canvas.bind_all("<Button-5>", lambda e: self._scroll_canvas.yview_scroll(1, "units"))
 
@@ -449,7 +450,7 @@ class BarOwnerView(BaseView):
                  font=("Helvetica", 10)).pack(anchor="w", padx=16, pady=(0, 8))
 
         # Clickable camera feed area ← CHANGED from static placeholder
-        cam_frame = tk.Frame(card, bg="#edf2f7", height=80, cursor="hand2")
+        cam_frame = tk.Frame(card, bg="#edf2f7", height=80, cursor=CURSOR_HAND)
         cam_frame.pack(fill="x", padx=16, pady=(4, 16))
         cam_frame.pack_propagate(False)
 
@@ -497,7 +498,7 @@ class BarOwnerView(BaseView):
             bg="white",
             font=("Helvetica", 12),
             bd=0,
-            cursor="hand2",
+            cursor=CURSOR_HAND,
             command=close_modal
         ).pack(side="right")
 

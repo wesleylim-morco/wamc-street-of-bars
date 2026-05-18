@@ -1,8 +1,10 @@
 import tkinter as tk
 from Controller.controller import Controller
+from compat import patch_ctk_toplevel_root
 
 
 root = tk.Tk()
+patch_ctk_toplevel_root(root)
 root.title("WAMC")
 screen_width = root.winfo_screenwidth()
 screen_height = root.winfo_screenheight()

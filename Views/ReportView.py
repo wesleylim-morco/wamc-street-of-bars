@@ -1,5 +1,6 @@
 import tkinter as tk
 import customtkinter as ctk
+from compat import scroll_delta, bind_mousewheel_all, unbind_mousewheel_all
 
 BLUE = "#4da6ff"
 BLUE_DARK = "#1e88e5"
@@ -179,18 +180,18 @@ class ReportView(tk.Frame):
     def _on_mousewheel(self, event):
         try:
             if self._canvas and self._canvas.winfo_exists():
-                self._canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+                self._canvas.yview_scroll(scroll_delta(event), "units")
         except Exception:
             pass
 
     def _bind_scroll(self):
         if self._canvas and self._canvas.winfo_exists():
-            self._canvas.bind_all("<MouseWheel>", self._scroll_handler)
+            bind_mousewheel_all(self._canvas, self._scroll_handler)
 
     def _unbind_scroll(self):
         try:
             if self._canvas and self._canvas.winfo_exists():
-                self._canvas.unbind_all("<MouseWheel>")
+                unbind_mousewheel_all(self._canvas)
         except Exception:
             pass
 
