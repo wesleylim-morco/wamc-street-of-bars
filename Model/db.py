@@ -1,10 +1,11 @@
 import os
-import mysql.connector
 
 
 class Database:
     @staticmethod
     def get_connection():
+        import mysql.connector
+
         return mysql.connector.connect(
             host=os.getenv("DB_HOST", "localhost"),
             port=os.getenv("DB_PORT", 3307),

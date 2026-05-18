@@ -33,7 +33,7 @@ OCCUPANCY_PCT = {
 
 
 class CustomerView(BaseView):
-    
+    auto_refresh_interval_ms = 30_000
 
     def _t(self, key: str, default: str = "") -> str:
         try:
@@ -46,9 +46,7 @@ class CustomerView(BaseView):
 
         print("Customer Loaded")
 
-        self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
-        self.role_label.config(text=self._t("role", default="Bars"))
-        self.subtitle_label.config(text=self._t("subtitle", default="Live traffic and air quality data to plan your perfect evening"))
+        self._apply_static_translations()
 
         # customers have no messaging
         self.hide_inbox_button()
@@ -68,20 +66,46 @@ class CustomerView(BaseView):
         self.build_scroll_area()
         self.reload_bars()
 
-    def set_language(self, lang: str) -> None:
-        try:
-            self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
-            self.role_label.config(text=self._t("role", default="Bars"))
-            self.subtitle_label.config(
-                text=self._t(
-                    "subtitle",
-                    default="Live traffic and air quality data to plan your perfect evening"
-                )
+    def _apply_static_translations(self) -> None:
+        self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
+        self.role_label.config(text=self._t("role", default="Bars"))
+        self.subtitle_label.config(
+            text=self._t(
+                "subtitle",
+                default="Live traffic and air quality data to plan your perfect evening"
             )
-        except Exception:
-            pass
+        )
 
+    def set_language(self, lang: str) -> None:
+        if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
+            self.welcome_text.config(text=self.controller.get_current_user())
+        if hasattr(self, "map_button") and self.map_button.winfo_exists():
+            self.map_button.configure(
+                text=self.controller.t("common", "crowdedness_map", default="Crowdedness Map")
+            )
+        if hasattr(self, "logout_button") and self.logout_button.winfo_exists():
+            self.logout_button.configure(
+                text=self.controller.t("common", "logout", default="Logout")
+            )
+        self.update_language_buttons()
+        self._apply_static_translations()
+        self._rebuild_translated_content()
 
+    def _rebuild_translated_content(self) -> None:
+        if not hasattr(self, "content_area"):
+            return
+        self._unbind_scroll()
+        for widget in self.content_area.winfo_children():
+            widget.destroy()
+        self.content_area.grid_columnconfigure(0, weight=1)
+        self.content_area.grid_columnconfigure(1, weight=0)
+        self.main_container = tk.Frame(self.content_area, bg="#f8fbfe")
+        self.main_container.grid(row=0, column=0, sticky="nsew")
+        self.tab_buttons = {}
+        self.build_side_bar()
+        self.build_scroll_area()
+        self.reload_bars()
+        self._bind_scroll()
 
     # ─────────────────────────────────────────────
     # Scroll area (left)
@@ -114,7 +138,7 @@ class CustomerView(BaseView):
 
         tk.Label(
             filter_frame,
-            text="District:",
+            text=self._t("district_label", default="District:"),
             fg="#718096",
             bg="#f7fafc",
             font=("Helvetica", 11)
@@ -132,7 +156,7 @@ class CustomerView(BaseView):
             is_active = district == self.selected_district
             btn = ctk.CTkButton(
                 tabs_frame,
-                text=district,
+                text=self._t("all_label", default="All") if district == "All" else district,
                 fg_color="#4da6ff" if is_active else "#f0f4f8",
                 text_color="white" if is_active else "#718096",
                 hover_color="#3d96ef",
@@ -157,7 +181,7 @@ class CustomerView(BaseView):
         self.search_entry = ctk.CTkEntry(
             search_frame,
             textvariable=self.search_var,
-            placeholder_text="🔍  Search bars by name...",
+            placeholder_text=self._t("search_placeholder", default="🔍  Search bars by name..."),
             fg_color="white",
             border_color="#cbd5e0",
             border_width=1,
@@ -217,10 +241,15 @@ class CustomerView(BaseView):
 
     def on_show(self):
         super().on_show()
+        self._apply_static_translations()
         self._bind_scroll()
 
     def on_hide(self):
+        super().on_hide()
         self._unbind_scroll()
+
+    def auto_refresh(self) -> None:
+        self.reload_bars()
 
     # ─────────────────────────────────────────────
     # Sidebar (right)
@@ -239,7 +268,7 @@ class CustomerView(BaseView):
 
         tk.Label(
             self.info_box,
-            text="Understanding the Data",
+            text=self._t("info_title", default="Understanding the Data"),
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 13, "bold")
@@ -250,9 +279,9 @@ class CustomerView(BaseView):
         tk.Label(item_1, text="👥", bg="white", font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
         tf1 = tk.Frame(item_1, bg="white")
         tf1.pack(side="left")
-        tk.Label(tf1, text="Traffic Flow", fg="#2d3748", bg="white",
+        tk.Label(tf1, text=self._t("traffic_flow_title", default="Traffic Flow"), fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
-        tk.Label(tf1, text="Camera count vs capacity indicates\ncrowd density",
+        tk.Label(tf1, text=self._t("traffic_flow_desc", default="Camera count vs capacity indicates\ncrowd density"),
                  fg="#a0aec0", bg="white", justify="left",
                  font=("Helvetica", 10)).pack(anchor="w")
 
@@ -261,9 +290,9 @@ class CustomerView(BaseView):
         tk.Label(item_2, text="🌿", bg="white", font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
         tf2 = tk.Frame(item_2, bg="white")
         tf2.pack(side="left")
-        tk.Label(tf2, text="Air Quality Index", fg="#2d3748", bg="white",
+        tk.Label(tf2, text=self._t("air_quality_title", default="Air Quality Index"), fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
-        tk.Label(tf2, text="0-50 Good, 51-100 Moderate, 100+ Poor",
+        tk.Label(tf2, text=self._t("air_quality_desc", default="0-50 Good, 51-100 Moderate, 100+ Poor"),
                  fg="#a0aec0", bg="white", justify="left",
                  font=("Helvetica", 10)).pack(anchor="w")
 
@@ -271,7 +300,7 @@ class CustomerView(BaseView):
 
         tk.Label(
             self.info_box,
-            text="Want to open your own bar?",
+            text=self._t("want_open_bar", default="Want to open your own bar?"),
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 12, "bold")
@@ -279,7 +308,7 @@ class CustomerView(BaseView):
 
         tk.Label(
             self.info_box,
-            text="Submit a request for city council review.",
+            text=self._t("request_review_hint", default="Submit a request for city council review."),
             fg="#718096",
             bg="white",
             justify="left",
@@ -288,7 +317,7 @@ class CustomerView(BaseView):
 
         ctk.CTkButton(
             self.info_box,
-            text="Request to Open a Bar",
+            text=self._t("request_open_bar", default="Request to Open a Bar"),
             fg_color="#4da6ff",
             hover_color="#3d96ef",
             text_color="white",
@@ -310,8 +339,9 @@ class CustomerView(BaseView):
         crowd_pct    = OCCUPANCY_PCT.get(occupancy, 0)
 
         badge_text, badge_fg, badge_bg = OCCUPANCY_BADGE.get(
-            occupancy, ("🍃 Quiet", "#276749", "#c6f6d5")
+            occupancy, (self._t("quiet_badge", default="🍃 Quiet"), "#276749", "#c6f6d5")
         )
+        badge_text = self._t(f"occupancy_{occupancy}", default=badge_text)
 
         card = ctk.CTkFrame(
             self.cards_container,
@@ -339,9 +369,9 @@ class CustomerView(BaseView):
         # Traffic Flow
         tf_header = tk.Frame(card, bg="white")
         tf_header.pack(fill="x", padx=20)
-        tk.Label(tf_header, text="👥 Traffic Flow", fg="#2d3748", bg="white",
+        tk.Label(tf_header, text=self._t("traffic_flow_card_title", default="👥 Traffic Flow"), fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
-        tk.Label(tf_header, text=f"{people_count}/{capacity} people",
+        tk.Label(tf_header, text=self._t("people_count", default="{people}/{capacity} people").format(people=people_count, capacity=capacity),
                  fg="#a0aec0", bg="white", font=("Helvetica", 10)).pack(side="right")
 
         tf_bar_bg = tk.Frame(card, bg="#e2e8f0", height=6)
@@ -351,7 +381,11 @@ class CustomerView(BaseView):
             relwidth=crowd_pct / 100, relheight=1
         )
 
-        crowd_desc = "Popular time" if crowd_pct >= 60 else "Relaxed atmosphere"
+        crowd_desc = (
+            self._t("crowd_desc_busy", default="Popular time")
+            if crowd_pct >= 60
+            else self._t("crowd_desc_quiet", default="Relaxed atmosphere")
+        )
         tk.Label(card, text=crowd_desc, fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 10))
 
@@ -363,16 +397,16 @@ class CustomerView(BaseView):
             aqi_int = int(aqi_value)
             if aqi_int <= 50:
                 air_color = "#38a169"
-                air_label = f"Good ({aqi_int} AQI)"
-                air_desc  = "Fresh and pleasant"
+                air_label = f"{self._t('air_quality_level_good', default='Good')} ({aqi_int} AQI)"
+                air_desc  = self._t("air_desc_good", default="Fresh and pleasant")
             elif aqi_int <= 100:
                 air_color = "#d69e2e"
-                air_label = f"Moderate ({aqi_int} AQI)"
-                air_desc  = "Acceptable air quality"
+                air_label = f"{self._t('air_quality_level_moderate', default='Moderate')} ({aqi_int} AQI)"
+                air_desc  = self._t("air_desc_moderate", default="Acceptable air quality")
             else:
                 air_color = "#e53e3e"
-                air_label = f"Poor ({aqi_int} AQI)"
-                air_desc  = "Poor air quality"
+                air_label = f"{self._t('air_quality_level_poor', default='Poor')} ({aqi_int} AQI)"
+                air_desc  = self._t("air_desc_poor", default="Poor air quality")
             air_pct = min(aqi_int, 200) / 200
         except (ValueError, TypeError):
             air_color = "#a0aec0"
@@ -380,7 +414,7 @@ class CustomerView(BaseView):
             air_desc  = ""
             air_pct   = 0
 
-        tk.Label(aq_header, text="🌿 Air Quality", fg="#2d3748", bg="white",
+        tk.Label(aq_header, text=f"🌿 {self._t('air_quality_title', default='Air Quality')}", fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(side="left")
         tk.Label(aq_header, text=air_label, fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(side="right")
@@ -397,7 +431,7 @@ class CustomerView(BaseView):
 
         ctk.CTkButton(
             card,
-            text="View Details",
+            text=self._t("view_details", default="View Details"),
             fg_color="#4da6ff",
             hover_color="#3d96ef",
             text_color="white",
@@ -422,8 +456,9 @@ class CustomerView(BaseView):
         crowd_pct    = OCCUPANCY_PCT.get(occupancy, 0)
 
         badge_text, badge_fg, badge_bg = OCCUPANCY_BADGE.get(
-            occupancy, ("🍃 Quiet", "#276749", "#c6f6d5")
+            occupancy, (self._t("quiet_badge", default="🍃 Quiet"), "#276749", "#c6f6d5")
         )
+        badge_text = self._t(f"occupancy_{occupancy}", default=badge_text)
 
         # Header
         hdr = ctk.CTkFrame(popup, fg_color="white", corner_radius=0)
@@ -450,7 +485,10 @@ class CustomerView(BaseView):
                      text_color=badge_fg, fg_color=badge_bg,
                      font=("Helvetica", 10), corner_radius=6).pack(side="left", padx=(8, 0), pady=6)
         ctk.CTkLabel(status_strip,
-                     text=f"  {capacity} guest capacity · {people_count} people now",
+                     text="  " + self._t(
+                         "guest_capacity",
+                         default="{capacity} guest capacity · {people} people now"
+                     ).format(capacity=capacity, people=people_count),
                      text_color="#718096", fg_color="#f8fafc",
                      font=("Helvetica", 10)).pack(side="left", padx=(8, 0))
 
@@ -465,9 +503,9 @@ class CustomerView(BaseView):
 
         self._sensor_tile(
             tiles_frame, col=0,
-            icon="👥", label="Occupancy",
+            icon="👥", label=self._t("occupancy_label", default="Occupancy"),
             value=f"{crowd_pct}%",
-            detail=occupancy.title(),
+            detail=self._t(f"occupancy_{occupancy}", default=occupancy.title()),
             detail_color=badge_fg,
             bar_pct=crowd_pct / 100,
             bar_color=occ_color,
@@ -476,11 +514,11 @@ class CustomerView(BaseView):
         try:
             aqi_int = int(aqi_value)
             if aqi_int <= 50:
-                aqi_detail, aqi_detail_color, aqi_bar_color = "Good",     "#27500A", "#38a169"
+                aqi_detail, aqi_detail_color, aqi_bar_color = self._t("air_quality_level_good", default="Good"), "#27500A", "#38a169"
             elif aqi_int <= 100:
-                aqi_detail, aqi_detail_color, aqi_bar_color = "Moderate", "#92400e", "#d69e2e"
+                aqi_detail, aqi_detail_color, aqi_bar_color = self._t("air_quality_level_moderate", default="Moderate"), "#92400e", "#d69e2e"
             else:
-                aqi_detail, aqi_detail_color, aqi_bar_color = "Poor",     "#791F1F", "#e53e3e"
+                aqi_detail, aqi_detail_color, aqi_bar_color = self._t("air_quality_level_poor", default="Poor"), "#791F1F", "#e53e3e"
             aqi_bar_pct = min(aqi_int, 200) / 200
         except (ValueError, TypeError):
             aqi_int, aqi_detail, aqi_detail_color = 0, "N/A", "#718096"
@@ -488,7 +526,7 @@ class CustomerView(BaseView):
 
         self._sensor_tile(
             tiles_frame, col=1,
-            icon="🌿", label="Air quality",
+            icon="🌿", label=self._t("air_quality_title", default="Air quality"),
             value=f"{aqi_int} AQI",
             detail=aqi_detail,
             detail_color=aqi_detail_color,
@@ -499,18 +537,18 @@ class CustomerView(BaseView):
         try:
             lux_int = int(lux_value)
             if lux_int < 30:
-                lux_detail = "Very dim"
+                lux_detail = self._t("very_dim", default="Very dim")
             elif lux_int < 300:
-                lux_detail = "Dim lighting"
+                lux_detail = self._t("dim_lighting", default="Dim lighting")
             else:
-                lux_detail = "Bright"
+                lux_detail = self._t("bright", default="Bright")
             lux_bar_pct = min(lux_int, 1000) / 1000
         except (ValueError, TypeError):
             lux_int, lux_detail, lux_bar_pct = 0, "N/A", 0
 
         self._sensor_tile(
             tiles_frame, col=2,
-            icon="💡", label="Ambient light",
+            icon="💡", label=self._t("ambient_light", default="Ambient light"),
             value=f"{lux_int} lx",
             detail=lux_detail,
             detail_color="#718096",
@@ -520,9 +558,9 @@ class CustomerView(BaseView):
 
         # Info rows
         info_rows = [
-            ("District", bar_data.get("district", "—")),
-            ("Address",  bar_data.get("address",  "—")),
-            ("Capacity", f"{capacity} guests"),
+            (self._t("district_field", default="District"), bar_data.get("district", "—")),
+            (self._t("address_field",  default="Address"),  bar_data.get("address",  "—")),
+            (self._t("capacity_field", default="Capacity"), f"{capacity} guests"),
         ]
 
         info_wrap = ctk.CTkFrame(popup, fg_color="white", corner_radius=0)
@@ -550,10 +588,12 @@ class CustomerView(BaseView):
         dot.pack(side="left", padx=(0, 6))
         dot.create_oval(1, 1, 7, 7, fill="#48bb78", outline="")
 
-        ctk.CTkLabel(footer, text="Live sensor data", text_color="#718096",
-                     fg_color="white", font=("Helvetica", 10)).pack(side="left")
-        ctk.CTkLabel(footer, text="Updated just now", text_color="#a0aec0",
-                     fg_color="white", font=("Helvetica", 9)).pack(side="right")
+        ctk.CTkLabel(footer, text=self._t("live_sensor_data", default="Live sensor data"),
+                     text_color="#718096", fg_color="white",
+                     font=("Helvetica", 10)).pack(side="left")
+        ctk.CTkLabel(footer, text=self._t("updated_just_now", default="Updated just now"),
+                     text_color="#a0aec0", fg_color="white",
+                     font=("Helvetica", 9)).pack(side="right")
 
     def _sensor_tile(self, parent, col: int,
                      icon: str, label: str,
@@ -601,12 +641,14 @@ class CustomerView(BaseView):
             bars = [b for b in bars if self.search_query in b.get("name", "").lower()]
 
         count = len(bars)
-        self.count_label.config(text=f"Showing {count} bar{'s' if count != 1 else ''}")
+        self.count_label.config(
+            text=self._t("showing_bars", default="Showing {count} bar(s)").format(count=count)
+        )
 
         if not bars:
             tk.Label(
                 self.cards_container,
-                text="No bars found matching your search.",
+                text=self._t("no_bars_found", default="No bars found matching your search."),
                 fg="#718096",
                 bg="#f7fafc",
                 font=("Helvetica", 11)

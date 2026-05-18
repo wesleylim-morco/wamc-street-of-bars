@@ -1,20 +1,6 @@
 import tkinter as tk
 from tkinter import messagebox
 
-from Model.model import Model
-from Model.bar_model import adc_to_aqi, aqi_category
-from Model.police_model import PoliceModel
-from Model.message_model import MessageModel
-
-from Views.LoginView import LoginView
-from Views.RegisterView import RegisterView
-from Views.CustomerView import CustomerView
-from Views.BarOwnerView import BarOwnerView
-from Views.CityCouncilView import CityCouncilView
-from Views.PoliceOfficerView import PoliceOfficerView
-from Views.CrowdednessMapView import CrowdednessMapView
-from Views.ReportView import ReportView
-
 
 VALID_SENSOR_TYPES = {"air quality", "ldr", "distance", "camera"}
 
@@ -64,18 +50,7 @@ class AuthController:
         return True
 
     def register(self, username: str, email: str, password: str, confirm: str, role: str):
-        role_map = {
-            "Customer": "customer",
-            "Officer": "officer",
-            "City": "city_council",
-            "Bar Owner": "bar_owner",
-            "customer": "customer",
-            "officer": "officer",
-            "city": "city_council",
-            "bar owner": "bar_owner",
-        }
-
-        db_role = role_map.get((role or "").strip(), "")
+        db_role = "customer"
 
         result = self.app.model.create_account(username, email, password, confirm, db_role)
 
@@ -98,7 +73,7 @@ class AuthController:
         ).format(
             name=username.strip(),
             email=email.strip(),
-            role=role.strip()
+            role="Customer"
         )
         messagebox.showinfo(
             self.app.t("common", "account_created_title", default="Account Created"),
@@ -116,16 +91,15 @@ class NavigationController:
         self.history: list[str] = []
 
     def show(self, name: str) -> None:
-        # Tell the current view it's being hidden (unbinds scroll etc.)
         if self.current_view:
             current_frame = self.app.frames.get(self.current_view)
             if current_frame and hasattr(current_frame, "on_hide"):
                 current_frame.on_hide()
 
-        frame = self.app.frames.get(name)
+        frame = self.app.ensure_view(name)
         if frame is None:
             raise KeyError(
-                f"View '{name}' not registered. Registered: {list(self.app.frames.keys())}"
+                f"View '{name}' not registered. Registered: {self.app.available_views()}"
             )
 
         frame.tkraise()
@@ -137,7 +111,7 @@ class NavigationController:
 
     def route(self, name: str) -> None:
         name = (name or "").strip()
-        if not name or name not in self.app.frames:
+        if not name or not self.app.can_route(name):
             return
 
         if self.current_view and self.current_view != name:
@@ -153,12 +127,16 @@ class NavigationController:
             self.show(self.history.pop())
             return
 
-        if fallback in self.app.frames:
+        if self.app.can_route(fallback):
             self.show(fallback)
 
 
 class Controller:
     def __init__(self, root: tk.Tk, container: tk.Frame):
+        from Model.model import Model
+        from Model.police_model import PoliceModel
+        from Model.message_model import MessageModel
+
         self.root = root
         self.container = container
         self.model = Model()
@@ -170,46 +148,71 @@ class Controller:
         self.auth = AuthController(self)
 
         self.frames: dict[str, tk.Frame] = {}
+        self._view_specs = {
+            "Login": ("Views.LoginView", "LoginView", {}),
+            "Register": ("Views.RegisterView", "RegisterView", {}),
+            "Customer": ("Views.CustomerView", "CustomerView", {}),
+            "Owner": ("Views.BarOwnerView", "BarOwnerView", {}),
+            "City": ("Views.CityCouncilView", "CityCouncilView", {}),
+            "Police": ("Views.PoliceOfficerView", "PoliceOfficerView", {}),
+            "Map": ("Views.CrowdednessMapView", "CrowdednessMapView", {}),
+            "ReportAll": ("Views.ReportView", "ReportView", {"days": 0}),
+            "Report7": ("Views.ReportView", "ReportView", {"days": 7}),
+        }
         self.lang = "en"
 
         self._register_views()
         self.nav.show("Login")
 
     def _register_views(self) -> None:
-        pages = {
-            "Login": LoginView,
-            "Register": RegisterView,
-            "Customer": CustomerView,
-            "Owner": BarOwnerView,
-            "City": CityCouncilView,
-            "Police": PoliceOfficerView,
-            "Map": CrowdednessMapView,
-        }
+        self.ensure_view("Login")
 
-        for name, view_cls in pages.items():
-            frame = view_cls(self.container, controller=self)
-            frame.place(relx=0, rely=0, relwidth=1, relheight=1)
-            self.frames[name] = frame
+    def available_views(self) -> list[str]:
+        return list(self._view_specs.keys())
 
-        report_all = ReportView(self.container, controller=self, days=0)
-        report_all.place(relx=0, rely=0, relwidth=1, relheight=1)
-        self.frames["ReportAll"] = report_all
+    def can_route(self, name: str) -> bool:
+        return name in self.frames or name in self._view_specs
 
-        report7 = ReportView(self.container, controller=self, days=7)
-        report7.place(relx=0, rely=0, relwidth=1, relheight=1)
-        self.frames["Report7"] = report7
+    def _resolve_view_class(self, spec):
+        if len(spec) == 2:
+            return spec[0], spec[1]
+
+        module_name, class_name, kwargs = spec
+        module = __import__(module_name, fromlist=[class_name])
+        return getattr(module, class_name), kwargs
+
+    def ensure_view(self, name: str):
+        if name in self.frames:
+            return self.frames[name]
+
+        spec = self._view_specs.get(name)
+        if spec is None:
+            return None
+
+        view_cls, kwargs = self._resolve_view_class(spec)
+        frame = view_cls(self.container, controller=self, **kwargs)
+        frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self.frames[name] = frame
+        return frame
 
     def get_current_user(self):
         user = self.model.current_user
         if user:
             pretty_role = (user.role or "").replace("_", " ").title()
+            role_lookup = {
+                "customer": "Customer",
+                "bar_owner": "Bar Owner",
+                "city_council": "City Council",
+                "officer": "Police Officer",
+            }
+            canonical_role = role_lookup.get((user.role or "").strip().lower(), pretty_role)
             # Try to get translated role from signup section role_options
             translations = self.model.language_model.translations
             if self.lang in translations and "signup" in translations[self.lang]:
                 role_options = translations[self.lang]["signup"].get("role_options", [])
                 en_role_options = translations.get("en", {}).get("signup", {}).get("role_options", [])
                 try:
-                    en_index = en_role_options.index(pretty_role)
+                    en_index = en_role_options.index(canonical_role)
                     if en_index < len(role_options):
                         pretty_role = role_options[en_index]
                 except (ValueError, IndexError):
@@ -407,17 +410,58 @@ class Controller:
             return True, "Transfer request rejected successfully."
         return False, "Could not reject transfer request."
 
-    def submit_update_request(self, new_name, new_address, new_capacity, reason):
+    def get_owned_bars(self) -> list[dict]:
+        """Return all bars owned by the current user."""
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.model.get_bar_by_owner(user.email)
+
+    def get_bar_info_for_owner(self, bar_id=None) -> dict | None:
+        """Return bar fields + current sensors for the given bar_id (or first owned bar)."""
+        user = self.model.current_user
+        if not user:
+            return None
+        bars = self.model.get_bar_by_owner(user.email)
+        if not bars:
+            return None
+        if bar_id is not None:
+            bar = next((b for b in bars if b["bar_id"] == bar_id), None)
+        else:
+            bar = bars[0]
+        if not bar:
+            return None
+        sensors = self.model.get_sensors_by_bar(bar["bar_id"])
+        return {"bar": bar, "sensors": sensors}
+
+    def submit_update_request(self, bar_id, new_name, new_address, new_capacity, reason,
+                              license_type=None, sensors_to_add=None, sensors_to_remove=None):
         user = self.model.current_user
         if not user:
             return False, "No logged-in user found."
 
+        validated_add = []
+        for s in (sensors_to_add or []):
+            sensor_type = (s.get("sensor_type") or "").strip().lower()
+            if sensor_type == "air_quality":
+                sensor_type = "air quality"
+            if sensor_type not in VALID_SENSOR_TYPES:
+                return False, f"Invalid sensor type: {sensor_type}"
+            location = (s.get("location") or "").strip()
+            if not location:
+                return False, "Each new sensor needs a location."
+            validated_add.append({"sensor_type": sensor_type, "location": location})
+
         return self.model.create_update_request(
             owner_email=user.email,
+            bar_id=bar_id,
             new_name=new_name,
             new_address=new_address,
             new_capacity=new_capacity,
             reason=reason,
+            license_type=license_type,
+            sensors_to_add=validated_add,
+            sensors_to_remove=sensors_to_remove or [],
         )
 
     def get_pending_update_requests(self):
@@ -577,6 +621,8 @@ class Controller:
         return rows
 
     def report_get_summary(self, days: int, district: str):
+        from Model.bar_model import adc_to_aqi, aqi_category
+
         rows = self._get_report_rows(days, district)
 
         bar_ids = set()
@@ -659,6 +705,8 @@ class Controller:
         }
 
     def report_get_bar_stats(self, days: int, district: str):
+        from Model.bar_model import adc_to_aqi, aqi_category
+
         rows = self._get_report_rows(days, district)
 
         bar_cap_map: dict[str, int] = {}
@@ -788,27 +836,28 @@ class Controller:
 
     def get_bar_sensor_data_for_owner(self) -> list[dict]:
         bars = self.get_bar_by_owner()
-        result = []
-        for bar in bars:
-            sensor_data = self.model.get_bar_sensor_data(bar["bar_id"])
-            result.append({"bar": bar, "sensors": sensor_data})
-        return result
+        if not bars:
+            return []
+
+        # The current sensor model reads from the shared latest sensor pool, so
+        # fetching it once avoids repeating the same database work per owned bar.
+        shared_sensor_data = self.model.get_bar_sensor_data(bars[0]["bar_id"])
+        return [
+            {
+                "bar": bar,
+                "sensors": {
+                    **shared_sensor_data,
+                    "capacity": bar.get("capacity") or shared_sensor_data.get("capacity"),
+                },
+            }
+            for bar in bars
+        ]
 
     # Map
     def load_bars_for_map(self) -> list[dict]:
         user = self.model.current_user
         if not user:
             return []
-
-        role = (user.role or "").strip().lower()
-
-        if role == "bar_owner":
-            bars = self.model.get_bar_by_owner(user.email)
-            if not bars:
-                return []
-            owned_ids = {b["bar_id"] for b in bars}
-            all_bars = self.model.get_bars_for_map()
-            return [b for b in all_bars if b["bar_id"] in owned_ids]
 
         return self.model.get_bars_for_map()
 

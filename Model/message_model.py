@@ -1,5 +1,6 @@
-from mysql.connector import Error
 from Model.db import Database
+
+Error = Exception
 
 
 class MessageModel:

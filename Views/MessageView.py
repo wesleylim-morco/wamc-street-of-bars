@@ -44,6 +44,17 @@ class MessageView(tk.Frame):
         self._build()
         self._load_messages()
 
+    def _t(self, key: str, default: str = "") -> str:
+        try:
+            return self.controller.t("messages", key, default=default)
+        except Exception:
+            return default
+
+    def _role_label(self, role: str) -> str:
+        key = f"role_{(role or '').strip().lower()}"
+        default = ROLE_LABELS.get(role, role.replace("_", " ").title())
+        return self._t(key, default=default)
+
     # --------------------------------------------------
     # Layout
     # --------------------------------------------------
@@ -75,14 +86,14 @@ class MessageView(tk.Frame):
         hdr.grid(row=0, column=0, sticky="ew", padx=14, pady=(14, 8))
 
         tk.Label(
-            hdr, text="Messages",
+            hdr, text=self._t("title", default="Messages"),
             fg="#2d3748", bg="white",
             font=("Helvetica", 13, "bold")
         ).pack(side="left")
 
         ctk.CTkButton(
             hdr,
-            text="+ Compose",
+            text=self._t("compose", default="+ Compose"),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -98,7 +109,7 @@ class MessageView(tk.Frame):
 
         self._tab_inbox_btn = ctk.CTkButton(
             tab_row,
-            text="Inbox",
+            text=self._t("inbox_tab", default="Inbox"),
             fg_color="#4da6ff",
             hover_color="#3d96ef",
             text_color="white",
@@ -114,7 +125,7 @@ class MessageView(tk.Frame):
 
         self._tab_sent_btn = ctk.CTkButton(
             tab_row,
-            text="Sent",
+            text=self._t("sent_tab", default="Sent"),
             fg_color="#f0f4f8",
             hover_color="#e2e8f0",
             text_color="#718096",
@@ -159,7 +170,7 @@ class MessageView(tk.Frame):
 
         ctk.CTkButton(
             footer,
-            text="← Back to Dashboard",
+            text=self._t("back_to_dashboard", default="← Back to Dashboard"),
             fg_color="#f0f4f8",
             hover_color="#e2e8f0",
             text_color="#4a5568",
@@ -233,7 +244,7 @@ class MessageView(tk.Frame):
         if not messages:
             tk.Label(
                 self._msg_list_frame,
-                text="No messages yet.",
+                text=self._t("no_messages", default="No messages yet."),
                 fg="#a0aec0", bg="white",
                 font=("Helvetica", 11)
             ).pack(pady=20, padx=14)
@@ -266,7 +277,7 @@ class MessageView(tk.Frame):
         top.pack(fill="x")
 
         role = msg.get("counterpart_role", "")
-        role_label = ROLE_LABELS.get(role, role.replace("_", " ").title())
+        role_label = self._role_label(role)
         role_fg, role_bg = ROLE_COLORS.get(role, ("#4a5568", "#f0f4f8"))
 
         tk.Label(
@@ -336,8 +347,11 @@ class MessageView(tk.Frame):
     def _confirm_delete(self, msg: dict):
         subject = msg.get("subject", "this message")
         confirmed = messagebox.askyesno(
-            "Delete Message",
-            f"Are you sure you want to delete:\n\"{subject}\"?\n\nThis cannot be undone."
+            self._t("delete_message_title", default="Delete Message"),
+            self._t(
+                "delete_message_confirm",
+                default="Are you sure you want to delete:\n\"{subject}\"?\n\nThis cannot be undone.",
+            ).format(subject=subject)
         )
         if confirmed:
             self._delete_message(msg)
@@ -355,7 +369,12 @@ class MessageView(tk.Frame):
             self._load_messages()
             self.controller.update_inbox_badge() if hasattr(self.controller, "update_inbox_badge") else None
         else:
-            messagebox.showerror("Error", f"Could not delete: {result.get('error', 'Unknown error')}")
+            messagebox.showerror(
+                self._t("error_title", default="Error"),
+                self._t("could_not_delete", default="Could not delete: {error}").format(
+                    error=result.get("error", self._t("unknown_error", default="Unknown error"))
+                )
+            )
 
     # --------------------------------------------------
     # Detail panel
@@ -367,7 +386,7 @@ class MessageView(tk.Frame):
 
         tk.Label(
             self._detail_frame,
-            text="Select a message to read",
+            text=self._t("select_message", default="Select a message to read"),
             fg="#a0aec0", bg="white",
             font=("Helvetica", 12)
         ).place(relx=0.5, rely=0.5, anchor="center")
@@ -430,7 +449,7 @@ class MessageView(tk.Frame):
 
         ctk.CTkButton(
             subj_row,
-            text="🗑  Delete",
+            text=self._t("delete", default="🗑  Delete"),
             fg_color="#fff0f0",
             hover_color="#fecaca",
             text_color="#e53e3e",
@@ -444,9 +463,9 @@ class MessageView(tk.Frame):
 
         # Meta
         role = msg.get("counterpart_role", "")
-        role_label = ROLE_LABELS.get(role, role.replace("_", " ").title())
+        role_label = self._role_label(role)
         role_fg, role_bg = ROLE_COLORS.get(role, ("#4a5568", "#f0f4f8"))
-        direction = "To" if self._current_tab == "sent" else "From"
+        direction = self._t("to_label", default="To") if self._current_tab == "sent" else self._t("from_label", default="From")
 
         meta_row = tk.Frame(body_inner, bg="white")
         meta_row.pack(anchor="w", padx=20, pady=(0, 4))
@@ -499,7 +518,7 @@ class MessageView(tk.Frame):
 
         tk.Label(
             inner,
-            text=f"Reply to {original_msg.get('counterpart_name', '')}",
+            text=self._t("reply_to", default="Reply to {name}").format(name=original_msg.get('counterpart_name', '')),
             fg="#718096", bg="white",
             font=("Helvetica", 10)
         ).pack(anchor="w", pady=(0, 6))
@@ -523,7 +542,7 @@ class MessageView(tk.Frame):
 
         ctk.CTkButton(
             btn_row,
-            text="Send Reply",
+            text=self._t("send_reply", default="Send Reply"),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -536,7 +555,10 @@ class MessageView(tk.Frame):
     def _send_reply(self, original_msg: dict, reply_text: tk.Text):
         body = reply_text.get("1.0", "end").strip()
         if not body:
-            messagebox.showwarning("Empty reply", "Please write a message before sending.")
+            messagebox.showwarning(
+                self._t("empty_reply_title", default="Empty reply"),
+                self._t("empty_reply_message", default="Please write a message before sending.")
+            )
             return
 
         subject = original_msg.get("subject", "")
@@ -551,10 +573,18 @@ class MessageView(tk.Frame):
 
         if result.get("ok"):
             reply_text.delete("1.0", "end")
-            messagebox.showinfo("Sent", "Reply sent successfully.")
+            messagebox.showinfo(
+                self._t("sent_title", default="Sent"),
+                self._t("reply_sent", default="Reply sent successfully.")
+            )
             self._load_messages()
         else:
-            messagebox.showerror("Error", f"Could not send: {result.get('error', 'Unknown error')}")
+            messagebox.showerror(
+                self._t("error_title", default="Error"),
+                self._t("could_not_send", default="Could not send: {error}").format(
+                    error=result.get("error", self._t("unknown_error", default="Unknown error"))
+                )
+            )
 
     # --------------------------------------------------
     # Compose
@@ -576,7 +606,7 @@ class MessageView(tk.Frame):
 
         tk.Label(
             compose_wrap,
-            text="New Message",
+            text=self._t("new_message", default="New Message"),
             fg="#2d3748", bg="white",
             font=("Helvetica", 13, "bold")
         ).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 14))
@@ -584,7 +614,7 @@ class MessageView(tk.Frame):
         # To dropdown
         tk.Label(
             compose_wrap,
-            text="To",
+            text=self._t("to_label", default="To"),
             fg="#718096", bg="white",
             font=("Helvetica", 11)
         ).grid(row=1, column=0, sticky="w", padx=(0, 12), pady=(0, 10))
@@ -594,7 +624,7 @@ class MessageView(tk.Frame):
         if not recipients:
             tk.Label(
                 compose_wrap,
-                text="No eligible recipients available.",
+                text=self._t("no_recipients", default="No eligible recipients available."),
                 fg="#a0aec0", bg="white",
                 font=("Helvetica", 11)
             ).grid(row=1, column=1, sticky="w")
@@ -624,7 +654,7 @@ class MessageView(tk.Frame):
         # Subject
         tk.Label(
             compose_wrap,
-            text="Subject",
+            text=self._t("subject_label", default="Subject"),
             fg="#718096", bg="white",
             font=("Helvetica", 11)
         ).grid(row=2, column=0, sticky="w", padx=(0, 12), pady=(0, 10))
@@ -633,7 +663,7 @@ class MessageView(tk.Frame):
         subject_entry = ctk.CTkEntry(
             compose_wrap,
             textvariable=subject_var,
-            placeholder_text="e.g. Overcrowding alert — BAR01",
+            placeholder_text=self._t("subject_placeholder", default="e.g. Overcrowding alert - BAR01"),
             fg_color="white",
             border_color="#e2e8f0",
             text_color="#2d3748",
@@ -645,7 +675,7 @@ class MessageView(tk.Frame):
         # Message body
         tk.Label(
             compose_wrap,
-            text="Message",
+            text=self._t("message_label", default="Message"),
             fg="#718096", bg="white",
             font=("Helvetica", 11)
         ).grid(row=3, column=0, sticky="nw", padx=(0, 12), pady=(4, 0))
@@ -670,7 +700,7 @@ class MessageView(tk.Frame):
 
         ctk.CTkButton(
             btn_row,
-            text="Cancel",
+            text=self._t("cancel", default="Cancel"),
             fg_color="#f0f4f8",
             hover_color="#e2e8f0",
             text_color="#4a5568",
@@ -684,7 +714,7 @@ class MessageView(tk.Frame):
 
         ctk.CTkButton(
             btn_row,
-            text="Send Message",
+            text=self._t("send_message", default="Send Message"),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -703,20 +733,34 @@ class MessageView(tk.Frame):
         body = body_text.get("1.0", "end").strip()
 
         if not subject:
-            messagebox.showwarning("Missing subject", "Please add a subject.")
+            messagebox.showwarning(
+                self._t("missing_subject_title", default="Missing subject"),
+                self._t("missing_subject_message", default="Please add a subject.")
+            )
             return
         if not body:
-            messagebox.showwarning("Empty message", "Please write a message.")
+            messagebox.showwarning(
+                self._t("empty_message_title", default="Empty message"),
+                self._t("empty_message_message", default="Please write a message.")
+            )
             return
 
         result = self.controller.send_message(receiver_email, subject, body)
 
         if result.get("ok"):
-            messagebox.showinfo("Sent", "Message sent successfully.")
+            messagebox.showinfo(
+                self._t("sent_title", default="Sent"),
+                self._t("message_sent", default="Message sent successfully.")
+            )
             self._load_messages()
             self._show_empty_detail()
         else:
-            messagebox.showerror("Error", f"Could not send: {result.get('error', 'Unknown error')}")
+            messagebox.showerror(
+                self._t("error_title", default="Error"),
+                self._t("could_not_send", default="Could not send: {error}").format(
+                    error=result.get("error", self._t("unknown_error", default="Unknown error"))
+                )
+            )
 
     def _close(self):
         if self.on_close:

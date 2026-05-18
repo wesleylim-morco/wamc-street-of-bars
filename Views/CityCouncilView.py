@@ -434,6 +434,8 @@ class MiniDistrictMap(tk.Frame):
 
 
 class CityCouncilView(BaseView):
+    auto_refresh_interval_ms = 30_000
+
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
@@ -506,7 +508,7 @@ class CityCouncilView(BaseView):
             for widget in button_frame.winfo_children():
                 widget.destroy()
 
-            for col in range(5):
+            for col in range(4):
                 button_frame.grid_columnconfigure(col, weight=0)
 
             self.incoming_requests_button = ctk.CTkButton(
@@ -1751,7 +1753,12 @@ class CityCouncilView(BaseView):
         self.update_inbox_badge()
 
     def on_hide(self):
+        super().on_hide()
         self._unbind_scroll()
+
+    def auto_refresh(self) -> None:
+        self.reload_bars()
+        self.update_inbox_badge()
 
     def _on_all_time_report(self):
         self.controller.nav.route("ReportAll")

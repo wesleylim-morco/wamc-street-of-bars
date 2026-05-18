@@ -15,16 +15,14 @@ ctk.set_default_color_theme("blue")
 
 
 class PoliceOfficerView(BaseView):
+    auto_refresh_interval_ms = 30_000
+
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
         print("Police Officer Loaded")
 
-        self.sub_role_label.config(text="Smart City")
-        self.role_label.config(text="Police Surveillance")
-        self.subtitle_label.config(
-            text="Camera frame inventory, recent captures, and quick actions for Street of Bars"
-        )
+        self._apply_static_translations()
 
         self._scroll_canvas = None
         self._scroll_frame = None
@@ -32,7 +30,7 @@ class PoliceOfficerView(BaseView):
 
         # State
         self._all_cameras = []
-        self._filter_var = tk.StringVar(value="All Bars")
+        self._filter_var = tk.StringVar(value=self._t("all_bars", default="All Bars"))
         self._camera_list_frame = None
         self._captures_list_frame = None
         self.camera_running = False
@@ -42,11 +40,22 @@ class PoliceOfficerView(BaseView):
 
     
 
-    def _t(self, key: str, default: str = "") -> str:
+    def _t(self, key: str, default: str = "", area: str | None = None) -> str:
         try:
-            return self.controller.t("police", key, default=default)
+            return self.controller.t("police", key, default=default, area=area)
         except Exception:
             return default
+
+    def _apply_static_translations(self) -> None:
+        self.sub_role_label.config(text=self._t("sub_role", default="Smart City", area="header"))
+        self.role_label.config(text=self._t("role", default="Police Surveillance", area="header"))
+        self.subtitle_label.config(
+            text=self._t(
+                "subtitle",
+                default="Live camera inventory, alert triage, and quick actions for Street of Bars",
+                area="main",
+            )
+        )
 
     def _setup_scroll(self):
         for widget in self.main_container.winfo_children():
@@ -144,6 +153,7 @@ class PoliceOfficerView(BaseView):
 
     def on_show(self):
         super().on_show()
+        self._apply_static_translations()
         self.update_district_badge()
 
         # Always rebuild the scroll area fresh on every show
@@ -159,7 +169,17 @@ class PoliceOfficerView(BaseView):
         self._bind_scroll()
 
     def on_hide(self):
+        super().on_hide()
         self._unbind_scroll()
+
+    def auto_refresh(self) -> None:
+        if self._scroll_canvas is None:
+            return
+        for widget in self.content_frame.winfo_children():
+            widget.destroy()
+        self._all_cameras = self.controller.get_police_all_cameras()
+        self.build_dashboard()
+        self.update_district_badge()
 
     def build_dashboard(self):
         self._build_stats_row()
@@ -176,8 +196,8 @@ class PoliceOfficerView(BaseView):
         row.columnconfigure(2, weight=0)
 
         cards = [
-            ("Active Cameras", stats.get("active_cameras", 0), "#378ADD"),
-            ("Recent Captures", stats.get("recent_captures", 0), "#378ADD"),
+            (self._t("active_cameras", default="Active Cameras"), stats.get("active_cameras", 0), "#378ADD"),
+            (self._t("recent_captures", default="Recent Captures"), stats.get("recent_captures", 0), "#378ADD"),
         ]
 
         for i, (label, value, color) in enumerate(cards):
@@ -229,7 +249,7 @@ class PoliceOfficerView(BaseView):
 
         tk.Label(
             action_inner,
-            text="Officer Accounts",
+            text=self._t("officer_accounts", default="Officer Accounts"),
             fg="#718096",
             bg="white",
             font=("Helvetica", 11),
@@ -237,7 +257,7 @@ class PoliceOfficerView(BaseView):
 
         ctk.CTkButton(
             action_inner,
-            text="Create Officer",
+            text=self._t("create_officer", default="Create Officer"),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -251,7 +271,7 @@ class PoliceOfficerView(BaseView):
         district = self.controller.get_current_user_district() or "your district"
 
         modal = tk.Toplevel(self)
-        modal.title("Create Officer Account")
+        modal.title(self._t("create_officer_account", default="Create Officer Account"))
         modal.geometry("440x430")
         modal.resizable(False, False)
         modal.configure(bg="white")
@@ -262,7 +282,7 @@ class PoliceOfficerView(BaseView):
 
         tk.Label(
             header,
-            text="Create Officer Account",
+            text=self._t("create_officer_account", default="Create Officer Account"),
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 15, "bold"),
@@ -281,7 +301,10 @@ class PoliceOfficerView(BaseView):
 
         tk.Label(
             modal,
-            text=f"The new officer will be assigned to {district}.",
+            text=self._t(
+                "new_officer_district",
+                default="The new officer will be assigned to {district}.",
+            ).format(district=district),
             fg="#718096",
             bg="white",
             font=("Helvetica", 10),
@@ -291,10 +314,10 @@ class PoliceOfficerView(BaseView):
         form.pack(fill="x", padx=20)
 
         fields = [
-            ("Name", "username", ""),
-            ("Email", "email", ""),
-            ("Password", "password", "*"),
-            ("Confirm Password", "confirm", "*"),
+            (self._t("field_name", default="Name"), "username", ""),
+            (self._t("field_email", default="Email"), "email", ""),
+            (self._t("field_password", default="Password"), "password", "*"),
+            (self._t("field_confirm_password", default="Confirm Password"), "confirm", "*"),
         ]
 
         self._new_officer_vars = {}
@@ -336,7 +359,7 @@ class PoliceOfficerView(BaseView):
 
         ctk.CTkButton(
             footer,
-            text="Cancel",
+            text=self._t("cancel", default="Cancel"),
             fg_color="#f0f4f8",
             hover_color="#e2e8f0",
             text_color="#4a5568",
@@ -350,7 +373,7 @@ class PoliceOfficerView(BaseView):
 
         ctk.CTkButton(
             footer,
-            text="Create Account",
+            text=self._t("create_account", default="Create Account"),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -369,12 +392,15 @@ class PoliceOfficerView(BaseView):
         )
 
         if result.get("ok"):
-            messagebox.showinfo("Officer Created", result.get("message", "Officer account created."))
+            messagebox.showinfo(
+                self._t("officer_created", default="Officer Created"),
+                result.get("message", self._t("officer_created_message", default="Officer account created."))
+            )
             modal.destroy()
             return
 
         self._new_officer_status.config(
-            text=result.get("error", "Could not create officer account."),
+            text=result.get("error", self._t("officer_create_error", default="Could not create officer account.")),
             fg="#e53e3e",
         )
 
@@ -418,11 +444,12 @@ class PoliceOfficerView(BaseView):
         filter_row = tk.Frame(parent, bg="white")
         filter_row.pack(fill="x", padx=16, pady=(0, 10))
 
-        tk.Label(filter_row, text="Filter by bar", fg="#4a5568", bg="white",
+        tk.Label(filter_row, text=self._t("filter_by_bar", default="Filter by bar"), fg="#4a5568", bg="white",
                  font=("Helvetica", 10)).pack(side="left", padx=(0, 8))
 
-        bar_names = ["All Bars"] + sorted(set(c["bar_name"] for c in self._all_cameras))
-        self._filter_var.set("All Bars")
+        all_bars_label = self._t("all_bars", default="All Bars")
+        bar_names = [all_bars_label] + sorted(set(c["bar_name"] for c in self._all_cameras))
+        self._filter_var.set(all_bars_label)
 
         dropdown = ctk.CTkOptionMenu(
             filter_row,
@@ -471,12 +498,12 @@ class PoliceOfficerView(BaseView):
             w.destroy()
 
         selected = self._filter_var.get()
-        cameras = self._all_cameras if selected == "All Bars" else [
+        cameras = self._all_cameras if selected == self._t("all_bars", default="All Bars") else [
             c for c in self._all_cameras if c["bar_name"] == selected
         ]
 
         if not cameras:
-            tk.Label(self._camera_list_frame, text="No cameras found.",
+            tk.Label(self._camera_list_frame, text=self._t("no_cameras_found", default="No cameras found."),
                      fg="#a0aec0", bg="white", font=("Helvetica", 11)).pack(pady=20)
             return
 
@@ -509,16 +536,16 @@ class PoliceOfficerView(BaseView):
                 img_lbl.place(relx=0.5, rely=0.5, anchor="center")
             except Exception as e:
                 print(f"Error loading camera image: {e}")
-                placeholder = "Live stream available" if stream_url else cam.get("image_ref", "")
+                placeholder = self._t("live_stream_available", default="Live stream available") if stream_url else cam.get("image_ref", "")
                 self._feed_placeholder(feed_frame, placeholder)
         else:
-            placeholder = "Live stream available" if stream_url else cam.get("image_ref", "")
+            placeholder = self._t("live_stream_available", default="Live stream available") if stream_url else cam.get("image_ref", "")
             self._feed_placeholder(feed_frame, placeholder)
 
         if is_active:
             hover_lbl = tk.Label(
                 feed_frame,
-                text="🎥  Click to view camera feed",
+                text=self._t("click_to_view", default="🎥  Click to view camera feed"),
                 fg="white", bg="#378ADD",
                 font=("Helvetica", 10),
                 padx=10, pady=4
@@ -558,18 +585,22 @@ class PoliceOfficerView(BaseView):
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
 
-        status_text = "Status: Live" if is_active else "Status: Offline"
+        status_text = (
+            f"{self._t('status_prefix', default='Status:')} {self._t('status_live', default='Live')}"
+            if is_active
+            else f"{self._t('status_prefix', default='Status:')} {self._t('status_offline', default='Offline')}"
+        )
         status_color = "#48bb78" if is_active else "#e53e3e"
         detail_row = tk.Frame(left, bg="white")
         detail_row.pack(anchor="w")
         tk.Label(detail_row,
-                 text=f"Camera {cam['sensor_id']} • {cam.get('location', '')} • ",
+                 text=f"{self._t('camera_label', default='Camera')} {cam['sensor_id']} • {self._translate_location(cam.get('location', ''))} • ",
                  fg="#48bb78", bg="white",
                  font=("Helvetica", 10)).pack(side="left")
         tk.Label(detail_row, text=status_text, fg=status_color, bg="white",
                  font=("Helvetica", 10)).pack(side="left")
 
-        tk.Label(left, text=f"Latest frame: {cam.get('latest_frame', '')}",
+        tk.Label(left, text=f"{self._t('latest_frame', default='Latest frame:')} {cam.get('latest_frame', '')}",
                  fg="#a0aec0", bg="white", font=("Helvetica", 9)).pack(anchor="w")
 
         take_btn = ctk.CTkButton(
@@ -589,7 +620,7 @@ class PoliceOfficerView(BaseView):
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", pady=(10, 0))
 
     def _feed_placeholder(self, parent, image_ref: str):
-        label_text = image_ref if image_ref else "No frame available"
+        label_text = image_ref if image_ref else self._t("no_frame_available", default="No frame available")
         tk.Label(parent, text=label_text, fg="white", bg="#1a1a2e",
                  font=("Helvetica", 11, "bold")).place(relx=0.5, rely=0.5, anchor="center")
 
@@ -605,15 +636,18 @@ class PoliceOfficerView(BaseView):
 
     def _on_view_details(self):
         selected = self._filter_var.get()
-        if selected == "All Bars":
+        if selected == self._t("all_bars", default="All Bars"):
             messagebox.showinfo(
-                "Select a bar",
-                "Please filter by a specific bar first, then click View Details."
+                self._t("select_a_bar", default="Select a bar"),
+                self._t("select_a_bar_message", default="Please filter by a specific bar first, then click View Details.")
             )
             return
         cameras = [c for c in self._all_cameras if c["bar_name"] == selected]
         if not cameras:
-            messagebox.showinfo("No Camera", "No camera found for that bar.")
+            messagebox.showinfo(
+                self._t("no_camera_title", default="No Camera"),
+                self._t("no_camera", default="No camera found for that bar.")
+            )
             return
         self._open_detail_modal(cameras[0])
 
@@ -640,7 +674,7 @@ class PoliceOfficerView(BaseView):
         captures = self.controller.get_police_recent_captures()
 
         if not captures:
-            tk.Label(self._captures_list_frame, text="No recent captures.",
+            tk.Label(self._captures_list_frame, text=self._t("no_recent_captures", default="No recent captures."),
                      fg="#a0aec0", bg="white", font=("Helvetica", 11)).pack(pady=20)
             return
 
@@ -658,14 +692,14 @@ class PoliceOfficerView(BaseView):
         tk.Label(inner, text=cap["bar_name"], fg="#2d3748", bg="#f8fafc",
                  font=("Helvetica", 11, "bold")).pack(anchor="w")
 
-        meta = f"{cap['district_name']} • Camera {cap['sensor_id']} • {cap.get('location', '')}"
+        meta = f"{cap['district_name']} • {self._t('camera_label', default='Camera')} {cap['sensor_id']} • {self._translate_location(cap.get('location', ''))}"
         tk.Label(inner, text=meta, fg="#718096", bg="#f8fafc",
                  font=("Helvetica", 9)).pack(anchor="w")
 
         tk.Label(inner, text=cap.get("image_ref", ""), fg="#4a5568", bg="#f8fafc",
                  font=("Helvetica", 10)).pack(anchor="w", pady=(2, 0))
 
-        tk.Label(inner, text=f"Captured: {cap.get('timestamp', '')}", fg="#a0aec0", bg="#f8fafc",
+        tk.Label(inner, text=f"{self._t('captured', default='Captured:')} {cap.get('timestamp', '')}", fg="#a0aec0", bg="#f8fafc",
                  font=("Helvetica", 9)).pack(anchor="w")
 
         preview_btn = ctk.CTkButton(
@@ -690,7 +724,7 @@ class PoliceOfficerView(BaseView):
 
     def _open_detail_modal(self, cam: dict):
         modal = tk.Toplevel(self)
-        modal.title(f"{cam['bar_name']} — Camera Details")
+        modal.title(f"{cam['bar_name']} - {self._t('camera_details', default='Camera Details')}")
         modal.geometry("480x340")
         modal.resizable(False, False)
         modal.configure(bg="white")
@@ -699,7 +733,7 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(modal, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 0))
 
-        tk.Label(header, text=f"{cam['bar_name']} — Camera Details",
+        tk.Label(header, text=f"{cam['bar_name']} - {self._t('camera_details', default='Camera Details')}",
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
         tk.Button(header, text="✕", fg="#718096", bg="white",
@@ -712,14 +746,17 @@ class PoliceOfficerView(BaseView):
         info.pack(fill="x", padx=20)
 
         fields = [
-            ("Bar", cam["bar_name"]),
-            ("District", cam["district_name"]),
-            ("Camera ID", cam["sensor_id"]),
-            ("Location", cam.get("location", "")),
-            ("Status", "Live ✓" if cam.get("is_active") else "Offline ✗"),
-            ("Stream URL", cam.get("stream_url") or "Not configured"),
-            ("Latest Frame", cam.get("latest_frame", "No frames yet")),
-            ("Last Image Ref", cam.get("image_ref", "—")),
+            (self._t("field_bar", default="Bar"), cam["bar_name"]),
+            (self._t("field_district", default="District"), cam["district_name"]),
+            (self._t("field_camera_id", default="Camera ID"), cam["sensor_id"]),
+            (self._t("field_location", default="Location"), self._translate_location(cam.get("location", ""))),
+            (
+                self._t("field_status", default="Status"),
+                self._t("status_live", default="Live") if cam.get("is_active") else self._t("status_offline", default="Offline"),
+            ),
+            (self._t("field_stream_url", default="Stream URL"), cam.get("stream_url") or self._t("not_configured", default="Not configured")),
+            (self._t("field_latest_frame", default="Latest Frame"), cam.get("latest_frame", self._t("no_frames_yet", default="No frames yet"))),
+            (self._t("field_last_image_ref", default="Last Image Ref"), cam.get("image_ref", "-")),
         ]
 
         for label, value in fields:
@@ -738,7 +775,7 @@ class PoliceOfficerView(BaseView):
 
         ctk.CTkButton(
             footer,
-            text="Take Picture Now",
+            text=self._t("take_picture_now", default="Take Picture Now"),
             fg_color="#378ADD",
             hover_color="#2b6cb0",
             text_color="white",
@@ -750,7 +787,7 @@ class PoliceOfficerView(BaseView):
 
         ctk.CTkButton(
             footer,
-            text="Preview Latest",
+            text=self._t("preview_latest", default="Preview Latest"),
             fg_color="#f0f4f8",
             hover_color="#e2e8f0",
             text_color="#4a5568",
@@ -772,7 +809,7 @@ class PoliceOfficerView(BaseView):
     def open_camera_modal(self, bar_name: str, image_blob, occupancy: str,
                           bar_id=None, sensor_id=None, camera_stream_url: str = ""):
         modal = tk.Toplevel(self)
-        modal.title(f"{bar_name} — Camera Feed")
+        modal.title(f"{bar_name} - {self._t('camera_feed', default='Camera Feed')}")
         modal.geometry("620x500")
         modal.resizable(False, False)
         modal.configure(bg="white")
@@ -784,7 +821,7 @@ class PoliceOfficerView(BaseView):
         header = tk.Frame(modal, bg="white")
         header.pack(fill="x", padx=20, pady=(16, 0))
 
-        tk.Label(header, text=f"{bar_name} — Live Camera Feed",
+        tk.Label(header, text=f"{bar_name} - {self._t('camera_live_feed', default='Live Camera Feed')}",
                  fg="#2d3748", bg="white",
                  font=("Helvetica", 13, "bold")).pack(side="left")
 
@@ -798,10 +835,10 @@ class PoliceOfficerView(BaseView):
 
         details = []
         if bar_id is not None:
-            details.append(f"Bar ID {bar_id}")
+            details.append(f"{self._t('bar_id_label', default='Bar ID')} {bar_id}")
         if sensor_id is not None:
-            details.append(f"Camera {sensor_id}")
-        subtitle = "ESP32-CAM live stream"
+            details.append(f"{self._t('camera_label', default='Camera')} {sensor_id}")
+        subtitle = self._t("esp32_live_stream", default="ESP32-CAM live stream")
         if details:
             subtitle += " · " + " · ".join(str(d) for d in details)
 
@@ -813,7 +850,7 @@ class PoliceOfficerView(BaseView):
             bg="#1a1a2e",
             width=560,
             height=320,
-            text="Connecting to camera..." if camera_stream_url else "No live stream configured",
+            text=self._t("camera_connecting", default="Connecting to camera...") if camera_stream_url else self._t("no_live_stream", default="No live stream configured"),
             fg="#a0aec0",
             font=("Helvetica", 11)
         )
@@ -828,14 +865,14 @@ class PoliceOfficerView(BaseView):
                 video_label.image = photo
             except Exception as e:
                 print(f"Error loading image blob: {e}")
-                video_label.config(text="Could not load latest image")
+                video_label.config(text=self._t("could_not_load_image", default="Could not load latest image"))
 
         footer = tk.Frame(modal, bg="white")
         footer.pack(fill="x", padx=20, pady=(12, 16))
 
         status_label = tk.Label(
             footer,
-            text="Feed loading..." if camera_stream_url else "No stream URL configured",
+            text=self._t("feed_loading", default="Feed loading...") if camera_stream_url else self._t("no_stream_url", default="No stream URL configured"),
             fg="#718096",
             bg="white",
             font=("Helvetica", 10)
@@ -876,11 +913,11 @@ class PoliceOfficerView(BaseView):
                 )
 
                 if response.status_code != 200:
-                    set_status(f"Camera error: HTTP {response.status_code}")
+                    set_status(self._t("camera_http_error", default="Camera error: HTTP {status}").format(status=response.status_code))
                     self.camera_running = False
                     return
 
-                set_status("Feed active")
+                set_status(self._t("feed_active", default="Feed active"))
                 bytes_data = b""
 
                 for chunk in response.iter_content(chunk_size=4096):
@@ -905,9 +942,8 @@ class PoliceOfficerView(BaseView):
                             frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                             self.camera_latest_frame = frame
 
-            except Exception as e:
-                print("Camera stream error:", e)
-                set_status("Camera connection failed")
+            except Exception:
+                set_status(self._t("camera_connection_failed", default="Camera connection failed"))
                 self.camera_running = False
 
         def update_video():

@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 from typing import Dict, Optional
-from mysql.connector import Error
 from Model.db import Database
+
+Error = Exception
 
 @dataclass
 class RegistrationResult:
@@ -136,11 +137,12 @@ class UserModel:
         if not email: field_errors["email"] = "Email is required"
         if not password: field_errors["password"] = "Password is required"
         if not confirm: field_errors["confirm"] = "Please confirm your password"
-        if not role: field_errors["role"] = "Please select role"
+        if not role:
+            role = "customer"
 
-        allowed_roles = {"customer", "officer", "city_council", "bar_owner"}
+        allowed_roles = {"customer"}
         if role and role not in allowed_roles:
-            field_errors["role"] = "Invalid role selected"
+            field_errors["role"] = "Public registration is only available for citizen accounts"
 
         if field_errors:
             return RegistrationResult(ok=False, field_errors=field_errors)
@@ -166,14 +168,13 @@ class UserModel:
                     field_errors={"email": "Email already registered"}
                 )
 
-            # Insert new user with 'pending' status
             cursor.execute(
                 """
                 INSERT INTO users (
                     email, username, password, role,
-                    approval_status, created_at
+                    approval_status, created_at, approved_at
                 )
-                VALUES (%s, %s, %s, %s, 'pending', NOW())
+                VALUES (%s, %s, %s, %s, 'approved', NOW(), NOW())
                 """,
                 (email, username, password, role)
             )

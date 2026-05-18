@@ -1,5 +1,6 @@
 import tkinter as tk
 import customtkinter as ctk
+import functools
 from compat import scroll_delta, bind_mousewheel_all, unbind_mousewheel_all
 
 BLUE = "#4da6ff"
@@ -73,7 +74,17 @@ class ReportView(tk.Frame):
         self._build_scroll_area()
 
     def _t(self, key: str, default: str = "") -> str:
-        return self.controller.t("report", key, default=default)
+        try:
+            return self.controller.t("report", key, default=default)
+        except Exception:
+            return default
+
+    def _report_title(self) -> str:
+        if self.days == 0:
+            return self._t("all_time_report", default="📋  All-Time Report")
+        if self.days == 7:
+            return self._t("weekly_report", default="📊  Weekly Report")
+        return self._t("historical_report", default="Historical Report")
 
     def _occ_label_t(self, pct: int) -> str:
         key = _occ_label(pct)
@@ -104,18 +115,36 @@ class ReportView(tk.Frame):
         self._welcome = tk.Label(left, text="", fg="white", bg=HEADER_BG, font=("Helvetica", 12))
         self._welcome.pack(anchor="w")
 
-        self._header_title_label = tk.Label(
+        self._title_label = tk.Label(
             left,
-            text=f"📊  {self._label} {self._t('historical_report', default='Historical Report')}",
+            text=self._report_title(),
             fg="white",
             bg=HEADER_BG,
             font=("Helvetica", 22, "bold")
-        ).pack(anchor="w")
+        )
+        self._title_label.pack(anchor="w")
 
         right = tk.Frame(inner, bg=HEADER_BG)
         right.pack(side="right", anchor="center")
 
-        ctk.CTkButton(
+        self.language_buttons: dict[str, ctk.CTkButton] = {}
+        for code, label in [("en", "EN"), ("es", "ES")]:
+            btn = ctk.CTkButton(
+                right,
+                text=label,
+                command=functools.partial(self.controller.set_language, code),
+                fg_color="#d1d5db",
+                hover_color="#cbd5e1",
+                text_color="#1f2937",
+                corner_radius=14,
+                width=40,
+                height=30,
+                font=("Helvetica", 12, "bold"),
+            )
+            btn.pack(side="left", padx=(0, 4))
+            self.language_buttons[code] = btn
+
+        self._back_button = ctk.CTkButton(
             right,
             text=self._t("back", default="← Back"),
             fg_color=BLUE_DARK,
@@ -128,7 +157,10 @@ class ReportView(tk.Frame):
             border_color="#90caf9",
             font=("Helvetica", 12),
             command=lambda: self.controller.nav.go_back("City")
-        ).pack(anchor="e")
+        )
+        self._back_button.pack(side="left", padx=(8, 0))
+
+        self.update_language_buttons()
 
     def _build_subtitle(self):
         wrap = tk.Frame(self, bg=BG)
@@ -198,22 +230,20 @@ class ReportView(tk.Frame):
     def on_show(self):
         self._bind_scroll()
         self._welcome.config(text=self.controller.get_current_user())
-
-        self._label = self._t(self._label_key, default=self._label)
-        self._header_title_label.config(
-            text=f"📊  {self._label} {self._t('historical_report', default='Historical Report')}"
-        )
+        self._title_label.config(text=self._report_title())
+        self._back_button.configure(text=self._t("back", default="← Back"))
+        self.update_language_buttons()
 
         district = self.controller.get_current_user_district()
         if district:
             if self.days == 0:
                 self._subtitle_label.config(
-                    text=self._t("all_time_subtitle", default=f"All available historical sensor data for bars in {district}")
+                    text=self._t("all_time_subtitle", default="All available historical sensor data for bars in {district}")
                         .format(district=district)
                 )
             else:
                 self._subtitle_label.config(
-                    text=self._t("weekly_subtitle", default=f"Sensor data from the last {self.days} days for bars in {district}")
+                    text=self._t("weekly_subtitle", default="Sensor data from the last {days} days for bars in {district}")
                         .format(days=self.days, district=district)
                 )
         else:
@@ -223,6 +253,17 @@ class ReportView(tk.Frame):
 
     def on_hide(self):
         self._unbind_scroll()
+
+    def set_language(self, lang: str) -> None:
+        self.on_show()
+
+    def update_language_buttons(self) -> None:
+        current = getattr(self.controller, "lang", "en")
+        for code, btn in self.language_buttons.items():
+            if code == current:
+                btn.configure(fg_color=BLUE_DARK, text_color=WHITE)
+            else:
+                btn.configure(fg_color="#d1d5db", text_color="#1f2937")
 
     def _render(self):
         for w in self._body.winfo_children():
@@ -450,7 +491,7 @@ class ReportView(tk.Frame):
             if peak_bar:
                 tk.Label(
                     row,
-                    text=f"↑ driven by {peak_bar}",
+                    text=self._t("driven_by", default="↑ driven by {bar}").format(bar=peak_bar),
                     font=("Helvetica", 9, "italic"),
                     fg=TEXT_MUTED,
                     bg=WHITE
