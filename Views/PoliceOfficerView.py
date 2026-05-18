@@ -272,40 +272,13 @@ class PoliceOfficerView(BaseView):
             command=self.open_request_officer_modal,
         ).pack(anchor="w", pady=(6, 0))
 
-    def _build_scrollable_modal_body(self, modal, padx=20, pady=(8, 0)):
-        body_wrap = tk.Frame(modal, bg="white")
-        body_wrap.pack(side="top", fill="both", expand=True, padx=padx, pady=pady)
-        body_wrap.grid_rowconfigure(0, weight=1)
-        body_wrap.grid_columnconfigure(0, weight=1)
-
-        canvas = tk.Canvas(body_wrap, bg="white", highlightthickness=0)
-        canvas.grid(row=0, column=0, sticky="nsew")
-
-        scrollbar = tk.Scrollbar(body_wrap, orient="vertical", command=canvas.yview)
-        scrollbar.grid(row=0, column=1, sticky="ns")
-        canvas.configure(yscrollcommand=scrollbar.set)
-
-        body = tk.Frame(canvas, bg="white")
-        body_window = canvas.create_window((0, 0), window=body, anchor="nw")
-
-        body.bind(
-            "<Configure>",
-            lambda _e: canvas.configure(scrollregion=canvas.bbox("all")),
-        )
-        canvas.bind(
-            "<Configure>",
-            lambda e: canvas.itemconfig(body_window, width=e.width),
-        )
-
-        return body
-
     def open_create_officer_modal(self):
         district = self.controller.get_current_user_district() or "your district"
 
         modal = tk.Toplevel(self)
         modal.title("Create Officer Account")
-        modal.geometry("460x520")
-        modal.resizable(False, True)
+        modal.geometry("460x620")
+        modal.resizable(False, False)
         modal.configure(bg="white")
         modal.grab_set()
 
@@ -331,8 +304,22 @@ class PoliceOfficerView(BaseView):
             command=modal.destroy,
         ).pack(side="right")
 
+        body = tk.Frame(modal, bg="white")
+        body.pack(fill="x", padx=20, pady=(8, 0))
+
+        tk.Label(
+            body,
+            text=f"The new officer will be assigned to {district}.",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+        ).pack(anchor="w", pady=(0, 16))
+
+        form = tk.Frame(body, bg="white")
+        form.pack(fill="x")
+
         footer = tk.Frame(modal, bg="white")
-        footer.pack(side="bottom", fill="x", padx=20, pady=(8, 18))
+        footer.pack(fill="x", padx=20, pady=(8, 18))
 
         self._new_officer_status = tk.Label(
             footer,
@@ -373,19 +360,6 @@ class PoliceOfficerView(BaseView):
             font=("Helvetica", 11),
             command=lambda: self._submit_new_officer(modal),
         ).pack(side="right")
-
-        body = self._build_scrollable_modal_body(modal)
-
-        tk.Label(
-            body,
-            text=f"The new officer will be assigned to {district}.",
-            fg="#718096",
-            bg="white",
-            font=("Helvetica", 10),
-        ).pack(anchor="w", pady=(0, 16))
-
-        form = tk.Frame(body, bg="white")
-        form.pack(fill="x")
 
         fields = [
             ("Name", "username", ""),
@@ -443,8 +417,8 @@ class PoliceOfficerView(BaseView):
 
         modal = tk.Toplevel(self)
         modal.title("Request Officer Account — Other District")
-        modal.geometry("480x560")
-        modal.resizable(False, True)
+        modal.geometry("480x700")
+        modal.resizable(False, False)
         modal.configure(bg="white")
         modal.grab_set()
 
@@ -468,8 +442,24 @@ class PoliceOfficerView(BaseView):
             command=modal.destroy,
         ).pack(side="right")
 
+        body = tk.Frame(modal, bg="white")
+        body.pack(fill="x", padx=20, pady=(8, 0))
+
+        tk.Label(
+            body,
+            text="The request will be reviewed by officers in the selected district.",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+            wraplength=400,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 14))
+
+        form = tk.Frame(body, bg="white")
+        form.pack(fill="x")
+
         footer = tk.Frame(modal, bg="white")
-        footer.pack(side="bottom", fill="x", padx=20, pady=(8, 18))
+        footer.pack(fill="x", padx=20, pady=(8, 18))
 
         self._req_officer_status = tk.Label(
             footer, text="", fg="#718096", bg="white",
@@ -505,21 +495,6 @@ class PoliceOfficerView(BaseView):
             font=("Helvetica", 11),
             command=lambda: self._submit_officer_request(modal, district_by_name),
         ).pack(side="right")
-
-        body = self._build_scrollable_modal_body(modal)
-
-        tk.Label(
-            body,
-            text="The request will be reviewed by officers in the selected district.",
-            fg="#718096",
-            bg="white",
-            font=("Helvetica", 10),
-            wraplength=400,
-            justify="left",
-        ).pack(anchor="w", pady=(0, 14))
-
-        form = tk.Frame(body, bg="white")
-        form.pack(fill="x")
 
         tk.Label(form, text="Target District", fg="#4a5568", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w", pady=(0, 4))
