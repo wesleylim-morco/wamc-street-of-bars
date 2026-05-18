@@ -774,11 +774,18 @@ class CityCouncilView(BaseView):
     # --------------------------------------------------
     def _open_districts_popup(self):
         from compat import scroll_delta
-        popup = ctk.CTkToplevel(self.winfo_toplevel())
+        root = self.winfo_toplevel()
+
+        popup = ctk.CTkToplevel(root)
         popup.title("Manage Districts")
         popup.geometry("820x600")
         popup.resizable(True, True)
-        popup.grab_set()
+        popup.transient(root)
+
+        root.attributes('-alpha', 1.0)
+        popup.after(100, lambda: (root.attributes('-alpha', 1.0), root.lift(), popup.lift()))
+        popup.after(200, popup.grab_set)
+        popup.protocol("WM_DELETE_WINDOW", lambda: (root.attributes('-alpha', 1.0), popup.destroy()))
 
         hdr = tk.Frame(popup, bg="#8b5cf6")
         hdr.pack(fill="x")
@@ -933,17 +940,55 @@ class CityCouncilView(BaseView):
             {},
         )
 
-        popup = ctk.CTkToplevel(self.winfo_toplevel())
+        root = self.winfo_toplevel()
+
+        popup = ctk.CTkToplevel(root)
         popup.title(f"Manage – {bar_name}")
-        popup.geometry("500x480")
-        popup.resizable(False, False)
-        popup.grab_set()
+        popup.geometry("500x520")
+        popup.resizable(True, True)
+        popup.transient(root)
+
+        # CTkToplevel sets alpha=0 during init on Windows, corrupting the parent's
+        # compositor state. Restore the parent immediately and again after CTk's
+        # own after(0) callbacks fire, then grab input focus.
+        root.attributes('-alpha', 1.0)
+
+        def _fix_parent():
+            try:
+                root.attributes('-alpha', 1.0)
+                root.lift()
+                popup.lift()
+            except Exception:
+                pass
+
+        def _close_popup():
+            try:
+                root.attributes('-alpha', 1.0)
+            except Exception:
+                pass
+            popup.destroy()
+
+        popup.after(100, _fix_parent)
+        popup.after(200, popup.grab_set)
+        popup.protocol("WM_DELETE_WINDOW", _close_popup)
 
         # ── header ──
         hdr = tk.Frame(popup, bg="#0891b2")
         hdr.pack(fill="x")
         tk.Label(hdr, text=f"⚙  {bar_name}", fg="white", bg="#0891b2",
                  font=("Helvetica", 14, "bold")).pack(side="left", padx=20, pady=12)
+        ctk.CTkButton(
+            hdr,
+            text="← Back",
+            fg_color="#0e7490",
+            hover_color="#155e75",
+            text_color="white",
+            corner_radius=8,
+            height=28,
+            width=76,
+            font=("Helvetica", 10),
+            command=_close_popup,
+        ).pack(side="right", padx=12, pady=10)
 
         body = tk.Frame(popup, bg="#f0f9ff")
         body.pack(fill="both", expand=True, padx=24, pady=20)
