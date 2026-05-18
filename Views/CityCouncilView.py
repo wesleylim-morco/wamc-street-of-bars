@@ -90,7 +90,11 @@ class MiniDistrictMap(tk.Frame):
             self._bars = self._ctrl.load_bars_for_map()
         except Exception:
             self._bars = []
-        self._draw()
+        if self._canvas_w > 0 and self._canvas_h > 0:
+            self._draw()
+        else:
+            # Canvas not sized yet — defer until after layout is applied
+            self._c.after(0, self._draw)
 
     # ── drawing 
 
@@ -116,14 +120,26 @@ class MiniDistrictMap(tk.Frame):
         for gy in range(int(oy), h + gs, gs):
             c.create_line(0, gy, w, gy, fill=self._GRID, width=1)
 
-        # District regions + labels
+        # District regions — two-pass render so labels/borders are always on top
+        # even when districts overlap (original 6 tile the full 100×100 grid,
+        # so newly created districts always overlap with at least one).
+        drawn = []
         for idx, d in enumerate(self._districts):
             fill, lbl_col, border = self._PAL[idx % len(self._PAL)]
-            x1, y1 = self._ws(d.get("min_x") or 0, d.get("min_y") or 0)
-            x2, y2 = self._ws(d.get("max_x") or 100, d.get("max_y") or 100)
+            min_x = int(d["min_x"]) if d.get("min_x") is not None else 0
+            min_y = int(d["min_y"]) if d.get("min_y") is not None else 0
+            max_x = int(d["max_x"]) if d.get("max_x") is not None else 100
+            max_y = int(d["max_y"]) if d.get("max_y") is not None else 100
+            x1, y1 = self._ws(min_x, min_y)
+            x2, y2 = self._ws(max_x, max_y)
             if x2 <= x1 or y2 <= y1:
                 continue
             c.create_rectangle(x1, y1, x2, y2, fill=fill, outline=border, width=1)
+            drawn.append((d, x1, y1, x2, y2, fill, lbl_col, border))
+
+        # Pass 2: thick border + label for every district, drawn over all fills
+        for d, x1, y1, x2, y2, fill, lbl_col, border in drawn:
+            c.create_rectangle(x1, y1, x2, y2, fill="", outline=border, width=2)
             name  = d.get("name", "")
             cx_d  = (x1 + x2) / 2
             cy_d  = min(y1 + max(14, (y2 - y1) * 0.28), y2 - 8)
@@ -1187,7 +1203,7 @@ class CityCouncilView(BaseView):
                     font=("Helvetica", 11),
                 ).pack(padx=20, pady=20)
                 if mini_map is not None:
-                    mini_map.after(50, mini_map.refresh)
+                    mini_map.refresh()
                 return
 
             # Single shared grid frame — all rows in the same columnconfigure
@@ -1231,7 +1247,7 @@ class CityCouncilView(BaseView):
                     columnspan=len(_COL_DEFS), sticky="ew", padx=6)
 
             if mini_map is not None:
-                mini_map.after(50, mini_map.refresh)
+                mini_map.refresh()
 
         # ── Interactive district map ──────────────────────────────────────
         map_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
