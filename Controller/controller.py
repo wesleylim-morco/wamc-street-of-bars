@@ -907,6 +907,26 @@ class Controller:
     def police_take_picture(self, sensor_id: str) -> dict:
         return self.police_model.take_picture(sensor_id)
 
+    def request_police_account_other_district(
+        self,
+        target_district_id: int,
+        username: str,
+        email: str,
+        password: str,
+        confirm: str,
+    ) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "No logged-in user found."}
+        return self.police_model.request_officer_account(
+            requester_email=user.email,
+            target_district_id=target_district_id,
+            username=username,
+            email=email,
+            password=password,
+            confirm=confirm,
+        )
+
     def create_police_account(self, username: str, email: str, password: str, confirm: str) -> dict:
         user = self.model.current_user
         if not user:
