@@ -239,7 +239,6 @@ class BarModel:
                 WHERE s.sensor_type = 'ldr'
                   AND s.bar_id = %s
                   AND s.is_active = 1
-                  AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
                 ORDER BY lr.timestamp DESC LIMIT 1
             """, (bar_id,))
             ldr_row = cursor.fetchone()
@@ -251,7 +250,6 @@ class BarModel:
                 WHERE s.sensor_type IN ('air quality', 'air_quality')
                   AND s.bar_id = %s
                   AND s.is_active = 1
-                  AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
                 ORDER BY aq.timestamp DESC LIMIT 1
             """, (bar_id,))
             air_row = cursor.fetchone()
@@ -262,7 +260,6 @@ class BarModel:
                 WHERE s.sensor_type = 'distance'
                   AND s.bar_id = %s
                   AND s.is_active = 1
-                  AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
                 ORDER BY dr.timestamp DESC LIMIT 1
             """, (bar_id,))
             dist_row = cursor.fetchone()
@@ -274,7 +271,6 @@ class BarModel:
                 WHERE s.sensor_type = 'camera'
                   AND s.bar_id = %s
                   AND s.is_active = 1
-                  AND (s.device_uid IS NOT NULL OR s.stream_url IS NOT NULL)
                 ORDER BY
                     CASE
                         WHEN s.stream_url IS NOT NULL AND s.stream_url <> '' THEN 0
