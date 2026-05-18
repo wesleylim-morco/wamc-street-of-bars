@@ -165,16 +165,42 @@ class MiniDistrictMap(tk.Frame):
             c.create_rectangle(x1, y1, x2, y2, fill=fill, outline=border, width=1)
             drawn.append((d, x1, y1, x2, y2, fill, lbl_col, border))
 
+        # Pre-compute bar screen rects so district labels can avoid them
+        _s  = max(0.5, min(self._zoom, 2.0))
+        _hw = max(7, int(16 * _s))
+        _hh = max(5, int(11 * _s))
+        bar_screen_rects = []
+        for _b in self._bars:
+            _bx, _by = self._ws(int(_b.get("map_x") or 0), int(_b.get("map_y") or 0))
+            bar_screen_rects.append((_bx - _hw - 4, _by - _hh - 4,
+                                     _bx + _hw + 4, _by + _hh + 4))
+
         # Pass 2: thick border + label for every district, drawn over all fills
         for d, x1, y1, x2, y2, fill, lbl_col, border in drawn:
             c.create_rectangle(x1, y1, x2, y2, fill="", outline=border, width=2)
-            name  = d.get("name", "")
-            cx_d  = (x1 + x2) / 2
-            cy_d  = min(y1 + max(14, (y2 - y1) * 0.28), y2 - 8)
-            fs    = max(7, min(11, int((x2 - x1) / max(1, len(name) * 1.3))))
-            tw    = len(name) * max(5, int(fs * 0.7))
-            c.create_rectangle(cx_d - tw / 2 - 5, cy_d - fs // 2 - 2,
-                                cx_d + tw / 2 + 5, cy_d + fs // 2 + 2,
+            name = d.get("name", "")
+            cx_d = (x1 + x2) / 2
+            fs   = max(7, min(11, int((x2 - x1) / max(1, len(name) * 1.3))))
+            lw2  = len(name) * max(5, int(fs * 0.7)) / 2 + 5
+            lh2  = fs // 2 + 3
+
+            # Center first, then step away if overlapping a bar card
+            cy_d = (y1 + y2) / 2
+            step = max(4, int((y2 - y1) / 8))
+            for dy in [0, -step, step, -2 * step, 2 * step, -3 * step, 3 * step]:
+                cand = cy_d + dy
+                if cand - lh2 < y1 + 2 or cand + lh2 > y2 - 2:
+                    continue
+                if not any(
+                    cx_d - lw2 < bx2 and cx_d + lw2 > bx1
+                    and cand - lh2 < by2 and cand + lh2 > by1
+                    for bx1, by1, bx2, by2 in bar_screen_rects
+                ):
+                    cy_d = cand
+                    break
+
+            c.create_rectangle(cx_d - lw2, cy_d - lh2,
+                                cx_d + lw2, cy_d + lh2,
                                 fill=fill, outline=border, width=1)
             c.create_text(cx_d, cy_d, text=name.upper(),
                           font=("Helvetica", fs, "bold"),
@@ -290,14 +316,16 @@ class MiniDistrictMap(tk.Frame):
     # ── tooltip ───────────────────────────────────────────────────────────
 
     def _build_tooltip(self, c):
-        tt = tk.Frame(c, bg="white", padx=8, pady=6,
-                      highlightbackground="#c4b5fd", highlightthickness=1)
-        self._tt_name = tk.Label(tt, bg="white", fg="#2d3748",
-                                 font=("Helvetica", 9, "bold"), anchor="w")
-        self._tt_name.pack(fill="x")
-        self._tt_sub = tk.Label(tt, bg="white", fg="#718096",
-                                font=("Helvetica", 8), anchor="w")
-        self._tt_sub.pack(fill="x")
+        tt = ctk.CTkFrame(c, fg_color="white", corner_radius=8,
+                          border_width=1, border_color="#c4b5fd")
+        self._tt_name = ctk.CTkLabel(tt, text="", fg_color="transparent",
+                                     text_color="#2d3748",
+                                     font=("Helvetica", 9, "bold"), anchor="w")
+        self._tt_name.pack(fill="x", padx=8, pady=(6, 1))
+        self._tt_sub = ctk.CTkLabel(tt, text="", fg_color="transparent",
+                                    text_color="#718096",
+                                    font=("Helvetica", 8), anchor="w")
+        self._tt_sub.pack(fill="x", padx=8, pady=(1, 6))
         self._tt = tt
 
     def _on_motion(self, e):
@@ -308,10 +336,10 @@ class MiniDistrictMap(tk.Frame):
         if hit != prev:
             self._draw()
         if hit:
-            self._tt_name.config(text=hit.get("name", ""))
+            self._tt_name.configure(text=hit.get("name", ""))
             dist = hit.get("district", "—")
             addr = hit.get("address", "")
-            self._tt_sub.config(
+            self._tt_sub.configure(
                 text=f"{dist}{(' · ' + addr) if addr else ''}")
             tx = min(e.x + 14, max(0, self._canvas_w - 170))
             ty = max(4, min(e.y + 14, self._canvas_h - 50))
@@ -323,24 +351,25 @@ class MiniDistrictMap(tk.Frame):
     # ── zoom + reset controls ─────────────────────────────────────────────
 
     def _build_zoom_ctrl(self, c):
-        ctrl = tk.Frame(c, bg="white",
-                        highlightbackground="#e2e8f0", highlightthickness=1)
-        cfg = dict(font=("Helvetica", 13, "bold"), bg="white", fg="#4c1d95",
-                   activebackground="#f3e8ff", cursor=self._cur_hand)
-        self._flat_btn(ctrl, text="+", **cfg,
-                       command=lambda: self._zoom_step(1.25)).pack(
-                           padx=5, pady=(5, 2))
+        ctrl = ctk.CTkFrame(c, fg_color="white", corner_radius=8,
+                            border_width=1, border_color="#e2e8f0")
+        btn_cfg = dict(font=("Helvetica", 14, "bold"), text_color="#4c1d95",
+                       fg_color="white", hover_color="#f3e8ff",
+                       border_width=0, width=34, height=30, corner_radius=6)
+        ctk.CTkButton(ctrl, text="+", command=lambda: self._zoom_step(1.25),
+                      **btn_cfg).pack(padx=4, pady=(5, 2))
         tk.Frame(ctrl, bg="#e9d5ff", height=1).pack(fill="x", padx=4)
-        self._zoom_lbl = tk.Label(ctrl, text="100%", font=("Helvetica", 7),
-                                  bg="white", fg="#7c3aed")
+        self._zoom_lbl = ctk.CTkLabel(ctrl, text="100%",
+                                      font=("Helvetica", 8),
+                                      fg_color="transparent",
+                                      text_color="#7c3aed")
         self._zoom_lbl.pack(pady=2)
         tk.Frame(ctrl, bg="#e9d5ff", height=1).pack(fill="x", padx=4)
-        self._flat_btn(ctrl, text="−", **cfg,
-                       command=lambda: self._zoom_step(0.8)).pack(
-                           padx=5, pady=(2, 2))
+        ctk.CTkButton(ctrl, text="−", command=lambda: self._zoom_step(0.8),
+                      **btn_cfg).pack(padx=4, pady=(2, 2))
         tk.Frame(ctrl, bg="#e9d5ff", height=1).pack(fill="x", padx=4)
-        self._flat_btn(ctrl, text="⌂", **cfg,
-                       command=self._reset_view).pack(padx=5, pady=(2, 5))
+        ctk.CTkButton(ctrl, text="⌂", command=self._reset_view,
+                      **btn_cfg).pack(padx=4, pady=(2, 5))
         self._zoom_ctrl = ctrl
         ctrl.place(x=0, y=0)
 
@@ -368,7 +397,7 @@ class MiniDistrictMap(tk.Frame):
                  y=self._canvas_h - zc.winfo_reqheight() - 8)
         zc.lift()
         if hasattr(self, "_zoom_lbl"):
-            self._zoom_lbl.config(text=f"{int(round(self._zoom * 100))}%")
+            self._zoom_lbl.configure(text=f"{int(round(self._zoom * 100))}%")
 
     # ── canvas events ─────────────────────────────────────────────────────
 
