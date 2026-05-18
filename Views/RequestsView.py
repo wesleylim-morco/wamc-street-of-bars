@@ -35,8 +35,18 @@ class RequestsView(ctk.CTkToplevel):
 
         self._build_city_council_popup(parent)
 
+    def _t(self, key: str, default: str = "") -> str:
+        try:
+            return self.controller.t("requests", key, default=default)
+        except Exception:
+            return default
+
+    def _field(self, key: str, value, default_label: str) -> str:
+        label = self._t(key, default=default_label)
+        return f"{label}: {value}"
+
     def _build_city_council_popup(self, parent):
-        self.title("Incoming Requests")
+        self.title(self._t("incoming_requests", default="Incoming Requests"))
         self.geometry("900x600")
         self.configure(bg="#f7fafc")
         self.transient(parent)
@@ -54,7 +64,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             header_row,
-            text="Incoming Requests",
+            text=self._t("incoming_requests", default="Incoming Requests"),
             fg="#2d3748",
             bg="#f7fafc",
             font=("Helvetica", 18, "bold"),
@@ -62,7 +72,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             header_row,
-            text="Refresh",
+            text=self._t("refresh", default="Refresh"),
             width=100,
             height=36,
             command=self.load_requests,
@@ -790,7 +800,10 @@ class RequestsView(ctk.CTkToplevel):
             + len(sensor_requests)
         )
         self.requests_count_label.config(
-            text=f"{total_count} pending request{'s' if total_count != 1 else ''}"
+            text=self._t(
+                "pending_request_count",
+                default="{count} pending request(s)"
+            ).format(count=total_count)
         )
 
         if (
@@ -802,7 +815,7 @@ class RequestsView(ctk.CTkToplevel):
         ):
             tk.Label(
                 self.requests_cards_container,
-                text="No pending requests.",
+                text=self._t("no_pending_requests", default="No pending requests."),
                 fg="#718096",
                 bg="#f7fafc",
                 font=("Helvetica", 11),
@@ -813,7 +826,7 @@ class RequestsView(ctk.CTkToplevel):
         if bar_requests:
             tk.Label(
                 self.requests_cards_container,
-                text="Bar Creation Requests",
+                text=self._t("bar_creation_requests", default="Bar Creation Requests"),
                 fg="#2d3748",
                 bg="#f7fafc",
                 font=("Helvetica", 14, "bold"),
@@ -825,7 +838,7 @@ class RequestsView(ctk.CTkToplevel):
         if transfer_requests:
             tk.Label(
                 self.requests_cards_container,
-                text="Bar Transfer Requests",
+                text=self._t("bar_transfer_requests", default="Bar Transfer Requests"),
                 fg="#2d3748",
                 bg="#f7fafc",
                 font=("Helvetica", 14, "bold"),
@@ -837,7 +850,7 @@ class RequestsView(ctk.CTkToplevel):
         if update_requests:
             tk.Label(
                 self.requests_cards_container,
-                text="Bar Update Requests",
+                text=self._t("bar_update_requests", default="Bar Update Requests"),
                 fg="#2d3748",
                 bg="#f7fafc",
                 font=("Helvetica", 14, "bold"),
@@ -849,7 +862,7 @@ class RequestsView(ctk.CTkToplevel):
         if delete_requests:
             tk.Label(
                 self.requests_cards_container,
-                text="Bar Delete Requests",
+                text=self._t("bar_delete_requests", default="Bar Delete Requests"),
                 fg="#2d3748",
                 bg="#f7fafc",
                 font=("Helvetica", 14, "bold"),
@@ -861,7 +874,7 @@ class RequestsView(ctk.CTkToplevel):
         if sensor_requests:
             tk.Label(
                 self.requests_cards_container,
-                text="Sensor Addition Requests",
+                text=self._t("sensor_addition_requests", default="Sensor Addition Requests"),
                 fg="#2d3748",
                 bg="#f7fafc",
                 font=("Helvetica", 14, "bold"),
@@ -875,7 +888,7 @@ class RequestsView(ctk.CTkToplevel):
     def _pack_sensor_list(self, card, sensors):
         tk.Label(
             card,
-            text="Requested Sensors:",
+            text=self._t("requested_sensors", default="Requested Sensors:"),
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 11, "bold"),
@@ -923,7 +936,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             top_row,
-            text="Pending",
+            text=self._t("pending", default="Pending"),
             fg="#975a16",
             bg="#fefcbf",
             font=("Helvetica", 10),
@@ -933,7 +946,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Customer Email: {request['customer_email']}",
+            text=self._field("customer_email", request["customer_email"], "Customer Email"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -941,7 +954,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Bar Address: {request['bar_address']}",
+            text=self._field("bar_address", request["bar_address"], "Bar Address"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -949,7 +962,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"License Type: {request['license_type']}",
+            text=self._field("license_type", request["license_type"], "License Type"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -957,7 +970,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"District: {request['district_name']}",
+            text=self._field("district", request["district_name"], "District"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -970,7 +983,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Approve",
+            text=self._t("approve", default="Approve"),
             fg_color="#38a169",
             hover_color="#2f855a",
             width=120,
@@ -979,7 +992,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Reject",
+            text=self._t("reject", default="Reject"),
             fg_color="#e53e3e",
             hover_color="#c53030",
             width=120,
@@ -1009,7 +1022,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             top_row,
-            text="Transfer Pending",
+            text=self._t("transfer_pending", default="Transfer Pending"),
             fg="#975a16",
             bg="#fefcbf",
             font=("Helvetica", 10),
@@ -1019,7 +1032,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Current Owner: {request['current_owner_name']} ({request['current_owner_email']})",
+            text=self._field("current_owner", f"{request['current_owner_name']} ({request['current_owner_email']})", "Current Owner"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1027,7 +1040,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"New Owner: {request['new_owner_name']} ({request['new_owner_email']})",
+            text=self._field("new_owner", f"{request['new_owner_name']} ({request['new_owner_email']})", "New Owner"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1035,7 +1048,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Requested At: {request['requested_at']}",
+            text=self._field("requested_at", request["requested_at"], "Requested At"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1046,7 +1059,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Approve",
+            text=self._t("approve", default="Approve"),
             fg_color="#38a169",
             hover_color="#2f855a",
             width=120,
@@ -1055,7 +1068,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Reject",
+            text=self._t("reject", default="Reject"),
             fg_color="#e53e3e",
             hover_color="#c53030",
             width=120,
@@ -1085,7 +1098,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             top_row,
-            text="Update Pending",
+            text=self._t("update_pending", default="Update Pending"),
             fg="#975a16",
             bg="#fefcbf",
             font=("Helvetica", 10),
@@ -1095,7 +1108,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Owner: {request['owner_name']} ({request['owner_email']})",
+            text=self._field("owner", f"{request['owner_name']} ({request['owner_email']})", "Owner"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1103,7 +1116,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"New Name: {request['new_name'] or '-'}",
+            text=self._field("new_name", request['new_name'] or "-", "New Name"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1111,7 +1124,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"New Address: {request['new_address'] or '-'}",
+            text=self._field("new_address", request['new_address'] or "-", "New Address"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1119,7 +1132,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"New Capacity: {request['new_capacity'] if request['new_capacity'] is not None else '-'}",
+            text=self._field("new_capacity", request['new_capacity'] if request['new_capacity'] is not None else "-", "New Capacity"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1128,7 +1141,7 @@ class RequestsView(ctk.CTkToplevel):
         if request.get("new_license_type"):
             tk.Label(
                 card,
-                text=f"New License Type: {request['new_license_type']}",
+                text=self._field("new_license_type", request["new_license_type"], "New License Type"),
                 fg="#4a5568",
                 bg="white",
                 font=("Helvetica", 11),
@@ -1136,7 +1149,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Reason: {request['reason'] or '-'}",
+            text=self._field("reason", request['reason'] or "-", "Reason"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1147,7 +1160,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Approve",
+            text=self._t("approve", default="Approve"),
             fg_color="#38a169",
             hover_color="#2f855a",
             width=120,
@@ -1156,7 +1169,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Reject",
+            text=self._t("reject", default="Reject"),
             fg_color="#e53e3e",
             hover_color="#c53030",
             width=120,
@@ -1186,7 +1199,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             top_row,
-            text="Delete Pending",
+            text=self._t("delete_pending", default="Delete Pending"),
             fg="#742a2a",
             bg="#fed7d7",
             font=("Helvetica", 10),
@@ -1196,7 +1209,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Owner: {request['owner_name']} ({request['owner_email']})",
+            text=self._field("owner", f"{request['owner_name']} ({request['owner_email']})", "Owner"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1204,7 +1217,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Address: {request['bar_address'] or '-'}",
+            text=self._field("address", request['bar_address'] or "-", "Address"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1212,7 +1225,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"District: {request['district_name']}",
+            text=self._field("district", request["district_name"], "District"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1220,7 +1233,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Reason: {request['reason'] or '-'}",
+            text=self._field("reason", request['reason'] or "-", "Reason"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1228,7 +1241,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Requested At: {request['requested_at']}",
+            text=self._field("requested_at", request["requested_at"], "Requested At"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1239,7 +1252,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Approve",
+            text=self._t("approve", default="Approve"),
             fg_color="#38a169",
             hover_color="#2f855a",
             width=120,
@@ -1248,7 +1261,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Reject",
+            text=self._t("reject", default="Reject"),
             fg_color="#e53e3e",
             hover_color="#c53030",
             width=120,
@@ -1278,7 +1291,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             top_row,
-            text="Sensors Pending",
+            text=self._t("sensors_pending", default="Sensors Pending"),
             fg="#975a16",
             bg="#fefcbf",
             font=("Helvetica", 10),
@@ -1288,7 +1301,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Owner: {request['owner_name']} ({request['owner_email']})",
+            text=self._field("owner", f"{request['owner_name']} ({request['owner_email']})", "Owner"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1296,7 +1309,7 @@ class RequestsView(ctk.CTkToplevel):
 
         tk.Label(
             card,
-            text=f"Requested At: {request['requested_at']}",
+            text=self._field("requested_at", request["requested_at"], "Requested At"),
             fg="#4a5568",
             bg="white",
             font=("Helvetica", 11),
@@ -1309,7 +1322,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Approve",
+            text=self._t("approve", default="Approve"),
             fg_color="#38a169",
             hover_color="#2f855a",
             width=120,
@@ -1318,7 +1331,7 @@ class RequestsView(ctk.CTkToplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Reject",
+            text=self._t("reject", default="Reject"),
             fg_color="#e53e3e",
             hover_color="#c53030",
             width=120,
@@ -1328,86 +1341,89 @@ class RequestsView(ctk.CTkToplevel):
     def approve_request(self, request_id):
         success, message = self.controller.approve_bar_request(request_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def reject_request(self, request_id):
         success, message = self.controller.reject_bar_request(request_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def approve_transfer_request(self, transfer_id):
         success, message = self.controller.approve_transfer_request(transfer_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def reject_transfer_request(self, transfer_id):
         success, message = self.controller.reject_transfer_request(transfer_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def approve_update_request(self, update_id):
         success, message = self.controller.approve_update_request(update_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def reject_update_request(self, update_id):
         success, message = self.controller.reject_update_request(update_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def approve_delete_request(self, delete_id):
         confirmed = messagebox.askyesno(
-            "Approve Delete Request",
-            "This will permanently delete the bar and its related sensor data. Continue?",
+            self._t("approve_delete_request", default="Approve Delete Request"),
+            self._t(
+                "approve_delete_confirm",
+                default="This will permanently delete the bar and its related sensor data. Continue?",
+            ),
         )
         if not confirmed:
             return
 
         success, message = self.controller.approve_delete_request(delete_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def reject_delete_request(self, delete_id):
         success, message = self.controller.reject_delete_request(delete_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def approve_sensor_request(self, sensor_request_id):
         success, message = self.controller.approve_sensor_add_request(sensor_request_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
 
     def reject_sensor_request(self, sensor_request_id):
         success, message = self.controller.reject_sensor_add_request(sensor_request_id)
         if success:
-            messagebox.showinfo("Success", message)
+            messagebox.showinfo(self._t("success", default="Success"), message)
             self.load_requests()
         else:
-            messagebox.showerror("Error", message)
+            messagebox.showerror(self._t("error", default="Error"), message)
