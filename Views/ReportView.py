@@ -39,16 +39,16 @@ def _aq_color(val):
 
 def _occ_label(pct):
     if pct == 0:
-        return "no_data"
+        return "No data"
     if pct <= 20:
-        return "empty_label"
+        return "Empty"
     if pct <= 40:
-        return "quiet_label"
+        return "Quiet"
     if pct <= 60:
-        return "moderate_label"
+        return "Moderate"
     if pct <= 80:
-        return "busy_label"
-    return "packed_label"
+        return "Busy"
+    return "Packed"
 
 
 class ReportView(tk.Frame):
@@ -58,33 +58,15 @@ class ReportView(tk.Frame):
         self.days = days
 
         if days == 0:
-            self._label_key = "all_time_report"
-            self._label = self._t("all_time_report", default="All-Time")
+            self._label = "All-Time"
         elif days == 7:
-            self._label_key = "weekly_report"
-            self._label = self._t("weekly_report", default="Weekly")
+            self._label = "Weekly"
         else:
-            self._label_key = "report"
-            self._label = self._t("report", default="Report")
+            self._label = "Report"
 
         self._build_header()
         self._build_subtitle()
         self._build_scroll_area()
-
-    def _t(self, key: str, default: str = "") -> str:
-        return self.controller.t("report", key, default=default)
-
-    def _occ_label_t(self, pct: int) -> str:
-        key = _occ_label(pct)
-        default_map = {
-            "no_data": "No data",
-            "empty_label": "Empty",
-            "quiet_label": "Quiet",
-            "moderate_label": "Moderate",
-            "busy_label": "Busy",
-            "packed_label": "Packed",
-        }
-        return self._t(key, default=default_map.get(key, key))
 
     def _build_header(self):
         wrap = tk.Frame(self, bg=BG)
@@ -103,9 +85,9 @@ class ReportView(tk.Frame):
         self._welcome = tk.Label(left, text="", fg="white", bg=HEADER_BG, font=("Helvetica", 12))
         self._welcome.pack(anchor="w")
 
-        self._header_title_label = tk.Label(
+        tk.Label(
             left,
-            text=f"📊  {self._label} {self._t('historical_report', default='Historical Report')}",
+            text=f"📊  {self._label} Historical Report",
             fg="white",
             bg=HEADER_BG,
             font=("Helvetica", 22, "bold")
@@ -116,7 +98,7 @@ class ReportView(tk.Frame):
 
         ctk.CTkButton(
             right,
-            text=self._t("back", default="← Back"),
+            text="← Back",
             fg_color=BLUE_DARK,
             hover_color=BLUE_DARKER,
             text_color=WHITE,
@@ -174,54 +156,28 @@ class ReportView(tk.Frame):
             "<Configure>",
             lambda e: self._canvas.itemconfig(self._win, width=e.width)
         )
-        self._scroll_handler = self._on_mousewheel
-
-    def _on_mousewheel(self, event):
-        try:
-            if self._canvas and self._canvas.winfo_exists():
-                self._canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-        except Exception:
-            pass
-
-    def _bind_scroll(self):
-        if self._canvas and self._canvas.winfo_exists():
-            self._canvas.bind_all("<MouseWheel>", self._scroll_handler)
-
-    def _unbind_scroll(self):
-        try:
-            if self._canvas and self._canvas.winfo_exists():
-                self._canvas.unbind_all("<MouseWheel>")
-        except Exception:
-            pass
+        self._canvas.bind_all(
+            "<MouseWheel>",
+            lambda e: self._canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+        )
 
     def on_show(self):
-        self._bind_scroll()
         self._welcome.config(text=self.controller.get_current_user())
-
-        self._label = self._t(self._label_key, default=self._label)
-        self._header_title_label.config(
-            text=f"📊  {self._label} {self._t('historical_report', default='Historical Report')}"
-        )
 
         district = self.controller.get_current_user_district()
         if district:
             if self.days == 0:
                 self._subtitle_label.config(
-                    text=self._t("all_time_subtitle", default=f"All available historical sensor data for bars in {district}")
-                        .format(district=district)
+                    text=f"All available historical sensor data for bars in {district}"
                 )
             else:
                 self._subtitle_label.config(
-                    text=self._t("weekly_subtitle", default=f"Sensor data from the last {self.days} days for bars in {district}")
-                        .format(days=self.days, district=district)
+                    text=f"Sensor data from the last {self.days} days for bars in {district}"
                 )
         else:
-            self._subtitle_label.config(text=self._t("historical_data", default="Historical sensor data"))
+            self._subtitle_label.config(text="Historical sensor data")
 
         self._render()
-
-    def on_hide(self):
-        self._unbind_scroll()
 
     def _render(self):
         for w in self._body.winfo_children():
@@ -246,12 +202,12 @@ class ReportView(tk.Frame):
         row.pack(fill="x", pady=(0, 16))
 
         cards = [
-            ("🏢", self._t("total_bars", default="Total Bars"), str(s["total_bars"]), TEXT_DARK),
-            ("📡", self._t("total_readings", default="Total Readings"), str(s["total_readings"]), BLUE),
-            ("👥", self._t("avg_occupancy", default="Avg Occupancy"), f"{s['avg_occupancy_pct']}%", BLUE_DARK),
-            ("🌿", self._t("peak_aqi", default="Peak AQI"), f"{s['peak_aqi']} — {s['peak_aqi_label']}", s.get("peak_aqi_color", "#a0aec0")),
-            ("⏰", self._t("peak_hour", default="Peak Hour"), s["peak_hour"], "#7c3aed"),
-            ("🔥", self._t("busiest_bar", default="Busiest Bar"), s["busiest_bar"], "#c05621"),
+            ("🏢", "Total Bars", str(s["total_bars"]), TEXT_DARK),
+            ("📡", "Total Readings", str(s["total_readings"]), BLUE),
+            ("👥", "Avg Occupancy", f"{s['avg_occupancy_pct']}%", BLUE_DARK),
+            ("🌿", "Peak AQI", f"{s['peak_aqi']} — {s['peak_aqi_label']}", s.get("peak_aqi_color", "#a0aec0")),
+            ("⏰", "Peak Hour", s["peak_hour"], "#7c3aed"),
+            ("🔥", "Busiest Bar", s["busiest_bar"], "#c05621"),
         ]
 
         for icon, label, value, color in cards:
@@ -280,7 +236,7 @@ class ReportView(tk.Frame):
 
         tk.Label(
             card,
-            text=self._t("avg_occupancy_by_hour", default="⏱  Average Occupancy by Hour  (18:00 – 03:00, bar hours only)"),
+            text="⏱  Average Occupancy by Hour  (18:00 – 03:00, bar hours only)",
             font=("Helvetica", 13, "bold"),
             fg=TEXT_DARK,
             bg=WHITE
@@ -288,7 +244,7 @@ class ReportView(tk.Frame):
 
         tk.Label(
             card,
-            text=self._t("night_time_note", default="Night-time readings only — daytime (04:00–17:59) excluded to reflect actual bar hours"),
+            text="Night-time readings only — daytime (04:00–17:59) excluded to reflect actual bar hours",
             font=("Helvetica", 10),
             fg=TEXT_MUTED,
             bg=WHITE
@@ -350,7 +306,7 @@ class ReportView(tk.Frame):
 
         tk.Label(
             card,
-            text=self._t("district_overview", default="🗺  District Overview"),
+            text="🗺  District Overview",
             font=("Helvetica", 13, "bold"),
             fg=TEXT_DARK,
             bg=WHITE
@@ -358,7 +314,7 @@ class ReportView(tk.Frame):
 
         tk.Label(
             card,
-            text=self._t("district_note", default="Bar filled to Peak occupancy — the busiest individual bar, not the district average."),
+            text="Bar filled to Peak occupancy — the busiest individual bar, not the district average.",
             font=("Helvetica", 10),
             fg=TEXT_MUTED,
             bg=WHITE
@@ -384,7 +340,7 @@ class ReportView(tk.Frame):
 
             tk.Label(
                 info_row,
-                text=f"🏢 {ds['bar_count']} {self._t('bars', default='bars')}",
+                text=f"🏢 {ds['bar_count']} bars",
                 font=("Helvetica", 10),
                 fg=TEXT_LIGHT,
                 bg=WHITE,
@@ -394,7 +350,7 @@ class ReportView(tk.Frame):
 
             tk.Label(
                 info_row,
-                text=f"📡 {ds['total_readings']} {self._t('readings', default='readings')}",
+                text=f"📡 {ds['total_readings']} readings",
                 font=("Helvetica", 10),
                 fg=TEXT_LIGHT,
                 bg=WHITE,
@@ -409,7 +365,7 @@ class ReportView(tk.Frame):
 
             pct_label = tk.Label(
                 info_row,
-                text=self._t('peak_label', default='Peak') + f" {peak_pct}%  ({self._t('avg_label', default='avg')} {avg_pct}%)",
+                text=f"Peak {peak_pct}%  (avg {avg_pct}%)",
                 font=("Helvetica", 10),
                 fg=TEXT_MID,
                 bg=WHITE
@@ -460,7 +416,7 @@ class ReportView(tk.Frame):
     def _section_bars(self, bar_stats):
         tk.Label(
             self._body,
-            text=self._t("bar_breakdown", default="🍺  Bar-by-Bar Breakdown"),
+            text="🍺  Bar-by-Bar Breakdown",
             font=("Helvetica", 13, "bold"),
             fg=TEXT_DARK,
             bg=BG
@@ -474,7 +430,7 @@ class ReportView(tk.Frame):
         if not bar_stats:
             tk.Label(
                 grid,
-                text=self._t("no_report_data", default="No report data available for this district."),
+                text="No report data available for this district.",
                 font=("Helvetica", 11),
                 fg=TEXT_LIGHT,
                 bg=BG
@@ -533,11 +489,7 @@ class ReportView(tk.Frame):
         ).pack(side="left")
 
         # Historical badge — always says "Peak: X", never "Live"
-        badge_text = (
-            f"{self._t('peak_label', default='Peak')}: {self._t(f'peak_{peak_occ}', default=peak_occ.title())}"
-            if peak_occ != "N/A"
-            else self._t('no_data', default='No Data')
-        )
+        badge_text = f"Peak: {peak_occ.title()}" if peak_occ != "N/A" else "No Data"
 
         tk.Label(
             hdr,
@@ -549,11 +501,11 @@ class ReportView(tk.Frame):
             pady=2
         ).pack(side="right")
 
-        cap_text = f"{self._t('capacity', default='Capacity')}: {bs.get('capacity', '?')}"
+        cap_text = f"Capacity: {bs.get('capacity', '?')}"
 
         tk.Label(
             card,
-            text=f"{bs['district']}  ·  {bs['total_readings']} {self._t('readings', default='readings')}  ·  {cap_text}",
+            text=f"{bs['district']}  ·  {bs['total_readings']} readings  ·  {cap_text}",
             font=("Helvetica", 10),
             fg=TEXT_MUTED,
             bg=WHITE
@@ -567,19 +519,19 @@ class ReportView(tk.Frame):
 
         self._metric_row(
             card,
-            self._t('hist_avg_occupancy', default='👥  Hist. Avg Occupancy'),
-            f"{occ_pct}%  ({self._occ_label_t(occ_pct)})",
+            "👥  Hist. Avg Occupancy",
+            f"{occ_pct}%  ({_occ_label(occ_pct)})",
             occ_pct / 100,
             occ_color
         )
 
         # Peak AQI — worst historical reading
         aq_fill = min(peak_aqi, 300) / 300 if peak_aqi else 0
-        aq_text = f"{peak_aqi} AQI — {peak_aqi_label}" if peak_aqi else self._t('no_data', default='No data')
+        aq_text = f"{peak_aqi} AQI — {peak_aqi_label}" if peak_aqi else "No data"
 
         self._metric_row(
             card,
-            self._t('peak_air_quality', default='🌿  Peak Air Quality'),
+            "🌿  Peak Air Quality",
             aq_text,
             aq_fill,
             peak_aqi_color
@@ -606,13 +558,13 @@ class ReportView(tk.Frame):
             peak_occ = bs["peak_occupancy"]
 
             if aq_val and aq_val <= 50:
-                aq_text = f"{aq_val} AQI  ({self._t('aq_good', default='Good')})"
+                aq_text = f"{aq_val} AQI  (Good)"
             elif aq_val and aq_val <= 100:
-                aq_text = f"{aq_val} AQI  ({self._t('aq_moderate', default='Moderate')})"
+                aq_text = f"{aq_val} AQI  (Moderate)"
             elif aq_val:
-                aq_text = f"{aq_val} AQI  ({self._t('aq_poor', default='Poor')})"
+                aq_text = f"{aq_val} AQI  (Poor)"
             else:
-                aq_text = self._t('no_data', default='No data')
+                aq_text = "No data"
 
             tooltip_win = tk.Toplevel(card)
             tooltip_win.wm_overrideredirect(True)
@@ -636,11 +588,11 @@ class ReportView(tk.Frame):
             tk.Frame(tooltip_win, bg="#334155", height=1).pack(fill="x", padx=8)
 
             lines = [
-                (self._t('tooltip_district', default='📍 District'), bs["district"]),
-                (self._t('tooltip_readings', default='📡 Readings'), str(bs["total_readings"])),
-                (self._t('tooltip_avg_occ', default='👥 Avg Occ.'), f"{occ_pct}% ({self._occ_label_t(occ_pct)})"),
-                (self._t('tooltip_air_quality', default='🌿 Air Quality'), aq_text),
-                (self._t('tooltip_peak', default='🔥 Peak'), self._t(f'peak_{peak_occ}', default=(peak_occ.title() if peak_occ != "N/A" else self._t('no_data', default='No Data')))),
+                ("📍 District", bs["district"]),
+                ("📡 Readings", str(bs["total_readings"])),
+                ("👥 Avg Occ.", f"{occ_pct}% ({_occ_label(occ_pct)})"),
+                ("🌿 Air Quality", aq_text),
+                ("🔥 Peak", peak_occ.title() if peak_occ != "N/A" else "No Data"),
             ]
 
             for label, val in lines:
@@ -711,7 +663,7 @@ class ReportView(tk.Frame):
 
         tk.Label(
             hdr,
-            text=self._t(f'peak_{peak_occ}', default=(peak_occ.title() if peak_occ != "N/A" else self._t('no_data', default='No Data'))),
+            text=peak_occ.title() if peak_occ != "N/A" else "No Data",
             font=("Helvetica", 10),
             fg=WHITE,
             bg=_occ_color(peak_occ),
@@ -724,16 +676,16 @@ class ReportView(tk.Frame):
         body.pack(fill="both", expand=True, padx=28, pady=20)
 
         if aq_val and aq_val <= 50:
-            aq_text = f"{aq_val} AQI  ({self._t('aq_good', default='Good')})"
+            aq_text = f"{aq_val} AQI  (Good)"
             aq_color = "#38a169"
         elif aq_val and aq_val <= 100:
-            aq_text = f"{aq_val} AQI  ({self._t('aq_moderate', default='Moderate')})"
+            aq_text = f"{aq_val} AQI  (Moderate)"
             aq_color = "#d69e2e"
         elif aq_val:
-            aq_text = f"{aq_val} AQI  ({self._t('aq_poor', default='Poor')})"
+            aq_text = f"{aq_val} AQI  (Poor)"
             aq_color = "#e53e3e"
         else:
-            aq_text = self._t('no_data', default='No data')
+            aq_text = "No data"
             aq_color = TEXT_MUTED
 
         occ_fill_color = (
@@ -743,11 +695,11 @@ class ReportView(tk.Frame):
         )
 
         fields = [
-            (self._t('tooltip_district', default='🗺️  District'), bs["district"], None, None),
-            (self._t('tooltip_readings', default='📡  Total Readings'), str(bs["total_readings"]), None, None),
-            (self._t('tooltip_avg_occ', default='👥  Avg Occupancy'), f"{occ_pct}%  ({self._occ_label_t(occ_pct)})", occ_pct / 100, occ_fill_color),
-            (self._t('peak_air_quality', default='🌿  Peak Air Quality'), aq_text, min(aq_val or 0, 200) / 200, aq_color),
-            (self._t('tooltip_peak', default='🔥  Peak Occupancy'), self._t(f'peak_{peak_occ}', default=(peak_occ.title() if peak_occ != "N/A" else self._t('no_data', default='No Data'))), None, None),
+            ("🗺️  District", bs["district"], None, None),
+            ("📡  Total Readings", str(bs["total_readings"]), None, None),
+            ("👥  Avg Occupancy", f"{occ_pct}%  ({_occ_label(occ_pct)})", occ_pct / 100, occ_fill_color),
+            ("🌿  Peak Air Quality", aq_text, min(aq_val or 0, 200) / 200, aq_color),
+            ("🔥  Peak Occupancy", peak_occ.title() if peak_occ != "N/A" else "No Data", None, None),
         ]
 
         for label_text, value_text, fill_ratio, fill_color in fields:
@@ -785,7 +737,7 @@ class ReportView(tk.Frame):
         # Close button
         ctk.CTkButton(
             popup,
-            text=self._t('close', default='Close'),
+            text="Close",
             fg_color="#e2e8f0",
             hover_color="#cbd5e0",
             text_color=TEXT_DARK,
