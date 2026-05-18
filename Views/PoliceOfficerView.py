@@ -272,13 +272,40 @@ class PoliceOfficerView(BaseView):
             command=self.open_request_officer_modal,
         ).pack(anchor="w", pady=(6, 0))
 
+    def _build_scrollable_modal_body(self, modal, padx=20, pady=(8, 0)):
+        body_wrap = tk.Frame(modal, bg="white")
+        body_wrap.pack(side="top", fill="both", expand=True, padx=padx, pady=pady)
+        body_wrap.grid_rowconfigure(0, weight=1)
+        body_wrap.grid_columnconfigure(0, weight=1)
+
+        canvas = tk.Canvas(body_wrap, bg="white", highlightthickness=0)
+        canvas.grid(row=0, column=0, sticky="nsew")
+
+        scrollbar = tk.Scrollbar(body_wrap, orient="vertical", command=canvas.yview)
+        scrollbar.grid(row=0, column=1, sticky="ns")
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        body = tk.Frame(canvas, bg="white")
+        body_window = canvas.create_window((0, 0), window=body, anchor="nw")
+
+        body.bind(
+            "<Configure>",
+            lambda _e: canvas.configure(scrollregion=canvas.bbox("all")),
+        )
+        canvas.bind(
+            "<Configure>",
+            lambda e: canvas.itemconfig(body_window, width=e.width),
+        )
+
+        return body
+
     def open_create_officer_modal(self):
         district = self.controller.get_current_user_district() or "your district"
 
         modal = tk.Toplevel(self)
         modal.title("Create Officer Account")
-        modal.geometry("440x430")
-        modal.resizable(False, False)
+        modal.geometry("460x520")
+        modal.resizable(False, True)
         modal.configure(bg="white")
         modal.grab_set()
 
@@ -304,16 +331,61 @@ class PoliceOfficerView(BaseView):
             command=modal.destroy,
         ).pack(side="right")
 
+        footer = tk.Frame(modal, bg="white")
+        footer.pack(side="bottom", fill="x", padx=20, pady=(8, 18))
+
+        self._new_officer_status = tk.Label(
+            footer,
+            text="",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+            wraplength=380,
+            justify="left",
+        )
+        self._new_officer_status.pack(anchor="w", fill="x", pady=(0, 8))
+
+        button_row = tk.Frame(footer, bg="white")
+        button_row.pack(fill="x")
+
+        ctk.CTkButton(
+            button_row,
+            text="Cancel",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=36,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=modal.destroy,
+        ).pack(side="right", padx=(8, 0))
+
+        ctk.CTkButton(
+            button_row,
+            text="Create Account",
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=36,
+            font=("Helvetica", 11),
+            command=lambda: self._submit_new_officer(modal),
+        ).pack(side="right")
+
+        body = self._build_scrollable_modal_body(modal)
+
         tk.Label(
-            modal,
+            body,
             text=f"The new officer will be assigned to {district}.",
             fg="#718096",
             bg="white",
             font=("Helvetica", 10),
-        ).pack(anchor="w", padx=20, pady=(4, 16))
+        ).pack(anchor="w", pady=(0, 16))
 
-        form = tk.Frame(modal, bg="white")
-        form.pack(fill="x", padx=20)
+        form = tk.Frame(body, bg="white")
+        form.pack(fill="x")
 
         fields = [
             ("Name", "username", ""),
@@ -345,46 +417,6 @@ class PoliceOfficerView(BaseView):
             )
             entry.pack(fill="x", pady=(0, 10))
 
-        self._new_officer_status = tk.Label(
-            modal,
-            text="",
-            fg="#718096",
-            bg="white",
-            font=("Helvetica", 10),
-            wraplength=380,
-            justify="left",
-        )
-        self._new_officer_status.pack(anchor="w", padx=20, pady=(0, 10))
-
-        footer = tk.Frame(modal, bg="white")
-        footer.pack(fill="x", padx=20, pady=(0, 18))
-
-        ctk.CTkButton(
-            footer,
-            text="Cancel",
-            fg_color="#f0f4f8",
-            hover_color="#e2e8f0",
-            text_color="#4a5568",
-            corner_radius=8,
-            height=36,
-            border_width=1,
-            border_color="#e2e8f0",
-            font=("Helvetica", 11),
-            command=modal.destroy,
-        ).pack(side="right", padx=(8, 0))
-
-        ctk.CTkButton(
-            footer,
-            text="Create Account",
-            fg_color="#378ADD",
-            hover_color="#2b6cb0",
-            text_color="white",
-            corner_radius=8,
-            height=36,
-            font=("Helvetica", 11),
-            command=lambda: self._submit_new_officer(modal),
-        ).pack(side="right")
-
     def _submit_new_officer(self, modal):
         result = self.controller.create_police_account(
             self._new_officer_vars["username"].get(),
@@ -411,8 +443,8 @@ class PoliceOfficerView(BaseView):
 
         modal = tk.Toplevel(self)
         modal.title("Request Officer Account — Other District")
-        modal.geometry("460x510")
-        modal.resizable(False, False)
+        modal.geometry("480x560")
+        modal.resizable(False, True)
         modal.configure(bg="white")
         modal.grab_set()
 
@@ -436,18 +468,58 @@ class PoliceOfficerView(BaseView):
             command=modal.destroy,
         ).pack(side="right")
 
+        footer = tk.Frame(modal, bg="white")
+        footer.pack(side="bottom", fill="x", padx=20, pady=(8, 18))
+
+        self._req_officer_status = tk.Label(
+            footer, text="", fg="#718096", bg="white",
+            font=("Helvetica", 10), wraplength=400, justify="left",
+        )
+        self._req_officer_status.pack(anchor="w", fill="x", pady=(0, 8))
+
+        button_row = tk.Frame(footer, bg="white")
+        button_row.pack(fill="x")
+
+        ctk.CTkButton(
+            button_row,
+            text="Cancel",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=36,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=modal.destroy,
+        ).pack(side="right", padx=(8, 0))
+
+        ctk.CTkButton(
+            button_row,
+            text="Send Request",
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=36,
+            font=("Helvetica", 11),
+            command=lambda: self._submit_officer_request(modal, district_by_name),
+        ).pack(side="right")
+
+        body = self._build_scrollable_modal_body(modal)
+
         tk.Label(
-            modal,
+            body,
             text="The request will be reviewed by officers in the selected district.",
             fg="#718096",
             bg="white",
             font=("Helvetica", 10),
             wraplength=400,
             justify="left",
-        ).pack(anchor="w", padx=20, pady=(6, 14))
+        ).pack(anchor="w", pady=(0, 14))
 
-        form = tk.Frame(modal, bg="white")
-        form.pack(fill="x", padx=20)
+        form = tk.Frame(body, bg="white")
+        form.pack(fill="x")
 
         tk.Label(form, text="Target District", fg="#4a5568", bg="white",
                  font=("Helvetica", 11, "bold")).pack(anchor="w", pady=(0, 4))
@@ -491,41 +563,6 @@ class PoliceOfficerView(BaseView):
                 text_color="#2d3748",
                 height=38,
             ).pack(fill="x", pady=(0, 10))
-
-        self._req_officer_status = tk.Label(
-            modal, text="", fg="#718096", bg="white",
-            font=("Helvetica", 10), wraplength=400, justify="left",
-        )
-        self._req_officer_status.pack(anchor="w", padx=20, pady=(0, 8))
-
-        footer = tk.Frame(modal, bg="white")
-        footer.pack(fill="x", padx=20, pady=(0, 18))
-
-        ctk.CTkButton(
-            footer,
-            text="Cancel",
-            fg_color="#f0f4f8",
-            hover_color="#e2e8f0",
-            text_color="#4a5568",
-            corner_radius=8,
-            height=36,
-            border_width=1,
-            border_color="#e2e8f0",
-            font=("Helvetica", 11),
-            command=modal.destroy,
-        ).pack(side="right", padx=(8, 0))
-
-        ctk.CTkButton(
-            footer,
-            text="Send Request",
-            fg_color="#378ADD",
-            hover_color="#2b6cb0",
-            text_color="white",
-            corner_radius=8,
-            height=36,
-            font=("Helvetica", 11),
-            command=lambda: self._submit_officer_request(modal, district_by_name),
-        ).pack(side="right")
 
     def _submit_officer_request(self, modal, district_by_name: dict):
         district_name = self._req_district_var.get()
