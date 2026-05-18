@@ -958,6 +958,42 @@ class Controller:
 
     def get_police_all_districts(self) -> list[dict]:
         return self.police_model.get_all_districts()
+    
+    def get_city_council_choices(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+
+        if (user.role or "").strip().lower() != "city_council":
+            return []
+
+        return self.model.get_city_council_choices()
+
+    def create_city_council_account(
+        self,
+        username: str,
+        email: str,
+        password: str,
+        confirm: str,
+        council_ids,
+    ) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "No logged-in user found."}
+
+        if (user.role or "").strip().lower() != "city_council":
+            return {
+                "ok": False,
+                "error": "Only city council users can create city council accounts.",
+            }
+
+        return self.model.create_city_council_account(
+            username=username,
+            email=email,
+            password=password,
+            confirm=confirm,
+            council_ids=council_ids,
+        )
 
     # Messaging
     def get_inbox(self) -> list[dict]:
