@@ -1808,8 +1808,3 @@ class RequestsView(ctk.CTkToplevel):
                self._t("error", default="Error"),
                result.get("error", self._t("reject_officer_error", default="Could not reject request.")),
            )
-
-
-
-
-

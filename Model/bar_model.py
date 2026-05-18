@@ -323,25 +323,28 @@ class BarModel:
                 SELECT
                     b.bar_id, b.name, b.address, d.name AS district,
                     b.capacity, b.map_x, b.map_y,
-                    COALESCE(latest.occupancy, 'empty') AS occupancy,
-                    COALESCE(CASE
-                        WHEN latest.occupancy = 'empty'    THEN 10
-                        WHEN latest.occupancy = 'quiet'    THEN 30
-                        WHEN latest.occupancy = 'moderate' THEN 50
-                        WHEN latest.occupancy = 'busy'     THEN 70
-                        WHEN latest.occupancy = 'packed'   THEN 90
-                        ELSE 10
-                    END, 10) AS occupancy_pct
+                    dr.occupancy,
+                    (SELECT COALESCE(
+                        CASE
+                            WHEN dr.occupancy = 'empty'    THEN 10
+                            WHEN dr.occupancy = 'quiet'    THEN 30
+                            WHEN dr.occupancy = 'moderate' THEN 50
+                            WHEN dr.occupancy = 'busy'     THEN 70
+                            WHEN dr.occupancy = 'packed'   THEN 90
+                            ELSE 0
+                        END, 0)
+                    ) AS occupancy_pct
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
                 LEFT JOIN (
-                    SELECT s.bar_id, dr.occupancy,
-                           ROW_NUMBER() OVER (PARTITION BY s.bar_id ORDER BY dr.timestamp DESC) AS rn
+                    SELECT dr.occupancy
                     FROM distance_readings dr
                     JOIN sensors s ON s.sensor_id = dr.sensor_id
                     WHERE s.sensor_type = 'distance'
                       AND s.is_active = 1
-                ) latest ON latest.bar_id = b.bar_id AND latest.rn = 1
+                    ORDER BY dr.timestamp DESC
+                    LIMIT 1
+                ) dr ON 1 = 1
                 ORDER BY b.name
             """
             cursor.execute(query)
