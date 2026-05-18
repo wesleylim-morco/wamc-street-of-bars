@@ -181,7 +181,13 @@ class CrowdednessMapView(BaseView):
         return self._t(f"badge_{badge_lbl.lower()}", badge_lbl)
 
     def set_language(self, lang: str) -> None:
-        self.update_language_buttons()
+        self._rebuild_translated_layout()
+
+    def _rebuild_translated_layout(self) -> None:
+        try:
+            self.update_language_buttons()
+        except Exception:
+            pass
         for widget in self.inner.winfo_children():
             widget.destroy()
         for widget in self.main_container.winfo_children():
@@ -189,6 +195,7 @@ class CrowdednessMapView(BaseView):
         self._rebuild_base_header()
         self._build_body()
         self._full_refresh()
+        self._rendered_lang = getattr(self.controller, "lang", "en")
 
     PULSE_MS = 60
 
@@ -234,6 +241,7 @@ class CrowdednessMapView(BaseView):
         self._popup_drag_state: dict = {}
 
         self._build_body()
+        self._rendered_lang = getattr(self.controller, "lang", "en")
         self._do_pulse()
         self.after(300, self._do_countdown)
 
@@ -1132,6 +1140,9 @@ class CrowdednessMapView(BaseView):
 
     # Lifecycle
     def on_show(self):
+        if getattr(self, "_rendered_lang", None) != getattr(self.controller, "lang", "en"):
+            self._rebuild_translated_layout()
+            return
         self._full_refresh()
 
     def on_back_clicked(self):
@@ -1337,6 +1348,7 @@ class CrowdednessMapView(BaseView):
         occ      = bar.get("occupancy", "empty")
         col      = OCC_COLOR.get(occ, COL_GREEN)
         badge_lbl, badge_col = BADGE_STYLE.get(occ, ("Normal", COL_GREEN))
+        badge_lbl = self._badge_text(occ)
         pct      = bar.get("occupancy_pct", 0)
         people   = bar.get("people_count", "—")
         cap      = bar.get("capacity", "—")
