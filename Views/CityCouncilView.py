@@ -1312,14 +1312,16 @@ class CityCouncilView(BaseView):
         list_canvas.bind("<Button-4>", _on_dist_scroll)
         list_canvas.bind("<Button-5>", _on_dist_scroll)
 
-        # (name, weight, minsize-px)
+        # (label, grid-weight, min-px, sort-key-fn)
         _COL_DEFS = [
-            ("ID",      0, 42),
-            ("Name",    1, 120),
-            ("X range", 0, 82),
-            ("Y range", 0, 82),
-            ("Bars",    0, 46),
+            ("ID",      0, 42,  lambda d: d.get("district_id") or 0),
+            ("Name",    1, 120, lambda d: (d.get("name") or "").lower()),
+            ("X range", 0, 82,  lambda d: d.get("min_x") or 0),
+            ("Y range", 0, 82,  lambda d: d.get("min_y") or 0),
+            ("Bars",    0, 46,  lambda d: d.get("bar_count") or 0),
         ]
+
+        _sort_state = {"col": None, "rev": False}
 
         mini_map = None  # assigned below; _load_list() is only called after that
 
@@ -1327,7 +1329,13 @@ class CityCouncilView(BaseView):
             for w in list_inner.winfo_children():
                 w.destroy()
 
-            districts = self.controller.get_districts_detailed()
+            districts = list(self.controller.get_districts_detailed())
+
+            # Apply sort
+            sc = _sort_state["col"]
+            if sc is not None:
+                districts.sort(key=_COL_DEFS[sc][3], reverse=_sort_state["rev"])
+
             if not districts:
                 ctk.CTkLabel(
                     list_inner, text="No districts found.",
@@ -1338,26 +1346,48 @@ class CityCouncilView(BaseView):
                     mini_map.refresh()
                 return
 
-            # Single shared grid frame — all rows in the same columnconfigure
-            # so every column aligns perfectly across header and data rows.
             table = tk.Frame(list_inner, bg="white")
             table.pack(fill="x", padx=4, pady=(4, 4))
-            for ci, (_, wt, minw) in enumerate(_COL_DEFS):
+            for ci, (_, wt, minw, _) in enumerate(_COL_DEFS):
                 table.columnconfigure(ci, weight=wt, minsize=minw)
 
-            # Header (row 0)
-            for ci, (h, _, _) in enumerate(_COL_DEFS):
-                tk.Label(
-                    table, text=h, fg="#6d28d9", bg="#f5f3ff",
-                    font=("Helvetica", 10, "bold"), anchor="w",
-                ).grid(row=0, column=ci, sticky="ew",
-                       padx=(10 if ci == 0 else 4, 4), pady=(6, 6))
+            # Clickable headers with sort indicator
+            def _make_sort_click(col):
+                def _click(_e=None):
+                    if _sort_state["col"] == col:
+                        _sort_state["rev"] = not _sort_state["rev"]
+                    else:
+                        _sort_state["col"] = col
+                        _sort_state["rev"] = False
+                    _load_list()
+                return _click
 
-            # Divider below header (row 1)
+            for ci, (col_name, _, _, _) in enumerate(_COL_DEFS):
+                active   = _sort_state["col"] == ci
+                bg_idle  = "#ddd6fe" if active else "#ede9fe"
+                bg_hover = "#c4b5fd"
+                if active:
+                    arrow = " ▲" if not _sort_state["rev"] else " ▼"
+                else:
+                    arrow = " ⇅"
+                lbl = tk.Label(
+                    table, text=col_name + arrow,
+                    fg="#3b0764" if active else "#5b21b6",
+                    bg=bg_idle,
+                    font=("Helvetica", 10, "bold"), anchor="w",
+                    cursor="hand2", relief="flat", padx=4,
+                )
+                lbl.grid(row=0, column=ci, sticky="ew",
+                         padx=(6 if ci == 0 else 2, 2), pady=(4, 4))
+                lbl.bind("<Button-1>", _make_sort_click(ci))
+                lbl.bind("<Enter>",    lambda _, l=lbl, bh=bg_hover: l.config(bg=bh))
+                lbl.bind("<Leave>",    lambda _, l=lbl, bi=bg_idle:  l.config(bg=bi))
+
+            # Divider below header
             tk.Frame(table, bg="#e9d5ff", height=1).grid(
                 row=1, column=0, columnspan=len(_COL_DEFS), sticky="ew", padx=6)
 
-            # Data rows (rows 2, 4, 6 … with dividers at 3, 5, 7 …)
+            # Data rows
             for ri, d in enumerate(districts):
                 bg_row = "#f9f5ff" if ri % 2 == 0 else "white"
                 vals = [
