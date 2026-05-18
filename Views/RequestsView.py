@@ -9,6 +9,7 @@ from compat import bind_request_mousewheel, request_scroll_delta
 
 
 SENSOR_TYPES = ["distance", "camera", "air quality", "ldr"]
+LICENSE_TYPES = ["Alcohol", "Music", "Outdoor Seating", "Late Night", "VIP Service"]
 
 
 
@@ -57,6 +58,24 @@ class RequestsView(ctk.CTkToplevel):
    def _field(self, key: str, value, default_label: str) -> str:
        label = self._t(key, default=default_label)
        return f"{label}: {value}"
+
+
+   def _translated_options(self, prefix: str, values: list[str]) -> list[str]:
+       return [
+           self._t(f"{prefix}_{self._option_key(value)}", default=value)
+           for value in values
+       ]
+
+
+   def _option_key(self, value: str) -> str:
+       return value.strip().lower().replace(" ", "_")
+
+
+   def _option_to_value(self, selected: str, prefix: str, values: list[str]) -> str:
+       for value in values:
+           if selected == self._t(f"{prefix}_{self._option_key(value)}", default=value):
+               return value
+       return selected
 
 
    def _build_city_council_popup(self, parent):
@@ -137,7 +156,7 @@ class RequestsView(ctk.CTkToplevel):
 
 
    def _build_customer_bar_request_popup(self, parent):
-       self.title("Request to Open a Bar")
+       self.title(self._t("request_open_bar_title", default="Request to Open a Bar"))
        self.geometry("460x680")
        self.configure(bg="#f0f0f0")
        self.transient(parent)
@@ -146,14 +165,14 @@ class RequestsView(ctk.CTkToplevel):
 
        ctk.CTkLabel(
            self,
-           text="Open a Bar Request",
+           text=self._t("open_bar_request", default="Open a Bar Request"),
            font=("Helvetica", 20, "bold"),
        ).pack(pady=(20, 10))
 
 
        ctk.CTkLabel(
            self,
-           text="Submit your request for city council review",
+           text=self._t("submit_review_hint", default="Submit your request for city council review"),
            font=("Helvetica", 11),
            text_color="#718096",
        ).pack(pady=(0, 20))
@@ -161,7 +180,7 @@ class RequestsView(ctk.CTkToplevel):
 
        self.req_bar_name = ctk.CTkEntry(
            self,
-           placeholder_text="Bar Name",
+           placeholder_text=self._t("bar_name", default="Bar Name"),
            width=320,
        )
        self.req_bar_name.pack(pady=10)
@@ -169,7 +188,7 @@ class RequestsView(ctk.CTkToplevel):
 
        self.req_bar_address = ctk.CTkEntry(
            self,
-           placeholder_text="Bar Address",
+           placeholder_text=self._t("bar_address", default="Bar Address"),
            width=320,
        )
        self.req_bar_address.pack(pady=10)
@@ -177,11 +196,11 @@ class RequestsView(ctk.CTkToplevel):
 
        self.req_license_type = ctk.CTkComboBox(
            self,
-           values=["Alcohol", "Music", "Outdoor Seating", "Late Night", "VIP Service"],
+           values=self._translated_options("license", LICENSE_TYPES),
            width=320,
        )
        self.req_license_type.pack(pady=10)
-       self.req_license_type.set("Alcohol")
+       self.req_license_type.set(self._t("license_alcohol", default="Alcohol"))
 
 
        district_names = [
@@ -202,7 +221,7 @@ class RequestsView(ctk.CTkToplevel):
 
        tk.Label(
            self,
-           text="Sensors",
+           text=self._t("sensors", default="Sensors"),
            font=("Helvetica", 12, "bold"),
            bg="#f0f0f0",
            fg="#2d3748",
@@ -217,7 +236,7 @@ class RequestsView(ctk.CTkToplevel):
 
        ctk.CTkButton(
            self,
-           text="Add Sensor",
+           text=self._t("add_sensor", default="Add Sensor"),
            width=120,
            height=30,
            command=lambda: self._add_sensor_row(
@@ -229,7 +248,7 @@ class RequestsView(ctk.CTkToplevel):
 
        ctk.CTkButton(
            self,
-           text="Submit Request",
+           text=self._t("submit_request", default="Submit Request"),
            fg_color="#4da6ff",
            hover_color="#3d96ef",
            height=40,
@@ -523,7 +542,6 @@ class RequestsView(ctk.CTkToplevel):
 
        tk.Label(grid, text=self._t("license_type", default="License type"), font=("Helvetica", 10), bg=BG, fg="#4a5568"
                 ).grid(row=6, column=0, columnspan=2, sticky="w")
-       LICENSE_TYPES = ["Alcohol", "Music", "Outdoor Seating", "Late Night", "VIP Service"]
        self.owner_update_license_box = ctk.CTkComboBox(grid, values=LICENSE_TYPES, width=440, height=32)
        current_license = bar.get("license_type") or bar.get("license_id") or LICENSE_TYPES[0]
        self.owner_update_license_box.set(
@@ -774,11 +792,11 @@ class RequestsView(ctk.CTkToplevel):
 
        type_box = ctk.CTkComboBox(
            row_frame,
-           values=SENSOR_TYPES,
+           values=self._translated_options("sensor_type", SENSOR_TYPES),
            width=135,
        )
        type_box.pack(side="left", padx=(0, 8))
-       type_box.set(SENSOR_TYPES[0])
+       type_box.set(self._t("sensor_type_distance", default=SENSOR_TYPES[0]))
 
 
        location_entry = ctk.CTkEntry(
@@ -819,7 +837,7 @@ class RequestsView(ctk.CTkToplevel):
    def _collect_sensor_rows(self, rows):
        return [
            {
-               "sensor_type": row["type"].get().strip(),
+               "sensor_type": self._option_to_value(row["type"].get().strip(), "sensor_type", SENSOR_TYPES),
                "location": row["location"].get().strip(),
            }
            for row in rows
@@ -849,7 +867,7 @@ class RequestsView(ctk.CTkToplevel):
        data = {
            "bar_name": self.req_bar_name.get().strip(),
            "bar_address": self.req_bar_address.get().strip(),
-           "license_type": self.req_license_type.get().strip(),
+           "license_type": self._option_to_value(self.req_license_type.get().strip(), "license", LICENSE_TYPES),
            "district": self.req_district.get().strip(),
            "sensors": self._collect_sensor_rows(self.customer_sensor_rows),
        }
@@ -859,13 +877,28 @@ class RequestsView(ctk.CTkToplevel):
 
 
        self.request_status_label.configure(
-           text=message,
+           text=self._translate_submit_message(message),
            text_color="green" if success else "red",
        )
 
 
        if success:
            self.after(1200, self.destroy)
+
+
+   def _translate_submit_message(self, message: str) -> str:
+       lookup = {
+           "Please choose a valid sensor type.": "valid_sensor_type",
+           "Please enter a location for every sensor.": "sensor_location_required",
+           "Please add at least one sensor.": "sensor_required",
+           "Please fill in all fields.": "fill_all_fields",
+           "No logged-in user found.": "no_logged_in_user",
+           "Selected district was not found.": "district_not_found",
+           "Request submitted successfully.": "request_submitted",
+           "Could not submit request.": "request_submit_failed",
+       }
+       key = lookup.get(message)
+       return self._t(key, default=message) if key else message
 
 
    def submit_owner_transfer_request(self):
