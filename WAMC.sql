@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: localhost
--- Generation Time: May 17, 2026 at 06:13 PM
+-- Generation Time: May 18, 2026 at 10:36 PM
 -- Server version: 10.4.28-MariaDB
 -- PHP Version: 8.2.4
 
@@ -20,12 +20,8 @@ SET time_zone = "+00:00";
 --
 -- Database: `WAMC`
 --
-
-DROP DATABASE IF EXISTS `WAMC`;
-CREATE DATABASE `WAMC` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
+CREATE DATABASE IF NOT EXISTS `WAMC` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 USE `WAMC`;
-
-SET FOREIGN_KEY_CHECKS = 0;
 
 -- --------------------------------------------------------
 
@@ -549,6 +545,27 @@ INSERT INTO `bars_in_district` (`bar_district_id`, `district_id`, `bar_id`) VALU
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `bar_delete_requests`
+--
+
+DROP TABLE IF EXISTS `bar_delete_requests`;
+CREATE TABLE `bar_delete_requests` (
+  `delete_id` int(11) NOT NULL,
+  `bar_id` int(11) NOT NULL,
+  `bar_name_snapshot` varchar(100) DEFAULT NULL,
+  `bar_address_snapshot` varchar(255) DEFAULT NULL,
+  `district_id` int(11) DEFAULT NULL,
+  `owner_email` varchar(100) NOT NULL,
+  `reason` text DEFAULT NULL,
+  `status` enum('pending','approved','rejected') DEFAULT 'pending',
+  `requested_at` datetime DEFAULT current_timestamp(),
+  `reviewed_at` datetime DEFAULT NULL,
+  `reviewed_by` varchar(100) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `bar_ownership_history`
 --
 
@@ -601,6 +618,20 @@ CREATE TABLE `bar_requests` (
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `bar_request_sensors`
+--
+
+DROP TABLE IF EXISTS `bar_request_sensors`;
+CREATE TABLE `bar_request_sensors` (
+  `request_sensor_id` int(11) NOT NULL,
+  `request_id` int(11) NOT NULL,
+  `sensor_type` enum('air quality','ldr','distance','camera') NOT NULL,
+  `location` varchar(50) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `bar_transfer_requests`
 --
 
@@ -631,27 +662,6 @@ CREATE TABLE `bar_update_requests` (
   `new_name` varchar(100) DEFAULT NULL,
   `new_address` varchar(255) DEFAULT NULL,
   `new_capacity` int(11) DEFAULT NULL,
-  `reason` text DEFAULT NULL,
-  `status` enum('pending','approved','rejected') DEFAULT 'pending',
-  `requested_at` datetime DEFAULT current_timestamp(),
-  `reviewed_at` datetime DEFAULT NULL,
-  `reviewed_by` varchar(100) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
--- --------------------------------------------------------
-
---
--- Table structure for table `bar_delete_requests`
---
-
-DROP TABLE IF EXISTS `bar_delete_requests`;
-CREATE TABLE `bar_delete_requests` (
-  `delete_id` int(11) NOT NULL,
-  `bar_id` int(11) NOT NULL,
-  `bar_name_snapshot` varchar(100) DEFAULT NULL,
-  `bar_address_snapshot` varchar(255) DEFAULT NULL,
-  `district_id` int(11) DEFAULT NULL,
-  `owner_email` varchar(100) NOT NULL,
   `reason` text DEFAULT NULL,
   `status` enum('pending','approved','rejected') DEFAULT 'pending',
   `requested_at` datetime DEFAULT current_timestamp(),
@@ -1136,7 +1146,7 @@ INSERT INTO `distance_readings` (`reading_id`, `sensor_id`, `distance_cm`, `occu
 
 DROP TABLE IF EXISTS `districts`;
 CREATE TABLE `districts` (
-  `district_id` int(11) NOT NULL AUTO_INCREMENT,
+  `district_id` int(11) NOT NULL,
   `name` varchar(100) DEFAULT NULL,
   `min_x` int(11) DEFAULT NULL,
   `max_x` int(11) DEFAULT NULL,
@@ -1808,6 +1818,37 @@ INSERT INTO `sensors_per_bar` (`sensors_per_bar_id`, `sensor_id`, `bar_id`, `dat
 -- --------------------------------------------------------
 
 --
+-- Table structure for table `sensor_add_requests`
+--
+
+DROP TABLE IF EXISTS `sensor_add_requests`;
+CREATE TABLE `sensor_add_requests` (
+  `sensor_request_id` int(11) NOT NULL,
+  `bar_id` int(11) NOT NULL,
+  `owner_email` varchar(100) NOT NULL,
+  `status` enum('pending','approved','rejected') DEFAULT 'pending',
+  `requested_at` datetime DEFAULT current_timestamp(),
+  `reviewed_at` datetime DEFAULT NULL,
+  `reviewed_by` varchar(100) DEFAULT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `sensor_add_request_items`
+--
+
+DROP TABLE IF EXISTS `sensor_add_request_items`;
+CREATE TABLE `sensor_add_request_items` (
+  `sensor_item_id` int(11) NOT NULL,
+  `sensor_request_id` int(11) NOT NULL,
+  `sensor_type` enum('air quality','ldr','distance','camera') NOT NULL,
+  `location` varchar(50) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
 -- Table structure for table `users`
 --
 
@@ -1892,6 +1933,16 @@ ALTER TABLE `bars_in_district`
   ADD KEY `bar_id` (`bar_id`);
 
 --
+-- Indexes for table `bar_delete_requests`
+--
+ALTER TABLE `bar_delete_requests`
+  ADD PRIMARY KEY (`delete_id`),
+  ADD KEY `bar_id` (`bar_id`),
+  ADD KEY `district_id` (`district_id`),
+  ADD KEY `owner_email` (`owner_email`),
+  ADD KEY `reviewed_by` (`reviewed_by`);
+
+--
 -- Indexes for table `bar_ownership_history`
 --
 ALTER TABLE `bar_ownership_history`
@@ -1909,6 +1960,13 @@ ALTER TABLE `bar_requests`
   ADD KEY `reviewed_by` (`reviewed_by`);
 
 --
+-- Indexes for table `bar_request_sensors`
+--
+ALTER TABLE `bar_request_sensors`
+  ADD PRIMARY KEY (`request_sensor_id`),
+  ADD KEY `request_id` (`request_id`);
+
+--
 -- Indexes for table `bar_transfer_requests`
 --
 ALTER TABLE `bar_transfer_requests`
@@ -1924,16 +1982,6 @@ ALTER TABLE `bar_transfer_requests`
 ALTER TABLE `bar_update_requests`
   ADD PRIMARY KEY (`update_id`),
   ADD KEY `bar_id` (`bar_id`),
-  ADD KEY `owner_email` (`owner_email`),
-  ADD KEY `reviewed_by` (`reviewed_by`);
-
---
--- Indexes for table `bar_delete_requests`
---
-ALTER TABLE `bar_delete_requests`
-  ADD PRIMARY KEY (`delete_id`),
-  ADD KEY `bar_id` (`bar_id`),
-  ADD KEY `district_id` (`district_id`),
   ADD KEY `owner_email` (`owner_email`),
   ADD KEY `reviewed_by` (`reviewed_by`);
 
@@ -2033,6 +2081,22 @@ ALTER TABLE `sensors_per_bar`
   ADD KEY `bar_id` (`bar_id`);
 
 --
+-- Indexes for table `sensor_add_requests`
+--
+ALTER TABLE `sensor_add_requests`
+  ADD PRIMARY KEY (`sensor_request_id`),
+  ADD KEY `bar_id` (`bar_id`),
+  ADD KEY `owner_email` (`owner_email`),
+  ADD KEY `reviewed_by` (`reviewed_by`);
+
+--
+-- Indexes for table `sensor_add_request_items`
+--
+ALTER TABLE `sensor_add_request_items`
+  ADD PRIMARY KEY (`sensor_item_id`),
+  ADD KEY `sensor_request_id` (`sensor_request_id`);
+
+--
 -- Indexes for table `users`
 --
 ALTER TABLE `users`
@@ -2065,6 +2129,12 @@ ALTER TABLE `bars_in_district`
   MODIFY `bar_district_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
+-- AUTO_INCREMENT for table `bar_delete_requests`
+--
+ALTER TABLE `bar_delete_requests`
+  MODIFY `delete_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `bar_ownership_history`
 --
 ALTER TABLE `bar_ownership_history`
@@ -2077,6 +2147,12 @@ ALTER TABLE `bar_requests`
   MODIFY `request_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `bar_request_sensors`
+--
+ALTER TABLE `bar_request_sensors`
+  MODIFY `request_sensor_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `bar_transfer_requests`
 --
 ALTER TABLE `bar_transfer_requests`
@@ -2087,12 +2163,6 @@ ALTER TABLE `bar_transfer_requests`
 --
 ALTER TABLE `bar_update_requests`
   MODIFY `update_id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT for table `bar_delete_requests`
---
-ALTER TABLE `bar_delete_requests`
-  MODIFY `delete_id` int(11) NOT NULL AUTO_INCREMENT;
 
 --
 -- AUTO_INCREMENT for table `camera_readings`
@@ -2143,6 +2213,18 @@ ALTER TABLE `sensors_per_bar`
   MODIFY `sensors_per_bar_id` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=22;
 
 --
+-- AUTO_INCREMENT for table `sensor_add_requests`
+--
+ALTER TABLE `sensor_add_requests`
+  MODIFY `sensor_request_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `sensor_add_request_items`
+--
+ALTER TABLE `sensor_add_request_items`
+  MODIFY `sensor_item_id` int(11) NOT NULL AUTO_INCREMENT;
+
+--
 -- AUTO_INCREMENT for table `users`
 --
 ALTER TABLE `users`
@@ -2178,6 +2260,14 @@ ALTER TABLE `bars_in_district`
   ADD CONSTRAINT `bars_in_district_ibfk_2` FOREIGN KEY (`bar_id`) REFERENCES `bars` (`bar_id`);
 
 --
+-- Constraints for table `bar_delete_requests`
+--
+ALTER TABLE `bar_delete_requests`
+  ADD CONSTRAINT `bar_delete_requests_ibfk_1` FOREIGN KEY (`district_id`) REFERENCES `districts` (`district_id`),
+  ADD CONSTRAINT `bar_delete_requests_ibfk_2` FOREIGN KEY (`owner_email`) REFERENCES `users` (`email`),
+  ADD CONSTRAINT `bar_delete_requests_ibfk_3` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`email`);
+
+--
 -- Constraints for table `bar_ownership_history`
 --
 ALTER TABLE `bar_ownership_history`
@@ -2191,6 +2281,12 @@ ALTER TABLE `bar_requests`
   ADD CONSTRAINT `bar_requests_ibfk_1` FOREIGN KEY (`customer_email`) REFERENCES `users` (`email`),
   ADD CONSTRAINT `bar_requests_ibfk_2` FOREIGN KEY (`district_id`) REFERENCES `districts` (`district_id`),
   ADD CONSTRAINT `bar_requests_ibfk_3` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`email`);
+
+--
+-- Constraints for table `bar_request_sensors`
+--
+ALTER TABLE `bar_request_sensors`
+  ADD CONSTRAINT `bar_request_sensors_ibfk_1` FOREIGN KEY (`request_id`) REFERENCES `bar_requests` (`request_id`);
 
 --
 -- Constraints for table `bar_transfer_requests`
@@ -2208,14 +2304,6 @@ ALTER TABLE `bar_update_requests`
   ADD CONSTRAINT `bar_update_requests_ibfk_1` FOREIGN KEY (`bar_id`) REFERENCES `bars` (`bar_id`),
   ADD CONSTRAINT `bar_update_requests_ibfk_2` FOREIGN KEY (`owner_email`) REFERENCES `users` (`email`),
   ADD CONSTRAINT `bar_update_requests_ibfk_3` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`email`);
-
---
--- Constraints for table `bar_delete_requests`
---
-ALTER TABLE `bar_delete_requests`
-  ADD CONSTRAINT `bar_delete_requests_ibfk_1` FOREIGN KEY (`district_id`) REFERENCES `districts` (`district_id`),
-  ADD CONSTRAINT `bar_delete_requests_ibfk_2` FOREIGN KEY (`owner_email`) REFERENCES `users` (`email`),
-  ADD CONSTRAINT `bar_delete_requests_ibfk_3` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`email`);
 
 --
 -- Constraints for table `camera_readings`
@@ -2295,13 +2383,26 @@ ALTER TABLE `sensors_per_bar`
   ADD CONSTRAINT `sensors_per_bar_ibfk_2` FOREIGN KEY (`bar_id`) REFERENCES `bars` (`bar_id`);
 
 --
+-- Constraints for table `sensor_add_requests`
+--
+ALTER TABLE `sensor_add_requests`
+  ADD CONSTRAINT `sensor_add_requests_ibfk_1` FOREIGN KEY (`bar_id`) REFERENCES `bars` (`bar_id`),
+  ADD CONSTRAINT `sensor_add_requests_ibfk_2` FOREIGN KEY (`owner_email`) REFERENCES `users` (`email`),
+  ADD CONSTRAINT `sensor_add_requests_ibfk_3` FOREIGN KEY (`reviewed_by`) REFERENCES `users` (`email`);
+
+--
+-- Constraints for table `sensor_add_request_items`
+--
+ALTER TABLE `sensor_add_request_items`
+  ADD CONSTRAINT `sensor_add_request_items_ibfk_1` FOREIGN KEY (`sensor_request_id`) REFERENCES `sensor_add_requests` (`sensor_request_id`);
+
+--
 -- Constraints for table `users_access_bar`
 --
 ALTER TABLE `users_access_bar`
   ADD CONSTRAINT `users_access_bar_ibfk_1` FOREIGN KEY (`email`) REFERENCES `users` (`email`),
   ADD CONSTRAINT `users_access_bar_ibfk_2` FOREIGN KEY (`bar_id`) REFERENCES `bars` (`bar_id`);
 COMMIT;
-SET FOREIGN_KEY_CHECKS = 1;
 
 /*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
 /*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
