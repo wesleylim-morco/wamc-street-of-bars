@@ -791,6 +791,7 @@ class CityCouncilView(BaseView):
         body.columnconfigure(0, weight=1)
         body.columnconfigure(1, weight=1)
         body.rowconfigure(1, weight=1)
+        body.rowconfigure(2, weight=0)
 
         # ── Create district form ──
         form_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
@@ -874,7 +875,7 @@ class CityCouncilView(BaseView):
         list_inner = tk.Frame(list_canvas, bg="white")
         list_win = list_canvas.create_window((0, 0), window=list_inner, anchor="nw")
 
-        list_inner.bind("<Configure>", lambda _e: list_canvas.configure(scrollregion=list_canvas.bbox("all")))
+        list_inner.bind("<Configure>", lambda _: list_canvas.configure(scrollregion=list_canvas.bbox("all")))
         list_canvas.bind("<Configure>", lambda e: list_canvas.itemconfig(list_win, width=e.width))
 
         def _on_dist_scroll(e):
@@ -918,6 +919,55 @@ class CityCouncilView(BaseView):
                 tk.Frame(list_inner, bg="#e9d5ff", height=1).pack(fill="x", padx=16)
 
         _load_list()
+
+        # ── Thresholds legend ──
+        thresh_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
+                                    border_width=1, border_color="#e9d5ff")
+        thresh_card.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(16, 0))
+
+        tk.Label(thresh_card, text="Signals & Thresholds", fg="#4c1d95", bg="white",
+                 font=("Helvetica", 12, "bold")).pack(anchor="w", padx=16, pady=(12, 8))
+
+        thresh_row = tk.Frame(thresh_card, bg="white")
+        thresh_row.pack(fill="x", padx=16, pady=(0, 12))
+
+        # occupancy column
+        occ_col = tk.Frame(thresh_row, bg="white")
+        occ_col.pack(side="left", padx=(0, 32))
+        tk.Label(occ_col, text="👥  Occupancy", fg="#2d3748", bg="white",
+                 font=("Helvetica", 10, "bold")).pack(anchor="w", pady=(0, 4))
+        for color, label, rng in [
+            ("#10b981", "Empty",    "0–20%"),
+            ("#34d399", "Quiet",    "20–40%"),
+            ("#fbbf24", "Moderate", "40–60%"),
+            ("#fb923c", "Busy",     "60–80%"),
+            ("#ef4444", "Packed",   "80–100%"),
+        ]:
+            r = tk.Frame(occ_col, bg="white")
+            r.pack(anchor="w", pady=1)
+            dot = tk.Canvas(r, width=10, height=10, bg="white", highlightthickness=0)
+            dot.pack(side="left", padx=(0, 6))
+            dot.create_oval(1, 1, 9, 9, fill=color, outline="")
+            tk.Label(r, text=f"{label}  {rng}", fg="#2d3748", bg="white",
+                     font=("Helvetica", 9)).pack(side="left")
+
+        # AQI column
+        aqi_col = tk.Frame(thresh_row, bg="white")
+        aqi_col.pack(side="left")
+        tk.Label(aqi_col, text="🌿  Air Quality (AQI)", fg="#2d3748", bg="white",
+                 font=("Helvetica", 10, "bold")).pack(anchor="w", pady=(0, 4))
+        for color, label, rng in [
+            ("#38a169", "Good",     "0–50"),
+            ("#d69e2e", "Moderate", "51–100"),
+            ("#e53e3e", "Poor",     "101+"),
+        ]:
+            r = tk.Frame(aqi_col, bg="white")
+            r.pack(anchor="w", pady=1)
+            dot = tk.Canvas(r, width=10, height=10, bg="white", highlightthickness=0)
+            dot.pack(side="left", padx=(0, 6))
+            dot.create_oval(1, 1, 9, 9, fill=color, outline="")
+            tk.Label(r, text=f"{label}  {rng}", fg="#2d3748", bg="white",
+                     font=("Helvetica", 9)).pack(side="left")
 
     # --------------------------------------------------
     # Per-bar management popup (opened from each card)

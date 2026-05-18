@@ -1136,7 +1136,7 @@ INSERT INTO `distance_readings` (`reading_id`, `sensor_id`, `distance_cm`, `occu
 
 DROP TABLE IF EXISTS `districts`;
 CREATE TABLE `districts` (
-  `district_id` int(11) NOT NULL,
+  `district_id` int(11) NOT NULL AUTO_INCREMENT,
   `name` varchar(100) DEFAULT NULL,
   `min_x` int(11) DEFAULT NULL,
   `max_x` int(11) DEFAULT NULL,

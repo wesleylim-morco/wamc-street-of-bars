@@ -594,9 +594,11 @@ class BarModel:
             cursor.execute("SELECT 1 FROM districts WHERE LOWER(name) = LOWER(%s)", (name,))
             if cursor.fetchone():
                 return {"ok": False, "error": f"A district named '{name}' already exists."}
+            cursor.execute("SELECT COALESCE(MAX(district_id), 0) + 1 FROM districts")
+            next_id = cursor.fetchone()[0]
             cursor.execute(
-                "INSERT INTO districts (name, min_x, max_x, min_y, max_y) VALUES (%s, %s, %s, %s, %s)",
-                (name, min_x, max_x, min_y, max_y),
+                "INSERT INTO districts (district_id, name, min_x, max_x, min_y, max_y) VALUES (%s, %s, %s, %s, %s, %s)",
+                (next_id, name, min_x, max_x, min_y, max_y),
             )
             conn.commit()
             return {"ok": True}
