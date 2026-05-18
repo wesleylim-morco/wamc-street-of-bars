@@ -255,6 +255,38 @@ class MiniDistrictMap(tk.Frame):
             if self._canvas_w > 0 and self._canvas_h > 0:
                 self._draw()
 
+    def focus_district(self, min_x: int, min_y: int, max_x: int, max_y: int):
+        if self._canvas_w < 4 or self._canvas_h < 4:
+            return
+        cw, ch = self._canvas_w, self._canvas_h
+        mn_x, mx_x, mn_y, mx_y = self._world_bounds()
+        span_x  = max(mx_x - mn_x, 1)
+        span_y  = max(mx_y - mn_y, 1)
+        pad_x   = cw * 0.08
+        pad_y   = ch * 0.08
+        usable_w = cw - 2 * pad_x
+        usable_h = ch - 2 * pad_y
+
+        # Base screen position of the district centre (at zoom=1, pan=0)
+        cx_w = (min_x + max_x) / 2
+        cy_w = (min_y + max_y) / 2
+        sx_0 = pad_x + ((cx_w - mn_x) / span_x) * usable_w
+        sy_0 = pad_y + ((cy_w - mn_y) / span_y) * usable_h
+
+        # Zoom so the district fills ~72 % of the canvas
+        dist_sw = max(((max_x - min_x) / span_x) * usable_w, 1)
+        dist_sh = max(((max_y - min_y) / span_y) * usable_h, 1)
+        target_zoom = max(0.5, min(0.72 * cw / dist_sw, 0.72 * ch / dist_sh, 8.0))
+
+        # Pan so the district centre lands at screen centre
+        cx_s = cw / 2
+        cy_s = ch / 2
+        self._zoom  = target_zoom
+        self._pan_x = (cx_s - sx_0) * target_zoom
+        self._pan_y = (cy_s - sy_0) * target_zoom
+        self._draw()
+        self._reposition_ctrl()
+
     # ── tooltip ───────────────────────────────────────────────────────────
 
     def _build_tooltip(self, c):
@@ -1388,6 +1420,21 @@ class CityCouncilView(BaseView):
                 row=1, column=0, columnspan=len(_COL_DEFS), sticky="ew", padx=6)
 
             # Data rows
+            def _make_focus(district):
+                def _focus(_=None):
+                    if mini_map is None:
+                        return
+                    try:
+                        mini_map.focus_district(
+                            int(district.get("min_x") or 0),
+                            int(district.get("min_y") or 0),
+                            int(district.get("max_x") or 100),
+                            int(district.get("max_y") or 100),
+                        )
+                    except Exception:
+                        pass
+                return _focus
+
             for ri, d in enumerate(districts):
                 bg_row = "#f9f5ff" if ri % 2 == 0 else "white"
                 vals = [
@@ -1399,11 +1446,25 @@ class CityCouncilView(BaseView):
                 ]
                 base_row = (ri + 1) * 2
                 for ci, val in enumerate(vals):
-                    tk.Label(
-                        table, text=val, fg="#2d3748", bg=bg_row,
-                        font=("Helvetica", 10), anchor="w",
-                    ).grid(row=base_row, column=ci, sticky="ew",
-                           padx=(10 if ci == 0 else 4, 4), pady=(4, 4))
+                    if ci == 1:
+                        # Name cell — clickable, focuses the district on the map
+                        cell = tk.Label(
+                            table, text=val, fg="#7c3aed", bg=bg_row,
+                            font=("Helvetica", 10, "underline"), anchor="w",
+                            cursor="hand2",
+                        )
+                        cell.grid(row=base_row, column=ci, sticky="ew",
+                                  padx=(4, 4), pady=(4, 4))
+                        _fn = _make_focus(d)
+                        cell.bind("<Button-1>", _fn)
+                        cell.bind("<Enter>", lambda _, c=cell: c.config(bg="#ede9fe"))
+                        cell.bind("<Leave>", lambda _, c=cell, bg=bg_row: c.config(bg=bg))
+                    else:
+                        tk.Label(
+                            table, text=val, fg="#2d3748", bg=bg_row,
+                            font=("Helvetica", 10), anchor="w",
+                        ).grid(row=base_row, column=ci, sticky="ew",
+                               padx=(10 if ci == 0 else 4, 4), pady=(4, 4))
                 tk.Frame(table, bg="#e9d5ff", height=1).grid(
                     row=base_row + 1, column=0,
                     columnspan=len(_COL_DEFS), sticky="ew", padx=6)
