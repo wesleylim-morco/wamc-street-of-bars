@@ -45,9 +45,7 @@ class CustomerView(BaseView):
 
         print("Customer Loaded")
 
-        self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
-        self.role_label.config(text=self._t("role", default="Bars"))
-        self.subtitle_label.config(text=self._t("subtitle", default="Live traffic and air quality data to plan your perfect evening"))
+        self._apply_static_translations()
 
         # customers have no messaging
         self.hide_inbox_button()
@@ -67,19 +65,30 @@ class CustomerView(BaseView):
         self.build_scroll_area()
         self.reload_bars()
 
-    def set_language(self, lang: str) -> None:
-        try:
-            self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
-            self.role_label.config(text=self._t("role", default="Bars"))
-            self.subtitle_label.config(
-                text=self._t(
-                    "subtitle",
-                    default="Live traffic and air quality data to plan your perfect evening"
-                )
+    def _apply_static_translations(self) -> None:
+        self.sub_role_label.config(text=self._t("sub_role", default="Discover"))
+        self.role_label.config(text=self._t("role", default="Bars"))
+        self.subtitle_label.config(
+            text=self._t(
+                "subtitle",
+                default="Live traffic and air quality data to plan your perfect evening"
             )
-            self._rebuild_translated_content()
-        except Exception:
-            pass
+        )
+
+    def set_language(self, lang: str) -> None:
+        if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
+            self.welcome_text.config(text=self.controller.get_current_user())
+        if hasattr(self, "map_button") and self.map_button.winfo_exists():
+            self.map_button.configure(
+                text=self.controller.t("common", "crowdedness_map", default="Crowdedness Map")
+            )
+        if hasattr(self, "logout_button") and self.logout_button.winfo_exists():
+            self.logout_button.configure(
+                text=self.controller.t("common", "logout", default="Logout")
+            )
+        self.update_language_buttons()
+        self._apply_static_translations()
+        self._rebuild_translated_content()
 
     def _rebuild_translated_content(self) -> None:
         if not hasattr(self, "content_area"):
@@ -233,6 +242,7 @@ class CustomerView(BaseView):
 
     def on_show(self):
         super().on_show()
+        self._apply_static_translations()
         self._bind_scroll()
 
     def on_hide(self):
