@@ -774,18 +774,12 @@ class CityCouncilView(BaseView):
     # --------------------------------------------------
     def _open_districts_popup(self):
         from compat import scroll_delta
-        root = self.winfo_toplevel()
 
-        popup = ctk.CTkToplevel(root)
+        popup = tk.Toplevel(self.winfo_toplevel())
         popup.title("Manage Districts")
         popup.geometry("820x600")
         popup.resizable(True, True)
-        popup.transient(root)
-
-        root.attributes('-alpha', 1.0)
-        popup.after(100, lambda: (root.attributes('-alpha', 1.0), root.lift(), popup.lift()))
-        popup.after(200, popup.grab_set)
-        popup.protocol("WM_DELETE_WINDOW", lambda: (root.attributes('-alpha', 1.0), popup.destroy()))
+        popup.grab_set()
 
         hdr = tk.Frame(popup, bg="#8b5cf6")
         hdr.pack(fill="x")
@@ -940,37 +934,11 @@ class CityCouncilView(BaseView):
             {},
         )
 
-        root = self.winfo_toplevel()
-
-        popup = ctk.CTkToplevel(root)
+        popup = tk.Toplevel(self.winfo_toplevel())
         popup.title(f"Manage – {bar_name}")
         popup.geometry("500x520")
         popup.resizable(True, True)
-        popup.transient(root)
-
-        # CTkToplevel sets alpha=0 during init on Windows, corrupting the parent's
-        # compositor state. Restore the parent immediately and again after CTk's
-        # own after(0) callbacks fire, then grab input focus.
-        root.attributes('-alpha', 1.0)
-
-        def _fix_parent():
-            try:
-                root.attributes('-alpha', 1.0)
-                root.lift()
-                popup.lift()
-            except Exception:
-                pass
-
-        def _close_popup():
-            try:
-                root.attributes('-alpha', 1.0)
-            except Exception:
-                pass
-            popup.destroy()
-
-        popup.after(100, _fix_parent)
-        popup.after(200, popup.grab_set)
-        popup.protocol("WM_DELETE_WINDOW", _close_popup)
+        popup.grab_set()
 
         # ── header ──
         hdr = tk.Frame(popup, bg="#0891b2")
@@ -987,7 +955,7 @@ class CityCouncilView(BaseView):
             height=28,
             width=76,
             font=("Helvetica", 10),
-            command=_close_popup,
+            command=popup.destroy,
         ).pack(side="right", padx=12, pady=10)
 
         body = tk.Frame(popup, bg="#f0f9ff")
