@@ -916,33 +916,82 @@ class RequestsModel:
             if conn:
                 conn.close()
 
-    def create_update_request(self, owner_email, new_name, new_address, new_capacity, reason):
+    def _ensure_update_sensor_tables(self, cursor):
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bar_update_request_sensors_add (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                update_id INT NOT NULL,
+                sensor_type ENUM('air quality','ldr','distance','camera') NOT NULL,
+                location VARCHAR(50) NOT NULL,
+                FOREIGN KEY (update_id) REFERENCES bar_update_requests(update_id)
+            )
+            """
+        )
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS bar_update_request_sensors_remove (
+                id INT AUTO_INCREMENT PRIMARY KEY,
+                update_id INT NOT NULL,
+                sensor_id INT NOT NULL,
+                FOREIGN KEY (update_id) REFERENCES bar_update_requests(update_id)
+            )
+            """
+        )
+
+    def create_update_request(self, owner_email, bar_id=None, new_name=None, new_address=None,
+                              new_capacity=None, reason=None,
+                              license_type=None, sensors_to_add=None, sensors_to_remove=None):
         conn = None
         cursor = None
 
         try:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
+            self._ensure_update_sensor_tables(cursor)
 
-            cursor.execute(
-                """
-                SELECT bar_id
-                FROM bar_ownership_history
-                WHERE email = %s
-                  AND is_owned = 1
-                  AND end_date IS NULL
-                ORDER BY start_date DESC
-                LIMIT 1
-                """,
-                (owner_email,),
-            )
-            row = cursor.fetchone()
+            if bar_id is not None:
+                # validate owner actually owns this specific bar
+                cursor.execute(
+                    """
+                    SELECT bar_id
+                    FROM bar_ownership_history
+                    WHERE email = %s
+                      AND bar_id = %s
+                      AND is_owned = 1
+                      AND end_date IS NULL
+                    LIMIT 1
+                    """,
+                    (owner_email, bar_id),
+                )
+                row = cursor.fetchone()
+                if not row:
+                    return False, "You don't own this bar"
+            else:
+                cursor.execute(
+                    """
+                    SELECT bar_id
+                    FROM bar_ownership_history
+                    WHERE email = %s
+                      AND is_owned = 1
+                      AND end_date IS NULL
+                    ORDER BY start_date DESC
+                    LIMIT 1
+                    """,
+                    (owner_email,),
+                )
+                row = cursor.fetchone()
+                if not row:
+                    return False, "No owned bar found"
 
-            if not row:
-                return False, "No owned bar found"
-
-            if not new_name and not new_address and new_capacity in (None, ""):
-                return False, "Please provide at least one field to update"
+            has_field_change = any([
+                new_name, new_address,
+                new_capacity not in (None, ""),
+                license_type,
+            ])
+            has_sensor_change = bool(sensors_to_add or sensors_to_remove)
+            if not has_field_change and not has_sensor_change:
+                return False, "No changes detected"
 
             capacity_value = None
             if new_capacity not in (None, ""):
@@ -951,11 +1000,16 @@ class RequestsModel:
                 except ValueError:
                     return False, "Capacity must be a number"
 
+            if not self._column_exists(cursor, "bar_update_requests", "new_license_type"):
+                cursor.execute(
+                    "ALTER TABLE bar_update_requests ADD COLUMN new_license_type VARCHAR(100) DEFAULT NULL"
+                )
+
             cursor.execute(
                 """
                 INSERT INTO bar_update_requests
-                (bar_id, owner_email, new_name, new_address, new_capacity, reason, status, requested_at)
-                VALUES (%s, %s, %s, %s, %s, %s, 'pending', NOW())
+                (bar_id, owner_email, new_name, new_address, new_capacity, new_license_type, reason, status, requested_at)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, 'pending', NOW())
                 """,
                 (
                     row["bar_id"],
@@ -963,15 +1017,37 @@ class RequestsModel:
                     new_name if new_name else None,
                     new_address if new_address else None,
                     capacity_value,
+                    license_type if license_type else None,
                     reason if reason else None,
                 ),
             )
+            update_id = cursor.lastrowid
+
+            for s in (sensors_to_add or []):
+                cursor.execute(
+                    """
+                    INSERT INTO bar_update_request_sensors_add (update_id, sensor_type, location)
+                    VALUES (%s, %s, %s)
+                    """,
+                    (update_id, s["sensor_type"], s["location"]),
+                )
+
+            for sensor_id in (sensors_to_remove or []):
+                cursor.execute(
+                    """
+                    INSERT INTO bar_update_request_sensors_remove (update_id, sensor_id)
+                    VALUES (%s, %s)
+                    """,
+                    (update_id, sensor_id),
+                )
 
             conn.commit()
-            return True, "Update request sent to City Council"
+            return True, "Request sent to City Council"
 
         except Error as e:
             print(f"Database error while creating update request: {e}")
+            if conn:
+                conn.rollback()
             return False, "Failed to create update request"
 
         finally:
@@ -991,8 +1067,11 @@ class RequestsModel:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
+            has_license_col = self._column_exists(cursor, "bar_update_requests", "new_license_type")
+            license_select = ", ur.new_license_type" if has_license_col else ""
+
             cursor.execute(
-                """
+                f"""
                 SELECT
                     ur.update_id,
                     ur.bar_id,
@@ -1005,6 +1084,7 @@ class RequestsModel:
                     ur.reason,
                     ur.status,
                     ur.requested_at
+                    {license_select}
                 FROM bar_update_requests ur
                 JOIN bars b ON ur.bar_id = b.bar_id
                 JOIN users u ON ur.owner_email = u.email
@@ -1066,8 +1146,8 @@ class RequestsModel:
                 """
                 UPDATE bars
                 SET
-                    name = COALESCE(%s, name),
-                    address = COALESCE(%s, address),
+                    name     = COALESCE(%s, name),
+                    address  = COALESCE(%s, address),
                     capacity = COALESCE(%s, capacity)
                 WHERE bar_id = %s
                 """,
@@ -1078,6 +1158,58 @@ class RequestsModel:
                     request_row["bar_id"],
                 ),
             )
+
+            # Apply license type if column exists and value provided
+            if self._column_exists(cursor, "bar_update_requests", "new_license_type"):
+                new_lic = request_row.get("new_license_type")
+                if new_lic:
+                    if self._column_exists(cursor, "bars", "license_type"):
+                        cursor.execute(
+                            "UPDATE bars SET license_type = %s WHERE bar_id = %s",
+                            (new_lic, request_row["bar_id"]),
+                        )
+                    elif self._table_exists(cursor, "bar_ownership_history"):
+                        cursor.execute(
+                            """
+                            UPDATE bar_ownership_history
+                            SET license_id = %s
+                            WHERE bar_id = %s AND is_owned = 1 AND end_date IS NULL
+                            """,
+                            (new_lic, request_row["bar_id"]),
+                        )
+
+            # Deactivate sensors marked for removal
+            cursor.execute(
+                "SHOW TABLES LIKE 'bar_update_request_sensors_remove'"
+            )
+            if cursor.fetchone():
+                cursor.execute(
+                    """
+                    SELECT sensor_id FROM bar_update_request_sensors_remove
+                    WHERE update_id = %s
+                    """,
+                    (update_id,),
+                )
+                for r in cursor.fetchall():
+                    cursor.execute(
+                        "UPDATE sensors SET is_active = 0 WHERE sensor_id = %s",
+                        (r["sensor_id"],),
+                    )
+
+            # Insert new sensors from add list
+            cursor.execute(
+                "SHOW TABLES LIKE 'bar_update_request_sensors_add'"
+            )
+            if cursor.fetchone():
+                cursor.execute(
+                    """
+                    SELECT sensor_type, location FROM bar_update_request_sensors_add
+                    WHERE update_id = %s
+                    """,
+                    (update_id,),
+                )
+                for s in cursor.fetchall():
+                    self._insert_active_sensors(cursor, request_row["bar_id"], [s])
 
             cursor.execute(
                 """
@@ -1381,15 +1513,29 @@ class RequestsModel:
             )
             sensor_ids = [row["sensor_id"] for row in cursor.fetchall()]
 
-            for table_name in (
-                "aqi_readings",
-                "camera_readings",
-                "distance_readings",
-                "ldr_readings",
-            ):
-                self._delete_rows_by_ids(cursor, table_name, "sensor_id", sensor_ids)
-
             self._delete_rows_by_ids(cursor, "sensors_per_bar", "sensor_id", sensor_ids)
+
+            if sensor_ids:
+                placeholders = ", ".join(["%s"] * len(sensor_ids))
+                if self._column_exists(cursor, "sensors", "assigned_until"):
+                    cursor.execute(
+                        f"""
+                        UPDATE sensors
+                        SET bar_id = NULL,
+                            assigned_until = COALESCE(assigned_until, NOW())
+                        WHERE sensor_id IN ({placeholders})
+                        """,
+                        tuple(sensor_ids),
+                    )
+                else:
+                    cursor.execute(
+                        f"""
+                        UPDATE sensors
+                        SET bar_id = NULL
+                        WHERE sensor_id IN ({placeholders})
+                        """,
+                        tuple(sensor_ids),
+                    )
 
             cursor.execute(
                 """
@@ -1423,7 +1569,6 @@ class RequestsModel:
             cursor.execute("DELETE FROM bar_update_requests WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bar_ownership_history WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM sensors_per_bar WHERE bar_id = %s", (bar_id,))
-            cursor.execute("DELETE FROM sensors WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bars WHERE bar_id = %s", (bar_id,))
 
             if cursor.rowcount == 0:

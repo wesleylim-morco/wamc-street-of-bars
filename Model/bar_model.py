@@ -227,43 +227,43 @@ class BarModel:
             conn = Database.get_connection()
             cursor = conn.cursor(dictionary=True)
 
-            # 1. LDR (Light) Reading
+            # Shared sensor pool: every bar reads from the latest active sensor
+            # reading of each type, regardless of which bar originally owns it.
             cursor.execute("""
                 SELECT lr.adc_value
                 FROM ldr_readings lr
                 JOIN sensors s ON lr.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND s.sensor_type = 'ldr'
+                WHERE s.sensor_type = 'ldr'
+                  AND s.is_active = 1
                 ORDER BY lr.timestamp DESC LIMIT 1
-            """, (bar_id,))
+            """)
             ldr_row = cursor.fetchone()
 
-            # 2. AQI (Air) Reading
             cursor.execute("""
                 SELECT aq.adc_value
                 FROM aqi_readings aq
                 JOIN sensors s ON aq.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND s.sensor_type IN ('air quality', 'air_quality')
+                WHERE s.sensor_type IN ('air quality', 'air_quality')
+                  AND s.is_active = 1
                 ORDER BY aq.timestamp DESC LIMIT 1
-            """, (bar_id,))
+            """)
             air_row = cursor.fetchone()
 
-            # 3. Distance/Occupancy Reading
             cursor.execute("""
                 SELECT dr.distance_cm, dr.occupancy FROM distance_readings dr
                 JOIN sensors s ON dr.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s AND s.sensor_type = 'distance'
+                WHERE s.sensor_type = 'distance'
+                  AND s.is_active = 1
                 ORDER BY dr.timestamp DESC LIMIT 1
-            """, (bar_id,))
+            """)
             dist_row = cursor.fetchone()
 
-            # 4. Camera Reading — fetch image_blob and the camera sensor stream URL
             cursor.execute("""
                 SELECT cr.image_blob, s.stream_url
                 FROM sensors s
                 LEFT JOIN camera_readings cr ON cr.sensor_id = s.sensor_id
-                WHERE s.bar_id = %s
-                    AND s.sensor_type = 'camera'
-                    AND s.is_active = 1
+                WHERE s.sensor_type = 'camera'
+                  AND s.is_active = 1
                 ORDER BY
                     CASE
                         WHEN s.stream_url IS NOT NULL AND s.stream_url <> '' THEN 0
@@ -271,7 +271,7 @@ class BarModel:
                     END,
                     cr.timestamp DESC
                 LIMIT 1
-            """, (bar_id,))
+            """)
             cam_row = cursor.fetchone()
 
             # Calculations
@@ -336,16 +336,15 @@ class BarModel:
                     ) AS occupancy_pct
                 FROM bars b
                 JOIN districts d ON b.district_id = d.district_id
-                LEFT JOIN sensors s ON s.bar_id = b.bar_id AND s.sensor_type = 'distance'
                 LEFT JOIN (
-                    SELECT sensor_id, occupancy
-                    FROM distance_readings
-                    WHERE (sensor_id, timestamp) IN (
-                        SELECT sensor_id, MAX(timestamp)
-                        FROM distance_readings
-                        GROUP BY sensor_id
-                    )
-                ) dr ON dr.sensor_id = s.sensor_id
+                    SELECT dr.occupancy
+                    FROM distance_readings dr
+                    JOIN sensors s ON s.sensor_id = dr.sensor_id
+                    WHERE s.sensor_type = 'distance'
+                      AND s.is_active = 1
+                    ORDER BY dr.timestamp DESC
+                    LIMIT 1
+                ) dr ON 1 = 1
                 ORDER BY b.name
             """
             cursor.execute(query)
@@ -400,6 +399,29 @@ class BarModel:
             return cursor.fetchall()
         except Error as e:
             print(f"Error retrieving bars for owner: {e}")
+            return []
+        finally:
+            self._close(conn, cursor)
+
+    def get_sensors_by_bar(self, bar_id: int) -> list[dict]:
+        """Get active sensors for a specific bar."""
+        conn = None
+        cursor = None
+        try:
+            conn = Database.get_connection()
+            cursor = conn.cursor(dictionary=True)
+            cursor.execute(
+                """
+                SELECT sensor_id, sensor_type, location
+                FROM sensors
+                WHERE bar_id = %s AND is_active = 1
+                ORDER BY sensor_type, location
+                """,
+                (bar_id,),
+            )
+            return cursor.fetchall()
+        except Error as e:
+            print(f"Error retrieving sensors for bar: {e}")
             return []
         finally:
             self._close(conn, cursor)

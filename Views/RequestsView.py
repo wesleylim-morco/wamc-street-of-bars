@@ -8,7 +8,7 @@ from compat import bind_request_mousewheel, request_scroll_delta
 SENSOR_TYPES = ["distance", "camera", "air quality", "ldr"]
 
 
-class RequestsView(tk.Toplevel):
+class RequestsView(ctk.CTkToplevel):
     @classmethod
     def city_council(cls, parent, controller):
         return cls(parent, controller, mode="city_council")
@@ -199,9 +199,11 @@ class RequestsView(tk.Toplevel):
 
     def _build_bar_owner_requests_popup(self):
         self.title("Requests")
-        self.geometry("560x540")
-        self.configure(bg="#f0f4f8")
-        self.resizable(False, False)
+        self.geometry("600x700")
+        self.configure(fg_color="#f0f4f8")
+        self.resizable(False, True)
+        self.transient(self.master)
+        self.grab_set()
 
         tk.Label(
             self,
@@ -222,14 +224,6 @@ class RequestsView(tk.Toplevel):
         button_row = tk.Frame(self, bg="#f0f4f8")
         button_row.pack(fill="x", padx=20, pady=(0, 12))
 
-        self.owner_request_content_frame = tk.Frame(self, bg="#f0f4f8")
-        self.owner_request_content_frame.pack(
-            fill="both",
-            expand=True,
-            padx=20,
-            pady=(0, 20),
-        )
-
         ctk.CTkButton(
             button_row,
             text="Transfer Bar",
@@ -240,29 +234,41 @@ class RequestsView(tk.Toplevel):
 
         ctk.CTkButton(
             button_row,
-            text="Modify Bar Data",
+            text="Modify Bar",
             command=self.show_owner_update_form,
             width=120,
             height=36,
         ).pack(side="left", padx=(0, 10))
 
-        ctk.CTkButton(
-            button_row,
-            text="Add Sensors",
-            command=self.show_owner_sensor_form,
-            width=120,
-            height=36,
-        ).pack(side="left", padx=(0, 10))
+        # ── Scrollable content area ──
+        canvas = tk.Canvas(self, bg="#f0f4f8", highlightthickness=0)
+        scrollbar = tk.Scrollbar(self, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
 
-        ctk.CTkButton(
-            button_row,
-            text="Delete Bar",
-            command=self.show_owner_delete_form,
-            fg_color="#e53e3e",
-            hover_color="#c53030",
-            width=120,
-            height=36,
-        ).pack(side="left")
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+
+        self.owner_request_content_frame = tk.Frame(canvas, bg="#f0f4f8")
+        content_window = canvas.create_window((0, 0), window=self.owner_request_content_frame, anchor="nw")
+
+        def on_frame_configure(e):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def on_canvas_configure(e):
+            canvas.itemconfig(content_window, width=e.width)
+
+        def on_mousewheel(e):
+            try:
+                canvas.yview_scroll(-1 if e.delta > 0 else 1, "units")
+            except tk.TclError:
+                canvas.unbind_all("<MouseWheel>")
+
+        canvas.bind_all("<MouseWheel>", on_mousewheel)
+        self.protocol("WM_DELETE_WINDOW", lambda: [canvas.unbind_all("<MouseWheel>"), self.destroy()])
+
+        self.owner_request_content_frame.bind("<Configure>", on_frame_configure)
+        canvas.bind("<Configure>", on_canvas_configure)
+        canvas.bind_all("<MouseWheel>", on_mousewheel)
 
         self.show_owner_transfer_form()
 
@@ -306,98 +312,260 @@ class RequestsView(tk.Toplevel):
             height=36,
         ).pack(pady=(0, 10))
 
-    def show_owner_update_form(self):
+    def show_owner_update_form(self, selected_bar_id=None):
         self._clear_owner_request_content()
 
-        tk.Label(
-            self.owner_request_content_frame,
-            text="Modify Bar Data",
-            font=("Helvetica", 13, "bold"),
-            bg="#f0f4f8",
-            fg="#2d3748",
-        ).pack(anchor="w", pady=(0, 8))
+        BG = "#f0f4f8"
 
-        tk.Label(
-            self.owner_request_content_frame,
-            text="Fill in only the fields you want to change.",
-            font=("Helvetica", 10),
-            bg="#f0f4f8",
-            fg="#4a5568",
-        ).pack(anchor="w", pady=(0, 10))
+        # ── Bar selector (if owner has multiple bars) ──
+        owned_bars = self.controller.get_owned_bars()
+        if not owned_bars:
+            tk.Label(
+                self.owner_request_content_frame,
+                text="No bar found for your account.",
+                font=("Helvetica", 11),
+                bg=BG,
+                fg="#e53e3e",
+            ).pack(anchor="w")
+            return
 
-        self.owner_update_name_entry = ctk.CTkEntry(
-            self.owner_request_content_frame,
-            width=440,
-            placeholder_text="New bar name",
+        if len(owned_bars) > 1:
+            tk.Label(self.owner_request_content_frame, text="Select Bar",
+                     font=("Helvetica", 10), bg=BG, fg="#4a5568",
+                     ).pack(anchor="w", pady=(0, 4))
+
+            bar_names = [b["name"] for b in owned_bars]
+            self._owned_bars = owned_bars
+
+            # pick previously selected or default to first
+            default_name = next(
+                (b["name"] for b in owned_bars if b["bar_id"] == selected_bar_id),
+                bar_names[0]
+            )
+            self._selected_bar_var = tk.StringVar(value=default_name)
+
+            def on_bar_change(choice):
+                bar = next((b for b in owned_bars if b["name"] == choice), None)
+                if bar:
+                    self.show_owner_update_form(selected_bar_id=bar["bar_id"])
+
+            ctk.CTkComboBox(
+                self.owner_request_content_frame,
+                values=bar_names,
+                variable=self._selected_bar_var,
+                width=440,
+                command=on_bar_change,
+            ).pack(pady=(0, 12))
+
+            chosen_bar_id = next(
+                (b["bar_id"] for b in owned_bars if b["name"] == default_name),
+                owned_bars[0]["bar_id"]
+            )
+        else:
+            chosen_bar_id = owned_bars[0]["bar_id"]
+
+        # ── load current bar data ──
+        info = self.controller.get_bar_info_for_owner(bar_id=chosen_bar_id)
+        if not info:
+            tk.Label(
+                self.owner_request_content_frame,
+                text="No bar found for your account.",
+                font=("Helvetica", 11),
+                bg=BG,
+                fg="#e53e3e",
+            ).pack(anchor="w")
+            return
+
+        bar = info["bar"]
+        existing_sensors = info["sensors"]
+
+        self._selected_bar_id = chosen_bar_id
+        self._sensors_to_remove = set()
+        self._sensors_to_add    = []
+        self._sensor_row_widgets = {}
+        self._new_sensor_rows   = []
+
+        # ── Bar info section ──
+        tk.Label(self.owner_request_content_frame, text="Bar information",
+                 font=("Helvetica", 12, "bold"), bg=BG, fg="#2d3748",
+                 ).pack(anchor="w", pady=(0, 6))
+
+        grid = tk.Frame(self.owner_request_content_frame, bg=BG)
+        grid.pack(fill="x", pady=(0, 10))
+        grid.columnconfigure(0, weight=1)
+        grid.columnconfigure(1, weight=1)
+
+        tk.Label(grid, text="Bar name", font=("Helvetica", 10), bg=BG, fg="#4a5568"
+                 ).grid(row=0, column=0, columnspan=2, sticky="w")
+        self.owner_update_name_entry = ctk.CTkEntry(grid, width=440, height=32)
+        self.owner_update_name_entry.insert(0, bar.get("name", ""))
+        self.owner_update_name_entry.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(2, 8))
+
+        tk.Label(grid, text="Address", font=("Helvetica", 10), bg=BG, fg="#4a5568"
+                 ).grid(row=2, column=0, columnspan=2, sticky="w")
+        self.owner_update_address_entry = ctk.CTkEntry(grid, width=440, height=32)
+        self.owner_update_address_entry.insert(0, bar.get("address", ""))
+        self.owner_update_address_entry.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(2, 8))
+
+        tk.Label(grid, text="District  🔒", font=("Helvetica", 10), bg=BG, fg="#a0aec0"
+                 ).grid(row=4, column=0, sticky="w", padx=(0, 6))
+        tk.Label(grid, text="Capacity (guests)", font=("Helvetica", 10), bg=BG, fg="#4a5568"
+                 ).grid(row=4, column=1, sticky="w")
+
+        district_lbl = tk.Label(grid, text=bar.get("district", "—"),
+                                font=("Helvetica", 11), bg="#e2e8f0", fg="#718096",
+                                relief="flat", padx=8, pady=4)
+        district_lbl.grid(row=5, column=0, sticky="ew", padx=(0, 6), pady=(2, 8))
+
+        self.owner_update_capacity_entry = ctk.CTkEntry(grid, height=32)
+        self.owner_update_capacity_entry.insert(0, str(bar.get("capacity", "")))
+        self.owner_update_capacity_entry.grid(row=5, column=1, sticky="ew", pady=(2, 8))
+
+        tk.Label(grid, text="License type", font=("Helvetica", 10), bg=BG, fg="#4a5568"
+                 ).grid(row=6, column=0, columnspan=2, sticky="w")
+        LICENSE_TYPES = ["Alcohol", "Music", "Outdoor Seating", "Late Night", "VIP Service"]
+        self.owner_update_license_box = ctk.CTkComboBox(grid, values=LICENSE_TYPES, width=440, height=32)
+        current_license = bar.get("license_type") or bar.get("license_id") or LICENSE_TYPES[0]
+        self.owner_update_license_box.set(
+            current_license if current_license in LICENSE_TYPES else LICENSE_TYPES[0]
         )
-        self.owner_update_name_entry.pack(pady=(0, 10))
+        self.owner_update_license_box.grid(row=7, column=0, columnspan=2, sticky="ew", pady=(2, 8))
 
-        self.owner_update_address_entry = ctk.CTkEntry(
-            self.owner_request_content_frame,
-            width=440,
-            placeholder_text="New bar address",
-        )
-        self.owner_update_address_entry.pack(pady=(0, 10))
+        tk.Frame(self.owner_request_content_frame, bg="#e2e8f0", height=1
+                 ).pack(fill="x", pady=(0, 10))
 
-        self.owner_update_capacity_entry = ctk.CTkEntry(
-            self.owner_request_content_frame,
-            width=440,
-            placeholder_text="New capacity",
-        )
-        self.owner_update_capacity_entry.pack(pady=(0, 10))
+        # ── Sensors section ──
+        tk.Label(self.owner_request_content_frame, text="Sensors",
+                 font=("Helvetica", 12, "bold"), bg=BG, fg="#2d3748",
+                 ).pack(anchor="w", pady=(0, 6))
 
+        self._sensors_frame = tk.Frame(self.owner_request_content_frame, bg=BG)
+        self._sensors_frame.pack(fill="x", pady=(0, 6))
+
+        SENSOR_COLORS = {
+            "camera":      ("#E6F1FB", "#0C447C"),
+            "ldr":         ("#FAEEDA", "#633806"),
+            "air quality": ("#EAF3DE", "#27500A"),
+            "distance":    ("#EEEDFE", "#3C3489"),
+        }
+
+        for s in existing_sensors:
+            self._add_existing_sensor_row(s, SENSOR_COLORS, BG)
+
+        add_row = tk.Frame(self.owner_request_content_frame, bg=BG)
+        add_row.pack(fill="x", pady=(4, 0))
+
+        new_type_box = ctk.CTkComboBox(add_row, values=SENSOR_TYPES, width=135, height=30)
+        new_type_box.set(SENSOR_TYPES[0])
+        new_type_box.pack(side="left", padx=(0, 8))
+
+        new_loc_entry = ctk.CTkEntry(add_row, width=210, height=30, placeholder_text="Location")
+        new_loc_entry.pack(side="left", padx=(0, 8))
+
+        ctk.CTkButton(
+            add_row, text="+ Add", width=80, height=30,
+            fg_color="#4da6ff", hover_color="#3d96ef",
+            command=lambda: self._add_new_sensor_row(
+                new_type_box.get(), new_loc_entry.get(), SENSOR_COLORS, BG, new_loc_entry
+            ),
+        ).pack(side="left")
+
+        tk.Frame(self.owner_request_content_frame, bg="#e2e8f0", height=1
+                 ).pack(fill="x", pady=(10, 8))
+
+        # ── Reason ──
+        tk.Label(self.owner_request_content_frame, text="Reason (optional)",
+                 font=("Helvetica", 10), bg=BG, fg="#4a5568",
+                 ).pack(anchor="w")
         self.owner_update_reason_entry = ctk.CTkEntry(
-            self.owner_request_content_frame,
-            width=440,
-            placeholder_text="Reason for change (optional)",
+            self.owner_request_content_frame, width=440, height=32,
+            placeholder_text="Explain your changes",
         )
-        self.owner_update_reason_entry.pack(pady=(0, 16))
+        self.owner_update_reason_entry.pack(pady=(4, 12))
 
         ctk.CTkButton(
             self.owner_request_content_frame,
-            text="Send Update Request",
+            text="Send Request to City Council",
             command=self.submit_owner_update_request,
-            width=180,
-            height=36,
+            fg_color="#4da6ff", hover_color="#3d96ef",
+            width=240, height=36,
         ).pack(pady=(0, 10))
 
-    def show_owner_sensor_form(self):
-        self._clear_owner_request_content()
+    def _add_existing_sensor_row(self, sensor, colors, bg):
+        sid = sensor["sensor_id"]
+        stype = (sensor.get("sensor_type") or "").lower()
+        sloc = sensor.get("location", "")
+        tag_bg, tag_fg = colors.get(stype, ("#f0f4f8", "#4a5568"))
 
-        tk.Label(
-            self.owner_request_content_frame,
-            text="Add Sensors",
-            font=("Helvetica", 13, "bold"),
-            bg="#f0f4f8",
-            fg="#2d3748",
-        ).pack(anchor="w", pady=(0, 8))
+        row = tk.Frame(self._sensors_frame, bg="white", bd=0,
+                       highlightbackground="#e2e8f0", highlightthickness=1)
+        row.pack(fill="x", pady=(0, 6))
+        self._sensor_row_widgets[sid] = row
 
-        self.owner_sensor_rows = []
-        self.owner_sensors_frame = tk.Frame(self.owner_request_content_frame, bg="#f0f4f8")
-        self.owner_sensors_frame.pack(fill="x", pady=(0, 10))
-        self._add_sensor_row(self.owner_sensors_frame, self.owner_sensor_rows)
+        tk.Label(row, text=stype.title(), bg=tag_bg, fg=tag_fg,
+                 font=("Helvetica", 10, "bold"), padx=8, pady=3,
+                 ).pack(side="left", padx=(8, 8), pady=6)
+        tk.Label(row, text=sloc, bg="white", fg="#2d3748",
+                 font=("Helvetica", 11)).pack(side="left")
 
-        action_row = tk.Frame(self.owner_request_content_frame, bg="#f0f4f8")
-        action_row.pack(fill="x", pady=(0, 16))
+        def mark_remove(s=sensor, r=row):
+            if s["sensor_id"] in self._sensors_to_remove:
+                return
+            self._sensors_to_remove.add(s["sensor_id"])
+            r.configure(bg="#FCEBEB", highlightbackground="#F7C1C1")
+            for w in r.winfo_children():
+                w.configure(bg="#FCEBEB")
+            tk.Label(r, text="Pending removal", bg="#F7C1C1", fg="#791F1F",
+                     font=("Helvetica", 10), padx=6, pady=2,
+                     ).pack(side="right", padx=(0, 4))
+            undo_btn = tk.Label(r, text="Undo", bg="#FCEBEB", fg="#185FA5",
+                                font=("Helvetica", 10), cursor="hand2")
+            undo_btn.pack(side="right", padx=(0, 4))
+            undo_btn.bind("<Button-1>", lambda e, sid=s["sensor_id"], row=r: self._undo_remove(sid, row))
 
-        ctk.CTkButton(
-            action_row,
-            text="Add Sensor",
-            command=lambda: self._add_sensor_row(
-                self.owner_sensors_frame,
-                self.owner_sensor_rows,
-            ),
-            width=130,
-            height=34,
-        ).pack(side="left", padx=(0, 10))
+        trash = tk.Label(row, text="🗑", bg="white", fg="#718096",
+                         font=("Helvetica", 13), cursor="hand2", padx=8)
+        trash.pack(side="right", pady=4)
+        trash.bind("<Button-1>", lambda e: mark_remove())
 
-        ctk.CTkButton(
-            action_row,
-            text="Send Sensor Request",
-            command=self.submit_owner_sensor_request,
-            width=180,
-            height=34,
-        ).pack(side="left")
+    def _undo_remove(self, sensor_id, row):
+        self._sensors_to_remove.discard(sensor_id)
+        self.show_owner_update_form(selected_bar_id=self._selected_bar_id)
+
+    def _add_new_sensor_row(self, stype, location, colors, bg, loc_entry):
+        stype = stype.strip().lower()
+        location = location.strip()
+        if not location:
+            return
+        self._sensors_to_add.append({"sensor_type": stype, "location": location})
+        tag_bg, tag_fg = colors.get(stype, ("#f0f4f8", "#4a5568"))
+
+        row = tk.Frame(self._sensors_frame, bg="#EAF3DE", bd=0,
+                       highlightbackground="#C0DD97", highlightthickness=1)
+        row.pack(fill="x", pady=(0, 6))
+
+        tk.Label(row, text=stype.title(), bg=tag_bg, fg=tag_fg,
+                 font=("Helvetica", 10, "bold"), padx=8, pady=3,
+                 ).pack(side="left", padx=(8, 8), pady=6)
+        tk.Label(row, text=location, bg="#EAF3DE", fg="#2d3748",
+                 font=("Helvetica", 11)).pack(side="left")
+        tk.Label(row, text="Pending addition", bg="#C0DD97", fg="#27500A",
+                 font=("Helvetica", 10), padx=6, pady=2,
+                 ).pack(side="right", padx=(0, 4))
+
+        idx = len(self._sensors_to_add) - 1
+
+        def undo_add(i=idx):
+            if i < len(self._sensors_to_add):
+                self._sensors_to_add.pop(i)
+            row.destroy()
+
+        undo_lbl = tk.Label(row, text="Undo", bg="#EAF3DE", fg="#185FA5",
+                            font=("Helvetica", 10), cursor="hand2", padx=4)
+        undo_lbl.pack(side="right")
+        undo_lbl.bind("<Button-1>", lambda e: undo_add())
+
+        loc_entry.delete(0, "end")
 
     def show_owner_delete_form(self):
         self._clear_owner_request_content()
@@ -561,10 +729,14 @@ class RequestsView(tk.Toplevel):
 
     def submit_owner_update_request(self):
         success, message = self.controller.submit_update_request(
+            self._selected_bar_id,
             self.owner_update_name_entry.get().strip(),
             self.owner_update_address_entry.get().strip(),
             self.owner_update_capacity_entry.get().strip(),
             self.owner_update_reason_entry.get().strip(),
+            license_type=self.owner_update_license_box.get().strip(),
+            sensors_to_add=list(self._sensors_to_add),
+            sensors_to_remove=list(self._sensors_to_remove),
         )
 
         if success:
@@ -967,6 +1139,15 @@ class RequestsView(tk.Toplevel):
             bg="white",
             font=("Helvetica", 11),
         ).pack(anchor="w", padx=20, pady=(0, 4))
+
+        if request.get("new_license_type"):
+            tk.Label(
+                card,
+                text=f"New License Type: {request['new_license_type']}",
+                fg="#4a5568",
+                bg="white",
+                font=("Helvetica", 11),
+            ).pack(anchor="w", padx=20, pady=(0, 4))
 
         tk.Label(
             card,

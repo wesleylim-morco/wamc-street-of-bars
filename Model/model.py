@@ -185,20 +185,19 @@ class Model:
             reviewed_by
         )
 
-    def create_update_request(
-        self,
-        owner_email,
-        new_name,
-        new_address,
-        new_capacity,
-        reason
-    ):
+    def create_update_request(self, owner_email, bar_id=None, new_name=None, new_address=None,
+                            new_capacity=None, reason=None,
+                            license_type=None, sensors_to_add=None, sensors_to_remove=None):
         return self.requests_model.create_update_request(
-            owner_email,
-            new_name,
-            new_address,
-            new_capacity,
-            reason
+            owner_email=owner_email,
+            bar_id=bar_id,
+            new_name=new_name,
+            new_address=new_address,
+            new_capacity=new_capacity,
+            reason=reason,
+            license_type=license_type,
+            sensors_to_add=sensors_to_add or [],
+            sensors_to_remove=sensors_to_remove or [],
         )
 
     def get_pending_update_requests(self, council_email):
@@ -254,15 +253,20 @@ class Model:
             reviewed_by
         )
 
-    def reject_sensor_add_request(
-        self,
-        sensor_request_id,
-        reviewed_by
-    ):
-        return self.requests_model.reject_sensor_add_request(
-            sensor_request_id,
-            reviewed_by
-        )
+    def reject_sensor_add_request(self, sensor_request_id, reviewed_by):
+        return self.requests_model.reject_sensor_add_request(sensor_request_id, reviewed_by)
+
+    def get_report_rows(self, district: str, days: int):
+        return self.bar_model.get_report_rows(district, days)
+
+    def get_sensors_by_bar(self, bar_id: int):
+        return self.bar_model.get_sensors_by_bar(bar_id)
+
+    def get_all_sensors(self):
+        return self.bar_model.get_all_sensors()
+
+    def get_bar_sensor_data(self, bar_id):
+        return self.bar_model.get_bar_sensor_data(bar_id)
 
     def get_police_transfer_choices(self, officer_email):
         return self.requests_model.get_police_transfer_choices(officer_email)
