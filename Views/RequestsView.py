@@ -250,16 +250,6 @@ class RequestsView(ctk.CTkToplevel):
             height=36,
         ).pack(side="left", padx=(0, 10))
 
-        ctk.CTkButton(
-            button_row,
-            text="Delete Bar",
-            command=self.show_owner_delete_form,
-            fg_color="#e53e3e",
-            hover_color="#c53030",
-            width=120,
-            height=36,
-        ).pack(side="left")
-
         # ── Scrollable content area ──
         canvas = tk.Canvas(self, bg="#f0f4f8", highlightthickness=0)
         scrollbar = tk.Scrollbar(self, orient="vertical", command=canvas.yview)
@@ -801,7 +791,6 @@ class RequestsView(ctk.CTkToplevel):
         update_requests = self.controller.get_pending_update_requests()
         delete_requests = self.controller.get_pending_delete_requests()
         sensor_requests = self.controller.get_pending_sensor_add_requests()
-        officer_requests = self.controller.get_pending_officer_account_requests()
 
         total_count = (
             len(bar_requests)
@@ -809,7 +798,6 @@ class RequestsView(ctk.CTkToplevel):
             + len(update_requests)
             + len(delete_requests)
             + len(sensor_requests)
-            + len(officer_requests)
         )
         self.requests_count_label.config(
             text=self._t(
@@ -824,7 +812,6 @@ class RequestsView(ctk.CTkToplevel):
             and not update_requests
             and not delete_requests
             and not sensor_requests
-            and not officer_requests
         ):
             tk.Label(
                 self.requests_cards_container,
@@ -895,18 +882,6 @@ class RequestsView(ctk.CTkToplevel):
 
             for request in sensor_requests:
                 self.build_sensor_request_card(request)
-
-        if officer_requests:
-            tk.Label(
-                self.requests_cards_container,
-                text="Officer Account Requests",
-                fg="#2d3748",
-                bg="#f7fafc",
-                font=("Helvetica", 14, "bold"),
-            ).pack(anchor="w", pady=(16, 10))
-
-            for request in officer_requests:
-                self.build_officer_account_request_card(request)
 
         self._bind_request_scroll()
 
@@ -1452,102 +1427,3 @@ class RequestsView(ctk.CTkToplevel):
             self.load_requests()
         else:
             messagebox.showerror(self._t("error", default="Error"), message)
-    def build_officer_account_request_card(self, request):
-            card = ctk.CTkFrame(
-                self.requests_cards_container,
-                fg_color="white",
-                corner_radius=14,
-                border_width=1,
-                border_color="#e2e8f0",
-            )
-            card.pack(fill="x", pady=(0, 12))
-
-            top_row = tk.Frame(card, bg="white")
-            top_row.pack(fill="x", padx=20, pady=(16, 8))
-
-            tk.Label(
-                top_row,
-                text=request["new_username"],
-                fg="#2d3748",
-                bg="white",
-                font=("Helvetica", 14, "bold"),
-            ).pack(side="left")
-
-            tk.Label(
-                top_row,
-                text="Officer Account Pending",
-                fg="#975a16",
-                bg="#fefcbf",
-                font=("Helvetica", 10),
-                padx=8,
-                pady=3,
-            ).pack(side="right")
-
-            tk.Label(
-                card,
-                text=f"New Officer Email: {request['new_email']}",
-                fg="#4a5568",
-                bg="white",
-                font=("Helvetica", 11),
-            ).pack(anchor="w", padx=20, pady=(0, 4))
-
-            tk.Label(
-                card,
-                text=f"Target District: {request['district_name']}",
-                fg="#4a5568",
-                bg="white",
-                font=("Helvetica", 11),
-            ).pack(anchor="w", padx=20, pady=(0, 4))
-
-            tk.Label(
-                card,
-                text=f"Requested By: {request['requester_name']} ({request['requester_email']})",
-                fg="#4a5568",
-                bg="white",
-                font=("Helvetica", 11),
-            ).pack(anchor="w", padx=20, pady=(0, 4))
-
-            tk.Label(
-                card,
-                text=f"Requested At: {request['requested_at']}",
-                fg="#4a5568",
-                bg="white",
-                font=("Helvetica", 11),
-            ).pack(anchor="w", padx=20, pady=(0, 10))
-
-            button_row = tk.Frame(card, bg="white")
-            button_row.pack(fill="x", padx=20, pady=(0, 16))
-
-            ctk.CTkButton(
-                button_row,
-                text="Approve",
-                fg_color="#38a169",
-                hover_color="#2f855a",
-                width=120,
-                command=lambda r=request["request_id"]: self.approve_officer_account_request(r),
-            ).pack(side="left", padx=(0, 10))
-
-            ctk.CTkButton(
-                button_row,
-                text="Reject",
-                fg_color="#e53e3e",
-                hover_color="#c53030",
-                width=120,
-                command=lambda r=request["request_id"]: self.reject_officer_account_request(r),
-            ).pack(side="left")
-
-        def approve_officer_account_request(self, request_id):
-            result = self.controller.approve_officer_account_request(request_id)
-            if result.get("ok"):
-                messagebox.showinfo("Success", result.get("message", "Officer account created."))
-                self.load_requests()
-            else:
-                messagebox.showerror("Error", result.get("error", "Could not approve request."))
-
-        def reject_officer_account_request(self, request_id):
-            result = self.controller.reject_officer_account_request(request_id)
-            if result.get("ok"):
-                messagebox.showinfo("Success", result.get("message", "Request rejected."))
-                self.load_requests()
-            else:
-                messagebox.showerror("Error", result.get("error", "Could not reject request."))
