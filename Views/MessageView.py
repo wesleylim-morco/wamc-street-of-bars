@@ -1,6 +1,7 @@
 import tkinter as tk
 import customtkinter as ctk
 from tkinter import messagebox
+from compat import CURSOR_HAND
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
@@ -261,7 +262,7 @@ class MessageView(tk.Frame):
 
         bg = "#E6F1FB" if is_selected else "white"
 
-        row = tk.Frame(self._msg_list_frame, bg=bg, cursor="hand2")
+        row = tk.Frame(self._msg_list_frame, bg=bg, cursor=CURSOR_HAND)
         row.pack(fill="x")
 
         # Unread indicator bar
@@ -293,7 +294,7 @@ class MessageView(tk.Frame):
             fg="#a0aec0",
             bg=bg,
             font=("Helvetica", 10),
-            cursor="hand2"
+            cursor=CURSOR_HAND
         )
         delete_btn.pack(side="right", padx=(4, 0))
         delete_btn.bind("<Button-1>", lambda e, m=msg: self._confirm_delete(m))

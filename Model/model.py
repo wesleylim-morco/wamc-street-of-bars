@@ -52,6 +52,12 @@ class Model:
     def get_all_districts(self):
         return self.bar_model.get_all_districts()
 
+    def get_districts_detailed(self):
+        return self.bar_model.get_districts_detailed()
+
+    def create_district(self, name: str, min_x: int, max_x: int, min_y: int, max_y: int) -> dict:
+        return self.bar_model.create_district(name, min_x, max_x, min_y, max_y)
+
     def get_district_id_by_name(self, district_name: str):
         return self.bar_model.get_district_id_by_name(district_name)
 
@@ -261,3 +267,12 @@ class Model:
 
     def get_active_alerts(self) -> list[dict]:
         return self.bar_model.get_active_alerts()
+
+    def get_all_bars_for_council(self) -> list[dict]:
+        return self.bar_model.get_all_bars_for_council()
+
+    def council_revoke_license(self, bar_id: int, reviewed_by: str) -> dict:
+        return self.bar_model.council_revoke_license(bar_id, reviewed_by)
+
+    def council_delete_bar(self, bar_id: int, reviewed_by: str) -> dict:
+        return self.bar_model.council_delete_bar(bar_id, reviewed_by)

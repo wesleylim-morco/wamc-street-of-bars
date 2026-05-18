@@ -252,6 +252,21 @@ class Controller:
     def get_all_districts(self) -> list[str]:
         return self.model.get_all_districts()
 
+    def council_get_all_bars(self) -> list[dict]:
+        return self.model.get_all_bars_for_council()
+
+    def council_revoke_license(self, bar_id: int) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "Not logged in."}
+        return self.model.council_revoke_license(bar_id, user.email)
+
+    def council_delete_bar(self, bar_id: int) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "Not logged in."}
+        return self.model.council_delete_bar(bar_id, user.email)
+
     def get_districts_detailed(self) -> list[dict]:
         return self.model.get_districts_detailed()
 

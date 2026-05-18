@@ -1530,12 +1530,6 @@ class RequestsModel:
             cursor.execute("DELETE FROM users_access_bar WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bars_in_district WHERE bar_id = %s", (bar_id,))
 
-            if self._table_exists(cursor, "licenses_per_bar") and self._column_exists(cursor, "licenses_per_bar", "bar_id"):
-                cursor.execute("DELETE FROM licenses_per_bar WHERE bar_id = %s", (bar_id,))
-
-            if self._table_exists(cursor, "licenses") and self._column_exists(cursor, "licenses", "bar_id"):
-                cursor.execute("DELETE FROM licenses WHERE bar_id = %s", (bar_id,))
-
             cursor.execute("DELETE FROM bar_transfer_requests WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bar_update_requests WHERE bar_id = %s", (bar_id,))
             cursor.execute("DELETE FROM bar_ownership_history WHERE bar_id = %s", (bar_id,))

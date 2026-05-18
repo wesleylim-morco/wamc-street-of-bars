@@ -89,3 +89,26 @@ def bind_request_mousewheel(widget, callback):
     _bind(widget, callback)
     for child in widget.winfo_children():
         bind_request_mousewheel(child, callback)
+
+
+def make_popup(parent, title: str, width: int, height: int) -> tk.Toplevel:
+    popup = tk.Toplevel()
+    popup.withdraw()
+    popup.title(title)
+    popup.configure(bg="white")
+    popup.resizable(False, False)
+    sw = parent.winfo_screenwidth()
+    sh = parent.winfo_screenheight()
+    x = (sw - width) // 2
+    y = (sh - height) // 2
+    popup.geometry(f"{width}x{height}+{x}+{y}")
+    popup.after(20, popup.deiconify)
+    popup.after(30, popup.lift)
+    return popup
+
+
+def patch_ctk_toplevel_root(root) -> None:
+    if not hasattr(root, "block_update_dimensions_event"):
+        root.block_update_dimensions_event = lambda: None
+    if not hasattr(root, "unblock_update_dimensions_event"):
+        root.unblock_update_dimensions_event = lambda: None
