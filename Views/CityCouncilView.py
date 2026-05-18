@@ -28,6 +28,258 @@ def _bar_status(occupancy: int, aqi: int) -> str:
     return "normal"
 
 
+# ──────────────────────────────────────────────────────────────────────────────
+# MiniDistrictMap — interactive map widget embedded in the Districts popup.
+# Reuses drawing helpers from CrowdednessMapView (same palette, grid, _rrect).
+# Bars are drawn neutral (no occupancy colour).
+# ──────────────────────────────────────────────────────────────────────────────
+class MiniDistrictMap(tk.Frame):
+    def __init__(self, parent, controller):
+        from Views.CrowdednessMapView import (
+            BG_MAP, COL_GRID, DIST_PALETTE, _rrect, _world_to_screen,
+        )
+        from compat import scroll_delta, bind_mousewheel, flat_btn, CURSOR_HAND
+
+        super().__init__(parent, bg=BG_MAP)
+        self._ctrl     = controller
+        self._BG       = BG_MAP
+        self._GRID     = COL_GRID
+        self._PAL      = DIST_PALETTE
+        self._rrect    = _rrect
+        self._w2s      = _world_to_screen
+        self._sd       = scroll_delta
+        self._flat_btn = flat_btn
+        self._cur_hand = CURSOR_HAND
+
+        self._zoom       = 1.0
+        self._pan_x      = 0.0
+        self._pan_y      = 0.0
+        self._drag_start = None
+        self._canvas_w   = 0
+        self._canvas_h   = 0
+        self._hit_boxes: list = []
+        self._districts: list = []
+        self._bars:      list = []
+        self._hover_bar        = None
+
+        self.rowconfigure(0, weight=1)
+        self.columnconfigure(0, weight=1)
+
+        c = tk.Canvas(self, bg=BG_MAP, highlightthickness=0, cursor="fleur")
+        c.grid(row=0, column=0, sticky="nsew")
+        self._c = c
+
+        self._build_tooltip(c)
+        self._build_zoom_ctrl(c)
+
+        c.bind("<Configure>",       self._on_resize)
+        c.bind("<Motion>",          self._on_motion)
+        c.bind("<Leave>",           lambda e: self._tt.place_forget())
+        bind_mousewheel(c,          self._on_scroll)
+        c.bind("<ButtonPress-1>",   self._on_drag_start)
+        c.bind("<B1-Motion>",       self._on_drag)
+        c.bind("<ButtonRelease-1>", self._on_drag_end)
+
+        self.refresh()
+
+    # ── data 
+
+    def refresh(self):
+        self._districts = self._ctrl.get_districts_detailed()
+        try:
+            self._bars = self._ctrl.load_bars_for_map()
+        except Exception:
+            self._bars = []
+        self._draw()
+
+    # ── drawing 
+
+    def _ws(self, wx, wy):
+        return self._w2s(wx, wy, self._canvas_w, self._canvas_h,
+                         0, 100, 0, 100, self._zoom, self._pan_x, self._pan_y)
+
+    def _draw(self):
+        c = self._c
+        c.delete("all")
+        w, h = self._canvas_w, self._canvas_h
+        if w < 4 or h < 4:
+            return
+        self._hit_boxes.clear()
+
+        c.create_rectangle(0, 0, w, h, fill=self._BG, outline="")
+
+        # Grid — tracks pan/zoom like CrowdednessMapView._draw_grid
+        gs = max(20, int(38 * self._zoom))
+        ox, oy = self._pan_x % gs, self._pan_y % gs
+        for gx in range(int(ox), w + gs, gs):
+            c.create_line(gx, 0, gx, h, fill=self._GRID, width=1)
+        for gy in range(int(oy), h + gs, gs):
+            c.create_line(0, gy, w, gy, fill=self._GRID, width=1)
+
+        # District regions + labels
+        for idx, d in enumerate(self._districts):
+            fill, lbl_col, border = self._PAL[idx % len(self._PAL)]
+            x1, y1 = self._ws(d.get("min_x") or 0, d.get("min_y") or 0)
+            x2, y2 = self._ws(d.get("max_x") or 100, d.get("max_y") or 100)
+            if x2 <= x1 or y2 <= y1:
+                continue
+            c.create_rectangle(x1, y1, x2, y2, fill=fill, outline=border, width=1)
+            name  = d.get("name", "")
+            cx_d  = (x1 + x2) / 2
+            cy_d  = min(y1 + max(14, (y2 - y1) * 0.28), y2 - 8)
+            fs    = max(7, min(11, int((x2 - x1) / max(1, len(name) * 1.3))))
+            tw    = len(name) * max(5, int(fs * 0.7))
+            c.create_rectangle(cx_d - tw / 2 - 5, cy_d - fs // 2 - 2,
+                                cx_d + tw / 2 + 5, cy_d + fs // 2 + 2,
+                                fill=fill, outline=border, width=1)
+            c.create_text(cx_d, cy_d, text=name.upper(),
+                          font=("Helvetica", fs, "bold"),
+                          fill=lbl_col, anchor="center")
+
+        # Bars — neutral style (no occupancy colour)
+        s  = max(0.5, min(self._zoom, 2.0))
+        hw = max(7, int(16 * s))
+        hh = max(5, int(11 * s))
+        for bar in self._bars:
+            sx, sy   = self._ws(int(bar.get("map_x") or 0),
+                                int(bar.get("map_y") or 0))
+            bx1, by1 = sx - hw, sy - hh
+            bx2, by2 = sx + hw, sy + hh
+            self._hit_boxes.append((bx1, by1, bx2, by2, bar))
+            is_hov = (self._hover_bar is not None and
+                      self._hover_bar.get("bar_id") == bar.get("bar_id"))
+            self._rrect(c, bx1 + 2, by1 + 2, bx2 + 2, by2 + 2, r=4,
+                        fill="#94a3b8", outline="")
+            self._rrect(c, bx1, by1, bx2, by2, r=4,
+                        fill="white",
+                        outline="#4da6ff" if is_hov else "#e2e8f0",
+                        width=2 if is_hov else 1)
+            self._rrect(c, bx1 + 1, by1 + 1, bx2 - 1,
+                        by1 + max(3, int(4 * s)), r=3,
+                        fill="#4da6ff", outline="")
+            logo = (bar.get("name") or "?").strip()[:1].upper()
+            c.create_text(sx, sy + 1, text=logo,
+                          font=("Helvetica", max(5, int(6 * s)), "bold"),
+                          fill="#2563eb")
+
+        c.create_rectangle(0, 0, w - 1, h - 1, outline="#c4b5fd", width=1, fill="")
+
+    # ── tooltip ───────────────────────────────────────────────────────────
+
+    def _build_tooltip(self, c):
+        tt = tk.Frame(c, bg="white", padx=8, pady=6,
+                      highlightbackground="#c4b5fd", highlightthickness=1)
+        self._tt_name = tk.Label(tt, bg="white", fg="#2d3748",
+                                 font=("Helvetica", 9, "bold"), anchor="w")
+        self._tt_name.pack(fill="x")
+        self._tt_sub = tk.Label(tt, bg="white", fg="#718096",
+                                font=("Helvetica", 8), anchor="w")
+        self._tt_sub.pack(fill="x")
+        self._tt = tt
+
+    def _on_motion(self, e):
+        hit  = next((bar for x1, y1, x2, y2, bar in self._hit_boxes
+                     if x1 <= e.x <= x2 and y1 <= e.y <= y2), None)
+        prev = self._hover_bar
+        self._hover_bar = hit
+        if hit != prev:
+            self._draw()
+        if hit:
+            self._tt_name.config(text=hit.get("name", ""))
+            dist = hit.get("district", "—")
+            addr = hit.get("address", "")
+            self._tt_sub.config(
+                text=f"{dist}{(' · ' + addr) if addr else ''}")
+            tx = min(e.x + 14, max(0, self._canvas_w - 170))
+            ty = max(4, min(e.y + 14, self._canvas_h - 50))
+            self._tt.place(x=tx, y=ty)
+            self._tt.lift()
+        else:
+            self._tt.place_forget()
+
+    # ── zoom + reset controls ─────────────────────────────────────────────
+
+    def _build_zoom_ctrl(self, c):
+        ctrl = tk.Frame(c, bg="white",
+                        highlightbackground="#e2e8f0", highlightthickness=1)
+        cfg = dict(font=("Helvetica", 13, "bold"), bg="white", fg="#4c1d95",
+                   activebackground="#f3e8ff", cursor=self._cur_hand)
+        self._flat_btn(ctrl, text="+", **cfg,
+                       command=lambda: self._zoom_step(1.25)).pack(
+                           padx=5, pady=(5, 2))
+        tk.Frame(ctrl, bg="#e9d5ff", height=1).pack(fill="x", padx=4)
+        self._zoom_lbl = tk.Label(ctrl, text="100%", font=("Helvetica", 7),
+                                  bg="white", fg="#7c3aed")
+        self._zoom_lbl.pack(pady=2)
+        tk.Frame(ctrl, bg="#e9d5ff", height=1).pack(fill="x", padx=4)
+        self._flat_btn(ctrl, text="−", **cfg,
+                       command=lambda: self._zoom_step(0.8)).pack(
+                           padx=5, pady=(2, 2))
+        tk.Frame(ctrl, bg="#e9d5ff", height=1).pack(fill="x", padx=4)
+        self._flat_btn(ctrl, text="⌂", **cfg,
+                       command=self._reset_view).pack(padx=5, pady=(2, 5))
+        self._zoom_ctrl = ctrl
+        ctrl.place(x=0, y=0)
+
+    def _zoom_step(self, factor):
+        new_z  = max(0.3, min(8.0, self._zoom * factor))
+        cx, cy = self._canvas_w / 2, self._canvas_h / 2
+        ratio  = new_z / max(self._zoom, 1e-6)
+        self._pan_x = cx - (cx - self._pan_x) * ratio
+        self._pan_y = cy - (cy - self._pan_y) * ratio
+        self._zoom  = new_z
+        self._draw()
+        self._reposition_ctrl()
+
+    def _reset_view(self):
+        self._zoom, self._pan_x, self._pan_y = 1.0, 0.0, 0.0
+        self._draw()
+        self._reposition_ctrl()
+
+    def _reposition_ctrl(self):
+        if not hasattr(self, "_zoom_ctrl") or self._canvas_w < 1:
+            return
+        zc = self._zoom_ctrl
+        zc.update_idletasks()
+        zc.place(x=self._canvas_w - zc.winfo_reqwidth() - 8,
+                 y=self._canvas_h - zc.winfo_reqheight() - 8)
+        zc.lift()
+        if hasattr(self, "_zoom_lbl"):
+            self._zoom_lbl.config(text=f"{int(round(self._zoom * 100))}%")
+
+    # ── canvas events ─────────────────────────────────────────────────────
+
+    def _on_resize(self, e):
+        self._canvas_w, self._canvas_h = e.width, e.height
+        self._draw()
+        self._reposition_ctrl()
+
+    def _on_scroll(self, e):
+        d      = self._sd(e)
+        factor = 1.15 if d < 0 else 0.87
+        new_z  = max(0.3, min(8.0, self._zoom * factor))
+        ratio  = new_z / max(self._zoom, 1e-6)
+        self._pan_x = e.x - (e.x - self._pan_x) * ratio
+        self._pan_y = e.y - (e.y - self._pan_y) * ratio
+        self._zoom  = new_z
+        self._draw()
+        self._reposition_ctrl()
+
+    def _on_drag_start(self, e):
+        self._drag_start = (e.x, e.y, self._pan_x, self._pan_y)
+
+    def _on_drag(self, e):
+        if not self._drag_start:
+            return
+        sx, sy, px, py = self._drag_start
+        self._pan_x = px + (e.x - sx)
+        self._pan_y = py + (e.y - sy)
+        self._draw()
+
+    def _on_drag_end(self, e):
+        self._drag_start = None
+
+
 class CityCouncilView(BaseView):
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
@@ -777,30 +1029,38 @@ class CityCouncilView(BaseView):
 
         popup = tk.Toplevel(self.winfo_toplevel())
         popup.title("Manage Districts")
-        popup.geometry("820x600")
+        popup.geometry("860x620")
         popup.resizable(True, True)
+        popup.configure(bg="#f5f3ff")
         popup.grab_set()
 
-        hdr = tk.Frame(popup, bg="#8b5cf6")
+        # ── Header ──────────────────────────────────────────────────────
+        hdr = ctk.CTkFrame(popup, fg_color="#8b5cf6", corner_radius=0, height=52)
         hdr.pack(fill="x")
-        tk.Label(hdr, text="🗺  District Management", fg="white", bg="#8b5cf6",
-                 font=("Helvetica", 16, "bold")).pack(side="left", padx=20, pady=14)
+        hdr.pack_propagate(False)
+        ctk.CTkLabel(
+            hdr, text="🗺  District Management",
+            fg_color="#8b5cf6", text_color="white",
+            font=("Helvetica", 16, "bold"),
+        ).pack(side="left", padx=20)
 
+        # ── Body ────────────────────────────────────────────────────────
         body = tk.Frame(popup, bg="#f5f3ff")
-        body.pack(fill="both", expand=True, padx=20, pady=16)
-        body.columnconfigure(0, weight=1)
-        body.columnconfigure(1, weight=1)
+        body.pack(fill="both", expand=True, padx=16, pady=12)
+        body.columnconfigure(0, weight=2)
+        body.columnconfigure(1, weight=3)
         body.rowconfigure(1, weight=1)
-        body.rowconfigure(2, weight=0)
 
-        # ── Create district form ──
+        # ── Create district form ─────────────────────────────────────────
         form_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
                                   border_width=1, border_color="#e9d5ff")
-        form_card.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 16))
+        form_card.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 12))
 
-        tk.Label(form_card, text="Create New District", fg="#4c1d95", bg="white",
-                 font=("Helvetica", 13, "bold")).grid(row=0, column=0, columnspan=10,
-                                                       sticky="w", padx=20, pady=(16, 10))
+        ctk.CTkLabel(
+            form_card, text="Create New District",
+            fg_color="white", text_color="#4c1d95",
+            font=("Helvetica", 13, "bold"),
+        ).grid(row=0, column=0, columnspan=12, sticky="w", padx=20, pady=(14, 8))
 
         field_defs = [
             ("Name", "name_entry"),
@@ -811,16 +1071,22 @@ class CityCouncilView(BaseView):
         ]
         entries = {}
         for i, (label, key) in enumerate(field_defs):
-            tk.Label(form_card, text=label, fg="#6d28d9", bg="white",
-                     font=("Helvetica", 10)).grid(
-                row=1, column=i * 2, sticky="w",
-                padx=(20 if i == 0 else 8, 4), pady=(0, 16))
-            e = ctk.CTkEntry(form_card, width=100, height=32, corner_radius=8)
-            e.grid(row=1, column=i * 2 + 1, sticky="w", padx=(0, 8), pady=(0, 16))
+            ctk.CTkLabel(
+                form_card, text=label,
+                fg_color="white", text_color="#6d28d9",
+                font=("Helvetica", 10),
+            ).grid(row=1, column=i * 2, sticky="w",
+                   padx=(20 if i == 0 else 8, 4), pady=(0, 14))
+            e = ctk.CTkEntry(form_card, width=90, height=32, corner_radius=8)
+            e.grid(row=1, column=i * 2 + 1, sticky="w", padx=(0, 6), pady=(0, 14))
             entries[key] = e
 
-        status_lbl = tk.Label(form_card, text="", fg="#dc2626", bg="white", font=("Helvetica", 10))
-        status_lbl.grid(row=2, column=0, columnspan=10, sticky="w", padx=20, pady=(0, 4))
+        status_lbl = ctk.CTkLabel(
+            form_card, text="",
+            fg_color="white", text_color="#dc2626",
+            font=("Helvetica", 10),
+        )
+        status_lbl.grid(row=2, column=0, columnspan=12, sticky="w", padx=20, pady=(0, 4))
 
         def _do_create():
             name = entries["name_entry"].get().strip()
@@ -830,53 +1096,64 @@ class CityCouncilView(BaseView):
                 min_y = int(entries["miny_entry"].get().strip())
                 max_y = int(entries["maxy_entry"].get().strip())
             except ValueError:
-                status_lbl.config(text="Coordinates must be integers.", fg="#dc2626")
+                status_lbl.configure(text="Coordinates must be integers.",
+                                     text_color="#dc2626")
                 return
             if not (0 <= min_x < max_x <= 100 and 0 <= min_y < max_y <= 100):
-                status_lbl.config(text="Coordinates must be in 0–100 range, min < max.", fg="#dc2626")
+                status_lbl.configure(
+                    text="Coordinates must be in 0–100 range, min < max.",
+                    text_color="#dc2626")
                 return
             result = self.controller.create_district(name, min_x, max_x, min_y, max_y)
             if result.get("ok"):
-                status_lbl.config(text="✔  District created successfully.", fg="#16a34a")
+                status_lbl.configure(text="✔  District created successfully.",
+                                     text_color="#16a34a")
                 for e in entries.values():
                     e.delete(0, "end")
                 _load_list()
             else:
-                status_lbl.config(text=result.get("error", "Failed."), fg="#dc2626")
+                status_lbl.configure(text=result.get("error", "Failed."),
+                                     text_color="#dc2626")
 
         ctk.CTkButton(
             form_card,
-            text="Create District",
+            text="+ Create",
             fg_color="#8b5cf6",
             hover_color="#7c3aed",
             text_color="white",
             corner_radius=10,
             height=32,
+            width=90,
             font=("Helvetica", 11),
             command=_do_create,
-        ).grid(row=1, column=len(field_defs) * 2, padx=(4, 20), pady=(0, 16))
+        ).grid(row=1, column=len(field_defs) * 2, padx=(4, 20), pady=(0, 14))
 
-        # ── Existing districts list ──
+        # Existing districts list
         list_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
                                   border_width=1, border_color="#e9d5ff")
-        list_card.grid(row=1, column=0, columnspan=2, sticky="nsew")
+        list_card.grid(row=1, column=0, sticky="nsew", padx=(0, 8))
         list_card.rowconfigure(1, weight=1)
         list_card.columnconfigure(0, weight=1)
 
-        tk.Label(list_card, text="Existing Districts", fg="#4c1d95", bg="white",
-                 font=("Helvetica", 13, "bold")).grid(row=0, column=0, sticky="w", padx=20, pady=(16, 8))
+        ctk.CTkLabel(
+            list_card, text="Existing Districts",
+            fg_color="white", text_color="#4c1d95",
+            font=("Helvetica", 13, "bold"),
+        ).grid(row=0, column=0, sticky="w", padx=20, pady=(14, 8))
 
         list_canvas = tk.Canvas(list_card, bg="white", highlightthickness=0)
-        list_canvas.grid(row=1, column=0, sticky="nsew")
-        list_sb = tk.Scrollbar(list_card, orient="vertical", command=list_canvas.yview)
-        list_sb.grid(row=1, column=1, sticky="ns")
+        list_canvas.grid(row=1, column=0, sticky="nsew", padx=(8, 0), pady=(0, 8))
+        list_sb = ctk.CTkScrollbar(list_card, command=list_canvas.yview)
+        list_sb.grid(row=1, column=1, sticky="ns", pady=(0, 8))
         list_canvas.configure(yscrollcommand=list_sb.set)
 
         list_inner = tk.Frame(list_canvas, bg="white")
         list_win = list_canvas.create_window((0, 0), window=list_inner, anchor="nw")
 
-        list_inner.bind("<Configure>", lambda _: list_canvas.configure(scrollregion=list_canvas.bbox("all")))
-        list_canvas.bind("<Configure>", lambda e: list_canvas.itemconfig(list_win, width=e.width))
+        list_inner.bind("<Configure>", lambda _: list_canvas.configure(
+            scrollregion=list_canvas.bbox("all")))
+        list_canvas.bind("<Configure>", lambda e: list_canvas.itemconfig(
+            list_win, width=e.width))
 
         def _on_dist_scroll(e):
             d = scroll_delta(e)
@@ -887,87 +1164,92 @@ class CityCouncilView(BaseView):
         list_canvas.bind("<Button-4>", _on_dist_scroll)
         list_canvas.bind("<Button-5>", _on_dist_scroll)
 
+        # (name, weight, minsize-px)
+        _COL_DEFS = [
+            ("ID",      0, 42),
+            ("Name",    1, 120),
+            ("X range", 0, 82),
+            ("Y range", 0, 82),
+            ("Bars",    0, 46),
+        ]
+
+        mini_map = None  # assigned below; _load_list() is only called after that
+
         def _load_list():
             for w in list_inner.winfo_children():
                 w.destroy()
+
             districts = self.controller.get_districts_detailed()
             if not districts:
-                tk.Label(list_inner, text="No districts found.", fg="#a0aec0", bg="white",
-                         font=("Helvetica", 11)).pack(padx=20, pady=20)
+                ctk.CTkLabel(
+                    list_inner, text="No districts found.",
+                    fg_color="white", text_color="#a0aec0",
+                    font=("Helvetica", 11),
+                ).pack(padx=20, pady=20)
+                if mini_map is not None:
+                    mini_map.after(50, mini_map.refresh)
                 return
-            hdrs = ["ID", "Name", "X range", "Y range", "Bars"]
-            widths = [40, 200, 130, 130, 60]
-            hrow = tk.Frame(list_inner, bg="#f5f3ff")
-            hrow.pack(fill="x", padx=16, pady=(0, 4))
-            for h, w in zip(hdrs, widths):
-                tk.Label(hrow, text=h, fg="#6d28d9", bg="#f5f3ff",
-                         font=("Helvetica", 10, "bold"), width=w // 8, anchor="w").pack(side="left", padx=4, pady=4)
-            for i, d in enumerate(districts):
-                bg_row = "#f9f5ff" if i % 2 == 0 else "white"
-                row = tk.Frame(list_inner, bg=bg_row)
-                row.pack(fill="x", padx=16)
+
+            # Single shared grid frame — all rows in the same columnconfigure
+            # so every column aligns perfectly across header and data rows.
+            table = tk.Frame(list_inner, bg="white")
+            table.pack(fill="x", padx=4, pady=(4, 4))
+            for ci, (_, wt, minw) in enumerate(_COL_DEFS):
+                table.columnconfigure(ci, weight=wt, minsize=minw)
+
+            # Header (row 0)
+            for ci, (h, _, _) in enumerate(_COL_DEFS):
+                tk.Label(
+                    table, text=h, fg="#6d28d9", bg="#f5f3ff",
+                    font=("Helvetica", 10, "bold"), anchor="w",
+                ).grid(row=0, column=ci, sticky="ew",
+                       padx=(10 if ci == 0 else 4, 4), pady=(6, 6))
+
+            # Divider below header (row 1)
+            tk.Frame(table, bg="#e9d5ff", height=1).grid(
+                row=1, column=0, columnspan=len(_COL_DEFS), sticky="ew", padx=6)
+
+            # Data rows (rows 2, 4, 6 … with dividers at 3, 5, 7 …)
+            for ri, d in enumerate(districts):
+                bg_row = "#f9f5ff" if ri % 2 == 0 else "white"
                 vals = [
                     str(d.get("district_id", "")),
                     d.get("name", ""),
-                    f"{d.get('min_x', '?')} – {d.get('max_x', '?')}",
-                    f"{d.get('min_y', '?')} – {d.get('max_y', '?')}",
+                    f"{d.get('min_x', '?')}–{d.get('max_x', '?')}",
+                    f"{d.get('min_y', '?')}–{d.get('max_y', '?')}",
                     str(d.get("bar_count", 0)),
                 ]
-                for val, w in zip(vals, widths):
-                    tk.Label(row, text=val, fg="#2d3748", bg=bg_row,
-                             font=("Helvetica", 10), width=w // 8, anchor="w").pack(side="left", padx=4, pady=3)
-                tk.Frame(list_inner, bg="#e9d5ff", height=1).pack(fill="x", padx=16)
+                base_row = (ri + 1) * 2
+                for ci, val in enumerate(vals):
+                    tk.Label(
+                        table, text=val, fg="#2d3748", bg=bg_row,
+                        font=("Helvetica", 10), anchor="w",
+                    ).grid(row=base_row, column=ci, sticky="ew",
+                           padx=(10 if ci == 0 else 4, 4), pady=(4, 4))
+                tk.Frame(table, bg="#e9d5ff", height=1).grid(
+                    row=base_row + 1, column=0,
+                    columnspan=len(_COL_DEFS), sticky="ew", padx=6)
+
+            if mini_map is not None:
+                mini_map.after(50, mini_map.refresh)
+
+        # ── Interactive district map ──────────────────────────────────────
+        map_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
+                                 border_width=1, border_color="#e9d5ff")
+        map_card.grid(row=1, column=1, sticky="nsew")
+        map_card.rowconfigure(1, weight=1)
+        map_card.columnconfigure(0, weight=1)
+
+        ctk.CTkLabel(
+            map_card, text="District Map",
+            fg_color="white", text_color="#4c1d95",
+            font=("Helvetica", 12, "bold"),
+        ).grid(row=0, column=0, sticky="w", padx=14, pady=(12, 4))
+
+        mini_map = MiniDistrictMap(map_card, self.controller)
+        mini_map.grid(row=1, column=0, sticky="nsew", padx=14, pady=(0, 14))
 
         _load_list()
-
-        # ── Thresholds legend ──
-        thresh_card = ctk.CTkFrame(body, fg_color="white", corner_radius=12,
-                                    border_width=1, border_color="#e9d5ff")
-        thresh_card.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(16, 0))
-
-        tk.Label(thresh_card, text="Signals & Thresholds", fg="#4c1d95", bg="white",
-                 font=("Helvetica", 12, "bold")).pack(anchor="w", padx=16, pady=(12, 8))
-
-        thresh_row = tk.Frame(thresh_card, bg="white")
-        thresh_row.pack(fill="x", padx=16, pady=(0, 12))
-
-        # occupancy column
-        occ_col = tk.Frame(thresh_row, bg="white")
-        occ_col.pack(side="left", padx=(0, 32))
-        tk.Label(occ_col, text="👥  Occupancy", fg="#2d3748", bg="white",
-                 font=("Helvetica", 10, "bold")).pack(anchor="w", pady=(0, 4))
-        for color, label, rng in [
-            ("#10b981", "Empty",    "0–20%"),
-            ("#34d399", "Quiet",    "20–40%"),
-            ("#fbbf24", "Moderate", "40–60%"),
-            ("#fb923c", "Busy",     "60–80%"),
-            ("#ef4444", "Packed",   "80–100%"),
-        ]:
-            r = tk.Frame(occ_col, bg="white")
-            r.pack(anchor="w", pady=1)
-            dot = tk.Canvas(r, width=10, height=10, bg="white", highlightthickness=0)
-            dot.pack(side="left", padx=(0, 6))
-            dot.create_oval(1, 1, 9, 9, fill=color, outline="")
-            tk.Label(r, text=f"{label}  {rng}", fg="#2d3748", bg="white",
-                     font=("Helvetica", 9)).pack(side="left")
-
-        # AQI column
-        aqi_col = tk.Frame(thresh_row, bg="white")
-        aqi_col.pack(side="left")
-        tk.Label(aqi_col, text="🌿  Air Quality (AQI)", fg="#2d3748", bg="white",
-                 font=("Helvetica", 10, "bold")).pack(anchor="w", pady=(0, 4))
-        for color, label, rng in [
-            ("#38a169", "Good",     "0–50"),
-            ("#d69e2e", "Moderate", "51–100"),
-            ("#e53e3e", "Poor",     "101+"),
-        ]:
-            r = tk.Frame(aqi_col, bg="white")
-            r.pack(anchor="w", pady=1)
-            dot = tk.Canvas(r, width=10, height=10, bg="white", highlightthickness=0)
-            dot.pack(side="left", padx=(0, 6))
-            dot.create_oval(1, 1, 9, 9, fill=color, outline="")
-            tk.Label(r, text=f"{label}  {rng}", fg="#2d3748", bg="white",
-                     font=("Helvetica", 9)).pack(side="left")
 
     # --------------------------------------------------
     # Per-bar management popup (opened from each card)
