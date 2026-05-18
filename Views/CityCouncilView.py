@@ -495,6 +495,10 @@ class CityCouncilView(BaseView):
             self.create_council_button.configure(
                 text=self._t("create_council_account", default="Create Council Account")
             )
+        if hasattr(self, "manage_districts_button"):
+            self.manage_districts_button.configure(
+                text=self._t("districts", default="Districts")
+            )
         if hasattr(self, "inbox_button"):
             self.inbox_button.configure(text=self._t("inbox", default="✉  Inbox"))
         if hasattr(self, "logout_button"):
@@ -513,7 +517,7 @@ class CityCouncilView(BaseView):
             for widget in button_frame.winfo_children():
                 widget.destroy()
 
-            for col in range(4):
+            for col in range(6):
                 button_frame.grid_columnconfigure(col, weight=0)
 
             self.incoming_requests_button = ctk.CTkButton(
@@ -570,7 +574,7 @@ class CityCouncilView(BaseView):
 
             self.manage_districts_button = ctk.CTkButton(
                 button_frame,
-                text="🗺  Districts",
+                text=self._t("districts", default="Districts"),
                 fg_color="#8b5cf6",
                 hover_color="#7c3aed",
                 text_color="white",
@@ -579,10 +583,10 @@ class CityCouncilView(BaseView):
                 font=("Helvetica", 12),
                 command=self._open_districts_popup,
             )
-            self.manage_districts_button.grid(row=0, column=3, padx=(0, 8), pady=10)
+            self.manage_districts_button.grid(row=0, column=4, padx=(0, 8), pady=10)
 
             inbox_container = tk.Frame(button_frame, bg="#4da6ff")
-            inbox_container.grid(row=0, column=4, padx=(0, 8), pady=10)
+            inbox_container.grid(row=0, column=5, padx=(0, 8), pady=10)
 
             self.inbox_button = ctk.CTkButton(
                 inbox_container,
@@ -666,6 +670,19 @@ class CityCouncilView(BaseView):
             command=self.open_create_council_modal,
         )
         self.create_council_button.pack(side="left", padx=(0, 8), pady=10)
+
+        self.manage_districts_button = ctk.CTkButton(
+            report_frame,
+            text=self._t("districts", default="Districts"),
+            fg_color="#8b5cf6",
+            hover_color="#7c3aed",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            font=("Helvetica", 12),
+            command=self._open_districts_popup,
+        )
+        self.manage_districts_button.pack(side="left", padx=(0, 8), pady=10)
 
     # --------------------------------------------------
     # Full rebuild after inbox/language changes
