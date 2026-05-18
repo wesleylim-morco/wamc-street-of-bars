@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 from typing import Any
-from mysql.connector import Error
 from Model.db import Database
+
+Error = Exception
 
 
 # ADC to AQI conversion table.
