@@ -1,7 +1,8 @@
 from dataclasses import dataclass
 from typing import Dict, Optional
-from mysql.connector import Error
 from Model.db import Database
+
+Error = Exception
 
 @dataclass
 class RegistrationResult:

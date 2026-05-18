@@ -30,6 +30,8 @@ def _bar_status(occupancy: int, aqi: int) -> str:
 
 
 class CityCouncilView(BaseView):
+    auto_refresh_interval_ms = 30_000
+
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
@@ -106,7 +108,7 @@ class CityCouncilView(BaseView):
             for widget in button_frame.winfo_children():
                 widget.destroy()
 
-            for col in range(6):
+            for col in range(4):
                 button_frame.grid_columnconfigure(col, weight=0)
 
             self.incoming_requests_button = ctk.CTkButton(
@@ -190,20 +192,6 @@ class CityCouncilView(BaseView):
             )
             self._badge_label.place_forget()
 
-            self.logout_button = ctk.CTkButton(
-                button_frame,
-                text=self._t("logout", default="Logout"),
-                fg_color="#e74c3c",
-                hover_color="#c0392b",
-                text_color="white",
-                corner_radius=12,
-                height=36,
-                border_width=1,
-                border_color="#ec7063",
-                font=("Helvetica", 12),
-                command=self.logout,
-            )
-            self.logout_button.grid(row=0, column=5, padx=(8, 0), pady=10, sticky="e")
             return
 
         # Fallback for layouts that only expose button_left_frame.
@@ -794,7 +782,12 @@ class CityCouncilView(BaseView):
         self.update_inbox_badge()
 
     def on_hide(self):
+        super().on_hide()
         self._unbind_scroll()
+
+    def auto_refresh(self) -> None:
+        self.reload_bars()
+        self.update_inbox_badge()
 
     def _on_all_time_report(self):
         self.controller.nav.route("ReportAll")

@@ -1,13 +1,6 @@
 import tkinter as tk
 from tkinter import messagebox
 
-from Model.model import Model
-from Model.bar_model import adc_to_aqi, aqi_category
-from Model.police_model import PoliceModel
-from Model.message_model import MessageModel
-
-from Views.LoginView import LoginView
-
 
 VALID_SENSOR_TYPES = {"air quality", "ldr", "distance", "camera"}
 
@@ -140,6 +133,10 @@ class NavigationController:
 
 class Controller:
     def __init__(self, root: tk.Tk, container: tk.Frame):
+        from Model.model import Model
+        from Model.police_model import PoliceModel
+        from Model.message_model import MessageModel
+
         self.root = root
         self.container = container
         self.model = Model()
@@ -152,7 +149,7 @@ class Controller:
 
         self.frames: dict[str, tk.Frame] = {}
         self._view_specs = {
-            "Login": (LoginView, {}),
+            "Login": ("Views.LoginView", "LoginView", {}),
             "Register": ("Views.RegisterView", "RegisterView", {}),
             "Customer": ("Views.CustomerView", "CustomerView", {}),
             "Owner": ("Views.BarOwnerView", "BarOwnerView", {}),
@@ -202,13 +199,20 @@ class Controller:
         user = self.model.current_user
         if user:
             pretty_role = (user.role or "").replace("_", " ").title()
+            role_lookup = {
+                "customer": "Customer",
+                "bar_owner": "Bar Owner",
+                "city_council": "City Council",
+                "officer": "Police Officer",
+            }
+            canonical_role = role_lookup.get((user.role or "").strip().lower(), pretty_role)
             # Try to get translated role from signup section role_options
             translations = self.model.language_model.translations
             if self.lang in translations and "signup" in translations[self.lang]:
                 role_options = translations[self.lang]["signup"].get("role_options", [])
                 en_role_options = translations.get("en", {}).get("signup", {}).get("role_options", [])
                 try:
-                    en_index = en_role_options.index(pretty_role)
+                    en_index = en_role_options.index(canonical_role)
                     if en_index < len(role_options):
                         pretty_role = role_options[en_index]
                 except (ValueError, IndexError):
@@ -669,6 +673,8 @@ class Controller:
         return rows
 
     def report_get_summary(self, days: int, district: str):
+        from Model.bar_model import adc_to_aqi, aqi_category
+
         rows = self._get_report_rows(days, district)
 
         bar_ids = set()
@@ -751,6 +757,8 @@ class Controller:
         }
 
     def report_get_bar_stats(self, days: int, district: str):
+        from Model.bar_model import adc_to_aqi, aqi_category
+
         rows = self._get_report_rows(days, district)
 
         bar_cap_map: dict[str, int] = {}
@@ -880,11 +888,22 @@ class Controller:
 
     def get_bar_sensor_data_for_owner(self) -> list[dict]:
         bars = self.get_bar_by_owner()
-        result = []
-        for bar in bars:
-            sensor_data = self.model.get_bar_sensor_data(bar["bar_id"])
-            result.append({"bar": bar, "sensors": sensor_data})
-        return result
+        if not bars:
+            return []
+
+        # The current sensor model reads from the shared latest sensor pool, so
+        # fetching it once avoids repeating the same database work per owned bar.
+        shared_sensor_data = self.model.get_bar_sensor_data(bars[0]["bar_id"])
+        return [
+            {
+                "bar": bar,
+                "sensors": {
+                    **shared_sensor_data,
+                    "capacity": bar.get("capacity") or shared_sensor_data.get("capacity"),
+                },
+            }
+            for bar in bars
+        ]
 
     # Map
     def load_bars_for_map(self) -> list[dict]:

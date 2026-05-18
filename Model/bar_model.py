@@ -1,19 +1,17 @@
 from dataclasses import dataclass
 from typing import Any
-from mysql.connector import Error
 from Model.db import Database
 
+Error = Exception
 
-# ADC to AQI conversion table
-# Based on standard AQI breakpoints mapped to typical ADC sensor range 0-1023.
+
+# ADC to AQI conversion table.
+# Based on standard AQI breakpoints mapped to a 12-bit ADC sensor range 0-4095.
 ADC_TO_AQI_TABLE = [
-    (0,    0),    # ADC 0   → AQI 0   (Good)
-    (100,  50),   # ADC 100 → AQI 50  (Good boundary)
-    (200,  100),  # ADC 200 → AQI 100 (Moderate boundary)
-    (350,  150),  # ADC 350 → AQI 150 (Unhealthy for sensitive)
-    (500,  200),  # ADC 500 → AQI 200 (Unhealthy)
-    (700,  300),  # ADC 700 → AQI 300 (Very Unhealthy)
-    (1023, 500),  # ADC 1023→ AQI 500 (Hazardous)
+    (0,    0),    # ADC 0    -> AQI 0   (Good)
+    (2200, 50),   # ADC 0-2200 -> Good
+    (3000, 100),  # ADC 2201-3000 -> Moderate
+    (4095, 500),  # ADC 4095 -> AQI 500 (Hazardous)
 ]
 
 AQI_CATEGORY_TABLE = [
@@ -284,6 +282,7 @@ class BarModel:
             aqi_raw = air_row.get("adc_value") if air_row else 50
 
             return {
+                "ldr_raw":       ldr_row.get("adc_value") if ldr_row else 1000,
                 "lux_value":     ldr_row.get("adc_value") if ldr_row else 1000,
                 "aqi_raw":       aqi_raw,
                 "aqi_value":     adc_to_aqi(aqi_raw),
@@ -299,6 +298,7 @@ class BarModel:
         except Error as e:
             print(f"Database error while loading sensor data: {e}")
             return {
+                "ldr_raw":      1000,
                 "lux_value":    1000,
                 "aqi_raw":      50,
                 "aqi_value":    50,

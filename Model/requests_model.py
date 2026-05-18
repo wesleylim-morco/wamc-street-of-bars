@@ -1,6 +1,6 @@
-from mysql.connector import Error
-
 from Model.db import Database
+
+Error = Exception
 
 
 VALID_SENSOR_TYPES = {"air quality", "ldr", "distance", "camera"}
