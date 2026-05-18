@@ -648,11 +648,11 @@ class CityCouncilView(BaseView):
             )
             card.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 12, 0))
 
-            title_lbl = tk.Label(
+            title_lbl = ctk.CTkLabel(
                 card,
                 text=self._t(title_key, default=default_label),
-                fg="#a0aec0",
-                bg="white",
+                text_color="#a0aec0",
+                fg_color="transparent",
                 font=("Helvetica", 11),
             )
             title_lbl.pack(pady=(16, 2))
@@ -1514,8 +1514,8 @@ class CityCouncilView(BaseView):
         # ── header ──
         hdr = tk.Frame(popup, bg="#0891b2")
         hdr.pack(fill="x")
-        tk.Label(hdr, text=f"⚙  {bar_name}", fg="white", bg="#0891b2",
-                 font=("Helvetica", 14, "bold")).pack(side="left", padx=20, pady=12)
+        ctk.CTkLabel(hdr, text=f"⚙  {bar_name}", text_color="white", fg_color="#0891b2",
+                     font=("Helvetica", 14, "bold")).pack(side="left", padx=20, pady=12)
         ctk.CTkButton(
             hdr,
             text="← Back",
@@ -1560,22 +1560,23 @@ class CityCouncilView(BaseView):
         # ── info row ──
         info_row = tk.Frame(body_inner, bg="#f0f9ff")
         info_row.pack(fill="x", pady=(0, 16))
-        tk.Label(info_row, text=f"{bar.get('address', '—')}  ·  {bar.get('district', '—')}",
-                 fg="#64748b", bg="#f0f9ff", font=("Helvetica", 10)).pack(side="left")
+        ctk.CTkLabel(info_row, text=f"{bar.get('address', '—')}  ·  {bar.get('district', '—')}",
+                     text_color="#64748b", fg_color="transparent", font=("Helvetica", 10)).pack(side="left")
         lic = detail.get("license_type") or "No license"
-        tk.Label(info_row, text=f"License: {lic}", fg="#0891b2", bg="#f0f9ff",
-                 font=("Helvetica", 10, "bold")).pack(side="right")
+        ctk.CTkLabel(info_row, text=f"License: {lic}", text_color="#0891b2", fg_color="transparent",
+                     font=("Helvetica", 10, "bold")).pack(side="right")
 
         # ── Edit fields card ──
         edit_card = ctk.CTkFrame(body_inner, fg_color="white", corner_radius=12,
                                   border_width=1, border_color="#bae6fd")
         edit_card.pack(fill="x", pady=(0, 14))
 
-        tk.Label(edit_card, text="Edit Bar Details", fg="#0c4a6e", bg="white",
-                 font=("Helvetica", 12, "bold")).pack(anchor="w", padx=16, pady=(14, 10))
+        ctk.CTkLabel(edit_card, text="Edit Bar Details", text_color="#0c4a6e", fg_color="transparent",
+                     font=("Helvetica", 12, "bold"), anchor="w").pack(anchor="w", padx=16, pady=(14, 10))
 
-        tk.Label(edit_card, text="Only name, address, and capacity may be modified.\nLicense type and number are read-only.",
-                 fg="#94a3b8", bg="white", font=("Helvetica", 9)).pack(anchor="w", padx=16, pady=(0, 10))
+        ctk.CTkLabel(edit_card, text="Only name, address, and capacity may be modified.\nLicense type and number are read-only.",
+                     text_color="#94a3b8", fg_color="transparent", font=("Helvetica", 9), anchor="w",
+                     justify="left").pack(anchor="w", padx=16, pady=(0, 10))
 
         fields_frame = tk.Frame(edit_card, bg="white")
         fields_frame.pack(fill="x", padx=16, pady=(0, 14))
@@ -1588,8 +1589,8 @@ class CityCouncilView(BaseView):
             ("Capacity", "capacity", str(detail.get("capacity") or "")),
         ]
         for i, (label, key, current) in enumerate(field_defs):
-            tk.Label(fields_frame, text=label, fg="#0c4a6e", bg="white",
-                     font=("Helvetica", 10, "bold")).grid(row=i, column=0, sticky="w", pady=5, padx=(0, 12))
+            ctk.CTkLabel(fields_frame, text=label, text_color="#0c4a6e", fg_color="transparent",
+                         font=("Helvetica", 10, "bold"), anchor="w").grid(row=i, column=0, sticky="w", pady=5, padx=(0, 12))
             e = ctk.CTkEntry(fields_frame, height=32, corner_radius=8)
             e.insert(0, current)
             e.grid(row=i, column=1, sticky="ew", pady=5)
@@ -1653,8 +1654,8 @@ class CityCouncilView(BaseView):
                                     border_width=1, border_color="#fecaca")
         danger_card.pack(fill="x")
 
-        tk.Label(danger_card, text="Danger Zone", fg="#b91c1c", bg="white",
-                 font=("Helvetica", 12, "bold")).pack(anchor="w", padx=16, pady=(14, 10))
+        ctk.CTkLabel(danger_card, text="Danger Zone", text_color="#b91c1c", fg_color="transparent",
+                     font=("Helvetica", 12, "bold"), anchor="w").pack(anchor="w", padx=16, pady=(14, 10))
 
         btn_row = tk.Frame(danger_card, bg="white")
         btn_row.pack(fill="x", padx=16, pady=(0, 14))
