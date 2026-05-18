@@ -240,6 +240,16 @@ class RequestsView(ctk.CTkToplevel):
             height=36,
         ).pack(side="left", padx=(0, 10))
 
+        ctk.CTkButton(
+            button_row,
+            text="Delete Bar",
+            command=self.show_owner_delete_form,
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            width=120,
+            height=36,
+        ).pack(side="left")
+
         # ── Scrollable content area ──
         canvas = tk.Canvas(self, bg="#f0f4f8", highlightthickness=0)
         scrollbar = tk.Scrollbar(self, orient="vertical", command=canvas.yview)

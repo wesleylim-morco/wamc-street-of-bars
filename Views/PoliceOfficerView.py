@@ -258,6 +258,34 @@ class PoliceOfficerView(BaseView):
             command=self.open_create_officer_modal,
         ).pack(anchor="w", pady=(8, 0))
 
+        ctk.CTkButton(
+            action_inner,
+            text="Request in Other District",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=32,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=self.open_request_officer_modal,
+        ).pack(anchor="w", pady=(6, 0))
+
+        ctk.CTkButton(
+            action_inner,
+            text="Review Officer Requests",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=32,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=self.open_officer_requests_modal,
+        ).pack(anchor="w", pady=(6, 0))
+
     def open_create_officer_modal(self):
         district = self.controller.get_current_user_district() or "your district"
 
@@ -388,6 +416,298 @@ class PoliceOfficerView(BaseView):
             text=result.get("error", "Could not create officer account."),
             fg="#e53e3e",
         )
+
+    def open_request_officer_modal(self):
+        districts = self.controller.get_police_all_districts()
+        if not districts:
+            messagebox.showwarning("No Districts", "No districts found.")
+            return
+
+        modal = tk.Toplevel(self)
+        modal.title("Request Officer Account — Other District")
+        modal.geometry("460x510")
+        modal.resizable(False, False)
+        modal.configure(bg="white")
+        modal.grab_set()
+
+        header = tk.Frame(modal, bg="white")
+        header.pack(fill="x", padx=20, pady=(18, 0))
+        tk.Label(
+            header,
+            text="Request Officer in Other District",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 15, "bold"),
+        ).pack(side="left")
+        tk.Button(
+            header,
+            text="X",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 12),
+            bd=0,
+            cursor="hand2",
+            command=modal.destroy,
+        ).pack(side="right")
+
+        tk.Label(
+            modal,
+            text="The request will be reviewed by officers in the selected district.",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+            wraplength=400,
+            justify="left",
+        ).pack(anchor="w", padx=20, pady=(6, 14))
+
+        form = tk.Frame(modal, bg="white")
+        form.pack(fill="x", padx=20)
+
+        tk.Label(form, text="Target District", fg="#4a5568", bg="white",
+                 font=("Helvetica", 11, "bold")).pack(anchor="w", pady=(0, 4))
+
+        district_names = [d["name"] for d in districts]
+        district_by_name = {d["name"]: d["district_id"] for d in districts}
+        self._req_district_var = tk.StringVar(value=district_names[0])
+        ctk.CTkOptionMenu(
+            form,
+            variable=self._req_district_var,
+            values=district_names,
+            fg_color="white",
+            button_color="#e2e8f0",
+            button_hover_color="#cbd5e0",
+            text_color="#2d3748",
+            dropdown_fg_color="white",
+            dropdown_text_color="#2d3748",
+            dropdown_hover_color="#f0f4f8",
+            corner_radius=8,
+        ).pack(fill="x", pady=(0, 12))
+
+        fields = [
+            ("Name", "username", ""),
+            ("Email", "email", ""),
+            ("Password", "password", "*"),
+            ("Confirm Password", "confirm", "*"),
+        ]
+
+        self._req_officer_vars = {}
+        for label, key, show in fields:
+            tk.Label(form, text=label, fg="#4a5568", bg="white",
+                     font=("Helvetica", 11, "bold")).pack(anchor="w", pady=(0, 4))
+            var = tk.StringVar()
+            self._req_officer_vars[key] = var
+            ctk.CTkEntry(
+                form,
+                textvariable=var,
+                show=show,
+                fg_color="white",
+                border_color="#e2e8f0",
+                text_color="#2d3748",
+                height=38,
+            ).pack(fill="x", pady=(0, 10))
+
+        self._req_officer_status = tk.Label(
+            modal, text="", fg="#718096", bg="white",
+            font=("Helvetica", 10), wraplength=400, justify="left",
+        )
+        self._req_officer_status.pack(anchor="w", padx=20, pady=(0, 8))
+
+        footer = tk.Frame(modal, bg="white")
+        footer.pack(fill="x", padx=20, pady=(0, 18))
+
+        ctk.CTkButton(
+            footer,
+            text="Cancel",
+            fg_color="#f0f4f8",
+            hover_color="#e2e8f0",
+            text_color="#4a5568",
+            corner_radius=8,
+            height=36,
+            border_width=1,
+            border_color="#e2e8f0",
+            font=("Helvetica", 11),
+            command=modal.destroy,
+        ).pack(side="right", padx=(8, 0))
+
+        ctk.CTkButton(
+            footer,
+            text="Send Request",
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=36,
+            font=("Helvetica", 11),
+            command=lambda: self._submit_officer_request(modal, district_by_name),
+        ).pack(side="right")
+
+    def _submit_officer_request(self, modal, district_by_name: dict):
+        district_name = self._req_district_var.get()
+        district_id = district_by_name.get(district_name)
+        if not district_id:
+            self._req_officer_status.config(text="Please select a district.", fg="#e53e3e")
+            return
+
+        result = self.controller.request_police_account_other_district(
+            target_district_id=district_id,
+            username=self._req_officer_vars["username"].get(),
+            email=self._req_officer_vars["email"].get(),
+            password=self._req_officer_vars["password"].get(),
+            confirm=self._req_officer_vars["confirm"].get(),
+        )
+
+        if result.get("ok"):
+            messagebox.showinfo("Request Sent", result.get("message", "Request submitted."))
+            modal.destroy()
+            return
+
+        self._req_officer_status.config(
+            text=result.get("error", "Could not submit request."),
+            fg="#e53e3e",
+        )
+
+    def open_officer_requests_modal(self):
+        requests = self.controller.get_pending_officer_account_requests()
+
+        modal = tk.Toplevel(self)
+        modal.title("Pending Officer Account Requests")
+        modal.geometry("520x500")
+        modal.resizable(False, True)
+        modal.configure(bg="white")
+        modal.grab_set()
+
+        header = tk.Frame(modal, bg="white")
+        header.pack(fill="x", padx=20, pady=(18, 0))
+        tk.Label(
+            header,
+            text="Pending Officer Requests",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 15, "bold"),
+        ).pack(side="left")
+        tk.Button(
+            header,
+            text="X",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 12),
+            bd=0,
+            cursor="hand2",
+            command=modal.destroy,
+        ).pack(side="right")
+
+        tk.Label(
+            modal,
+            text="Review requests from other districts to create officer accounts in your district.",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+            wraplength=460,
+            justify="left",
+        ).pack(anchor="w", padx=20, pady=(6, 12))
+
+        tk.Frame(modal, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(0, 10))
+
+        canvas = tk.Canvas(modal, bg="white", highlightthickness=0)
+        scrollbar = tk.Scrollbar(modal, orient="vertical", command=canvas.yview)
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y", padx=(0, 4))
+        canvas.pack(side="left", fill="both", expand=True, padx=(20, 0))
+
+        list_frame = tk.Frame(canvas, bg="white")
+        list_window = canvas.create_window((0, 0), window=list_frame, anchor="nw")
+
+        def on_frame_configure(e):
+            canvas.configure(scrollregion=canvas.bbox("all"))
+
+        def on_canvas_configure(e):
+            canvas.itemconfig(list_window, width=e.width)
+
+        list_frame.bind("<Configure>", on_frame_configure)
+        canvas.bind("<Configure>", on_canvas_configure)
+
+        def refresh():
+            for w in list_frame.winfo_children():
+                w.destroy()
+            fresh = self.controller.get_pending_officer_account_requests()
+            if not fresh:
+                tk.Label(list_frame, text="No pending requests.", fg="#a0aec0",
+                         bg="white", font=("Helvetica", 11)).pack(pady=20)
+                return
+            for req in fresh:
+                self._build_officer_request_card(list_frame, req, refresh)
+
+        refresh()
+
+    def _build_officer_request_card(self, parent, req: dict, refresh_fn):
+        card = tk.Frame(parent, bg="white", bd=0,
+                        highlightbackground="#e2e8f0", highlightthickness=1)
+        card.pack(fill="x", pady=(0, 10))
+
+        inner = tk.Frame(card, bg="white")
+        inner.pack(fill="x", padx=14, pady=12)
+
+        tk.Label(inner, text=req["new_username"], fg="#2d3748", bg="white",
+                 font=("Helvetica", 12, "bold")).pack(anchor="w")
+        tk.Label(inner, text=req["new_email"], fg="#4a5568", bg="white",
+                 font=("Helvetica", 10)).pack(anchor="w")
+        tk.Label(
+            inner,
+            text=f"District: {req['district_name']}  •  Requested by: {req['requester_name']} ({req['requester_email']})",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 9),
+        ).pack(anchor="w", pady=(2, 0))
+
+        ts = req.get("requested_at")
+        if ts:
+            tk.Label(inner, text=f"Submitted: {ts}", fg="#a0aec0",
+                     bg="white", font=("Helvetica", 9)).pack(anchor="w")
+
+        btn_row = tk.Frame(inner, bg="white")
+        btn_row.pack(anchor="e", pady=(8, 0))
+
+        def approve(rid=req["request_id"]):
+            result = self.controller.approve_officer_account_request(rid)
+            if result.get("ok"):
+                messagebox.showinfo("Approved", result.get("message", "Officer account created."))
+                refresh_fn()
+            else:
+                messagebox.showerror("Error", result.get("error", "Could not approve."))
+
+        def reject(rid=req["request_id"]):
+            result = self.controller.reject_officer_account_request(rid)
+            if result.get("ok"):
+                messagebox.showinfo("Rejected", result.get("message", "Request rejected."))
+                refresh_fn()
+            else:
+                messagebox.showerror("Error", result.get("error", "Could not reject."))
+
+        ctk.CTkButton(
+            btn_row,
+            text="Approve",
+            fg_color="#38a169",
+            hover_color="#2f855a",
+            text_color="white",
+            corner_radius=8,
+            height=30,
+            width=90,
+            font=("Helvetica", 11),
+            command=approve,
+        ).pack(side="left", padx=(0, 8))
+
+        ctk.CTkButton(
+            btn_row,
+            text="Reject",
+            fg_color="#e53e3e",
+            hover_color="#c53030",
+            text_color="white",
+            corner_radius=8,
+            height=30,
+            width=90,
+            font=("Helvetica", 11),
+            command=reject,
+        ).pack(side="left")
 
     def _build_two_panel(self):
         panels = tk.Frame(self.content_frame, bg="#f0f4f8")

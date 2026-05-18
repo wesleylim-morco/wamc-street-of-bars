@@ -908,6 +908,49 @@ class Controller:
             confirm=confirm,
         )
 
+    def request_police_account_other_district(
+        self,
+        target_district_id: int,
+        username: str,
+        email: str,
+        password: str,
+        confirm: str,
+    ) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "No logged-in user found."}
+        if (user.role or "").strip().lower() != "officer":
+            return {"ok": False, "error": "Only police officers can request officer accounts."}
+        return self.police_model.request_officer_account(
+            requester_email=user.email,
+            target_district_id=target_district_id,
+            username=username,
+            email=email,
+            password=password,
+            confirm=confirm,
+        )
+
+    def get_pending_officer_account_requests(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+        return self.police_model.get_pending_officer_requests(user.email)
+
+    def approve_officer_account_request(self, request_id: int) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "No logged-in user found."}
+        return self.police_model.approve_officer_request(request_id, user.email)
+
+    def reject_officer_account_request(self, request_id: int) -> dict:
+        user = self.model.current_user
+        if not user:
+            return {"ok": False, "error": "No logged-in user found."}
+        return self.police_model.reject_officer_request(request_id, user.email)
+
+    def get_police_all_districts(self) -> list[dict]:
+        return self.police_model.get_all_districts()
+
     # Messaging
     def get_inbox(self) -> list[dict]:
         user = self.model.current_user
