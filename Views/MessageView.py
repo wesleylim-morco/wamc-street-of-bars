@@ -599,8 +599,31 @@ class MessageView(tk.Frame):
         self._detail_frame.grid_rowconfigure(0, weight=1)
         self._detail_frame.grid_columnconfigure(0, weight=1)
 
-        compose_wrap = tk.Frame(self._detail_frame, bg="white")
-        compose_wrap.grid(row=0, column=0, sticky="nsew", padx=20, pady=16)
+        compose_canvas = tk.Canvas(self._detail_frame, bg="white", highlightthickness=0)
+        compose_canvas.grid(row=0, column=0, sticky="nsew")
+
+        compose_scroll = tk.Scrollbar(
+            self._detail_frame,
+            orient="vertical",
+            command=compose_canvas.yview,
+        )
+        compose_scroll.grid(row=0, column=1, sticky="ns")
+        compose_canvas.configure(yscrollcommand=compose_scroll.set)
+
+        compose_outer = tk.Frame(compose_canvas, bg="white")
+        compose_window = compose_canvas.create_window((0, 0), window=compose_outer, anchor="nw")
+
+        compose_outer.bind(
+            "<Configure>",
+            lambda e: compose_canvas.configure(scrollregion=compose_canvas.bbox("all")),
+        )
+        compose_canvas.bind(
+            "<Configure>",
+            lambda e: compose_canvas.itemconfig(compose_window, width=e.width),
+        )
+
+        compose_wrap = tk.Frame(compose_outer, bg="white")
+        compose_wrap.pack(fill="both", expand=True, padx=20, pady=16)
         compose_wrap.grid_columnconfigure(1, weight=1)
 
         tk.Label(

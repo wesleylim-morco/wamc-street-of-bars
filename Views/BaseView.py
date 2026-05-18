@@ -278,6 +278,12 @@ class BaseView(tk.Frame):
         self.stop_auto_refresh()
         self.clear_main()
 
+        cols, rows = self.main_container.grid_size()
+        for row in range(rows + 1):
+            self.main_container.grid_rowconfigure(row, weight=0, minsize=0)
+        for col in range(cols + 1):
+            self.main_container.grid_columnconfigure(col, weight=0, minsize=0)
+
         self.main_container.grid_rowconfigure(0, weight=1)
         self.main_container.grid_columnconfigure(0, weight=1)
 
