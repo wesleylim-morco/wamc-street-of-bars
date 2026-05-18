@@ -11,7 +11,9 @@
       "registration_error_title": "Registration Error",
       "registration_error_message": "Registration failed",
       "account_created_title": "Account Created",
-      "account_created_message": "Account created successfully.\n\nName: {name}\nEmail: {email}\nRole: {role}"
+      "account_created_message": "Account created successfully.\n\nName: {name}\nEmail: {email}\nRole: {role}",
+      "inbox": "✉  Inbox",
+      "logout": "Logout"
     },
     "login": {
       "title": "Login",
@@ -325,7 +327,9 @@
       "registration_error_title": "Error de registro",
       "registration_error_message": "Error en el registro",
       "account_created_title": "Cuenta creada",
-      "account_created_message": "Cuenta creada con éxito.\n\nNombre: {name}\nCorreo: {email}\nRol: {role}"
+      "account_created_message": "Cuenta creada con éxito.\n\nNombre: {name}\nCorreo: {email}\nRol: {role}",
+      "inbox": "✉  Bandeja",
+      "logout": "Cerrar sesión"
     },
     "login": {
       "title": "Iniciar Sesión",

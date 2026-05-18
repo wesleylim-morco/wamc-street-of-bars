@@ -25,15 +25,21 @@ class BarOwnerView(BaseView):
         self.camera_thread = None
         self.camera_latest_frame = None
 
-        self.sub_role_label.config(text=self._t("sub_role", default="Smart Venue Dashboard", area="header"))
-        self.role_label.config(text=self._t("role", default="Bar Owner", area="header"))
-        self.subtitle_label.config(
-            text=self._t("subtitle", default="📡 Automatic monitoring from the sensor hub. Display-only dashboard.")
-        )
+        self._apply_static_translations()
 
         self._scroll_canvas = None
         self._scroll_frame = None
         self._scrollbar = None
+
+    def _apply_static_translations(self) -> None:
+        self.sub_role_label.config(text=self._t("sub_role", default="Smart Venue Dashboard", area="header"))
+        self.role_label.config(text=self._t("role", default="Bar Owner", area="header"))
+        self.subtitle_label.config(
+            text=self._t(
+                "subtitle",
+                default="📡 Automatic monitoring from the sensor hub. Display-only dashboard.",
+            )
+        )
 
     def _setup_scroll(self):
         """Replace main_container content area with a scrollable canvas."""
@@ -114,6 +120,8 @@ class BarOwnerView(BaseView):
     def on_show(self):
         super().on_show()
 
+        self._apply_static_translations()
+
         if self._scroll_canvas is None:
             self._setup_scroll()
 
@@ -122,6 +130,27 @@ class BarOwnerView(BaseView):
 
         if hasattr(self, "update_district_badge"):
             self.update_district_badge()
+
+    def set_language(self, lang: str) -> None:
+        if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
+            self.welcome_text.config(text=self.controller.get_current_user())
+        if hasattr(self, "map_button") and self.map_button.winfo_exists():
+            self.map_button.configure(
+                text=self.controller.t("common", "crowdedness_map", default="Crowdedness Map")
+            )
+        if hasattr(self, "inbox_button") and self.inbox_button.winfo_exists():
+            self.inbox_button.configure(
+                text=self.controller.t("common", "inbox", default="✉  Inbox")
+            )
+        if hasattr(self, "logout_button") and self.logout_button.winfo_exists():
+            self.logout_button.configure(
+                text=self.controller.t("common", "logout", default="Logout")
+            )
+        self.update_language_buttons()
+        self._apply_static_translations()
+        self.clear_main()
+        self.build_dashboard()
+        self.update_inbox_badge()
 
     def on_hide(self):
         super().on_hide()
