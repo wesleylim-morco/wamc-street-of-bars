@@ -103,7 +103,7 @@ class CityCouncilView(BaseView):
             for widget in button_frame.winfo_children():
                 widget.destroy()
 
-            for col in range(5):
+            for col in range(4):
                 button_frame.grid_columnconfigure(col, weight=0)
 
             self.incoming_requests_button = ctk.CTkButton(
@@ -174,20 +174,6 @@ class CityCouncilView(BaseView):
             )
             self._badge_label.place_forget()
 
-            self.logout_button = ctk.CTkButton(
-                button_frame,
-                text=self._t("logout", default="Logout"),
-                fg_color="#e74c3c",
-                hover_color="#c0392b",
-                text_color="white",
-                corner_radius=12,
-                height=36,
-                border_width=1,
-                border_color="#ec7063",
-                font=("Helvetica", 12),
-                command=self.logout,
-            )
-            self.logout_button.grid(row=0, column=4, padx=(8, 0), pady=10, sticky="e")
             return
 
         # Fallback for layouts that only expose button_left_frame.
