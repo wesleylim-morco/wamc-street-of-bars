@@ -502,10 +502,11 @@ class PoliceModel:
                 JOIN users u ON LOWER(u.email) = LOWER(oar.requester_email)
                 WHERE oar.status = 'pending'
                   AND oar.target_district_id IN (
-                      SELECT ps.district_id
-                      FROM officers_in_station ois
-                      JOIN police_stations ps ON ps.station_id = ois.station_id
-                      WHERE LOWER(ois.email) = LOWER(%s)
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
                   )
                 ORDER BY oar.requested_at DESC
                 """,
@@ -537,10 +538,11 @@ class PoliceModel:
                 WHERE oar.request_id = %s
                   AND oar.status = 'pending'
                   AND oar.target_district_id IN (
-                      SELECT ps.district_id
-                      FROM officers_in_station ois
-                      JOIN police_stations ps ON ps.station_id = ois.station_id
-                      WHERE LOWER(ois.email) = LOWER(%s)
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
                   )
                 """,
                 (request_id, reviewer_email),
@@ -631,10 +633,11 @@ class PoliceModel:
                 WHERE request_id = %s
                   AND status = 'pending'
                   AND target_district_id IN (
-                      SELECT ps.district_id
-                      FROM officers_in_station ois
-                      JOIN police_stations ps ON ps.station_id = ois.station_id
-                      WHERE LOWER(ois.email) = LOWER(%s)
+                      SELECT cc.district_id
+                      FROM members_per_council mpc
+                      JOIN city_councils cc ON cc.council_id = mpc.council_id
+                      WHERE LOWER(mpc.email) = LOWER(%s)
+                        AND cc.district_id IS NOT NULL
                   )
                 """,
                 (reviewer_email, request_id, reviewer_email),
