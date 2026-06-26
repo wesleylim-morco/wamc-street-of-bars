@@ -197,4 +197,143 @@ class Controller:
         ]
 
     def get_sensor_data_by_district(self, district: str) -> dict:
-        return (district, {"crowd_density": "N/A", "air_quality": "N/A"})
+        """Peak occupancy + air quality across the bars in a district.
+        Returns a dict (previously returned a tuple, which crashed callers)."""
+        bars = self.load_bars_by_district(district)
+        latest = self.model.get_latest_reading_per_bar()
+
+        occs = [latest[b["id"]]["occupancy"] for b in bars if b["id"] in latest]
+        aqis = [latest[b["id"]]["aqi"] for b in bars if b["id"] in latest]
+
+        if not occs:
+            return {"crowd_density": "N/A", "air_quality": "N/A"}
+
+        return {"crowd_density": max(occs), "air_quality": max(aqis)}
+
+    # City Council monitoring accessors
+    # The view calls only these; all reading logic stays here / in Model.
+    @staticmethod
+    def _crowd_status(pct):
+        if pct is None:
+            return "No data"
+        if pct >= 100:
+            return "Over capacity"
+        if pct >= 80:
+            return "High"
+        if pct >= 50:
+            return "Moderate"
+        return "Low"
+
+    @staticmethod
+    def _air_status(aqi):
+        if aqi is None:
+            return "No data"
+        if aqi <= 50:
+            return "Good"
+        if aqi <= 100:
+            return "Moderate"
+        return "Poor"
+
+    def get_total_bar_count(self) -> int:
+        """How many bars are registered across all districts."""
+        return len(self.load_bars_from_json())
+
+    def get_council_bar_data(self) -> list[dict]:
+        """Every bar merged with its latest reading, capacity and status.
+        This is what the per-bar cards render from."""
+        bars = self.load_bars_from_json()
+        latest = self.model.get_latest_reading_per_bar()
+        caps = self.model.load_bar_capacities()
+
+        result: list[dict] = []
+        for b in bars:
+            bid = b["id"]
+            reading = latest.get(bid)
+            cap = caps.get(bid)
+
+            occ = reading.get("occupancy") if reading else None
+            aqi = reading.get("aqi") if reading else None
+            ldr = reading.get("ldr") if reading else None
+
+            pct = round(100 * occ / cap) if (occ is not None and cap) else None
+
+            result.append({
+                **b,
+                "capacity": cap,
+                "occupancy": occ,
+                "aqi": aqi,
+                "ldr": ldr,
+                "occupancy_pct": pct,
+                "crowd_status": self._crowd_status(pct),
+                "air_status": self._air_status(aqi),
+                "has_reading": reading is not None,
+            })
+        return result
+
+    def get_bar_alerts(self) -> list[dict]:
+        """Bars currently over capacity or with poor air quality."""
+        alerts: list[dict] = []
+        for b in self.get_council_bar_data():
+            pct = b["occupancy_pct"]
+            aqi = b["aqi"]
+
+            if pct is not None and pct >= 100:
+                alerts.append({
+                    "bar_name": b["name"],
+                    "district": b["district"],
+                    "type": "Overcrowding",
+                    "severity": "high",
+                    "message": f"{b['name']} is over capacity ({b['occupancy']}/{b['capacity']})",
+                })
+
+            if aqi is not None and aqi > 100:
+                alerts.append({
+                    "bar_name": b["name"],
+                    "district": b["district"],
+                    "type": "Air Quality",
+                    "severity": "high",
+                    "message": f"{b['name']} has poor air quality (AQI {aqi})",
+                })
+        return alerts
+
+    def get_report_data(self, days: int) -> dict:
+        """Aggregate readings over the last `days` days.
+        Uses PEAK (not average) so dangerous spikes aren't masked."""
+        readings = self.model.get_readings_within_days(days)
+        bars = {b["id"]: b for b in self.load_bars_from_json()}
+        caps = self.model.load_bar_capacities()
+
+        agg: dict[int, dict] = {}
+        for r in readings:
+            bid = r.get("bar_id")
+            if bid is None:
+                continue
+            a = agg.setdefault(bid, {"peak_occupancy": 0, "peak_aqi": 0, "count": 0})
+            a["peak_occupancy"] = max(a["peak_occupancy"], r.get("occupancy", 0))
+            a["peak_aqi"] = max(a["peak_aqi"], r.get("aqi", 0))
+            a["count"] += 1
+
+        per_bar: list[dict] = []
+        for bid, a in agg.items():
+            info = bars.get(bid, {})
+            per_bar.append({
+                "bar_id": bid,
+                "name": info.get("name", f"Bar {bid}"),
+                "district": info.get("district", ""),
+                "capacity": caps.get(bid),
+                "peak_occupancy": a["peak_occupancy"],
+                "peak_aqi": a["peak_aqi"],
+                "reading_count": a["count"],
+            })
+
+        per_bar.sort(key=lambda x: x["peak_occupancy"], reverse=True)
+        busiest = per_bar[0] if per_bar else None
+        worst_air = max(per_bar, key=lambda x: x["peak_aqi"]) if per_bar else None
+
+        return {
+            "days": days,
+            "reading_count": len(readings),
+            "per_bar": per_bar,
+            "busiest": busiest,
+            "worst_air": worst_air,
+        }
