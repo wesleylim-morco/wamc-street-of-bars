@@ -12,3 +12,7 @@ class PoliceOfficerView(BaseView):
         self.subtitle_label.config(text="Live camera inventory, alert triage, and quick actions for Street of Bars")
 
         self.clear_main()
+
+        # Camera streams for each bar
+        # Take picture and save picture to db
+        # Show saved pictures from db

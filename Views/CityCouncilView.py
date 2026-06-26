@@ -12,3 +12,11 @@ class CityCouncilView(BaseView):
         self.subtitle_label.config(text="Monitor occupancy and lighting levels across all registered venues")
 
         self.clear_main()
+
+        # 3-Day Report
+        # Weekly Report
+
+        # Total bar count
+        # Bar alerts
+
+        # Bars with occupancy and air quality readings
