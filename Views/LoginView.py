@@ -54,7 +54,10 @@ class LoginView(AccountView):
         )
         self.toggle_button.pack(side="right")
 
-        self.primaryButton.configure(text="Login", command=self.on_login)
+        self.primaryButton.configure(
+            text="Login", 
+            command=self.on_login)
+        
         self.secondaryButton.configure(
             text="Create an Account",
             command=lambda: self.controller.nav.show("Register")

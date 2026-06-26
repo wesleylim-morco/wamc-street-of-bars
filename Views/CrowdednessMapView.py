@@ -14,6 +14,7 @@ class CrowdednessMapView(BaseView):
         self.welcome_text.destroy()
         self.sub_role_label.destroy()
         self.hide_subtitle()
+        self.logout_button.destroy()
 
         # Header configurations
         self.header.configure(fg_color="#1e293b", height=80)

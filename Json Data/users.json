@@ -1,32 +1,68 @@
 [
   {
-    "name": "Chris",
-    "email": "chris@gmail.com",
-    "password": "12345",
-    "role": "Bar Owner"
-  },
-  {
     "name": "Alex",
     "email": "alex@gmail.com",
     "password": "12345",
     "role": "Customer"
   },
   {
-    "name": "Pablo",
-    "email": "pablo@gmail.com",
+    "name": "Chris",
+    "email": "chris@gmail.com",
+    "password": "12345",
+    "role": "Bar Owner"
+  },
+  {
+    "name": "Waseem",
+    "email": "waseem@gmail.com",
+    "password": "12345",
+    "role": "Bar Owner"
+  },
+  {
+    "name": "Daniel",
+    "email": "daniel@gmail.com",
+    "password": "12345",
+    "role": "Bar Owner"
+  },
+  {
+    "name": "Sergio",
+    "email": "sergio@gmail.com",
+    "password": "12345",
+    "role": "Bar Owner"
+  },
+  {
+    "name": "Albert",
+    "email": "albert@gmail.com",
     "password": "12345",
     "role": "Police Officer"
   },
   {
-    "name": "wesley",
+    "name": "Miqueas",
+    "email": "miqueas@gmail.com",
+    "password": "12345",
+    "role": "Police Officer"
+  },
+  {
+    "name": "Robert",
+    "email": "robert@gmail.com",
+    "password": "12345",
+    "role": "Police Officer"
+  },
+  {
+    "name": "Wesley",
     "email": "wesley@gmail.com",
     "password": "12345",
-    "role": "Police Officer"
+    "role": "City Council"
   },
   {
-    "name": "chris",
-    "email": "chris@gmail.co",
-    "password": "123456",
-    "role": "Bar Owner"
+    "name": "James",
+    "email": "james@gmail.com",
+    "password": "12345",
+    "role": "City Council"
+  },
+  {
+    "name": "Richard",
+    "email": "richard@gmail.com",
+    "password": "12345",
+    "role": "City Council"
   }
 ]

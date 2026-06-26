@@ -1,19 +1,19 @@
 {
     "districts": [
         {
-            "name": "District A",
+            "name": "Downtown",
             "bars": [
                 {
                     "id": 1,
-                    "name": "The Neon Lounge",
-                    "address": "Street of Bars #12",
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
+                    "name": "Neon Nights",
+                    "address": "12 Main St",
+                    "capacity": 120
                 },
                 {
                     "id": 2,
-                    "name": "Purple Haze Bar",
-                    "address": "Street of Bars #15",
+                    "name": "Pulse Club",
+                    "address": "45 King St",
+                    "capacity": 90,
                     "owner_email": "asdas",
                     "status_icon": "Unknown",
                     "status": "Unknown"
@@ -21,33 +21,67 @@
             ]
         },
         {
-            "name": "District B",
+            "name": "Financial District",
             "bars": [
                 {
                     "id": 3,
-                    "name": "Bar 3",
-                    "address": "Street of Bars #16",
+                    "name": "Sky Lounge",
+                    "address": "88 Market St",
+                    "capacity": 200,
                     "status_icon": "Unknown",
                     "status": "Unknown"
                 },
                 {
+                    "id": 8,
+                    "name": "Elite Club",
+                    "address": "100 Finance Ave",
+                    "capacity": 180
+                }
+            ]
+        },
+        {
+            "name": "Riverside",
+            "bars": [
+                {
                     "id": 4,
-                    "name": "Bar 4",
-                    "address": "Street of Bars #17",
+                    "name": "River Bar",
+                    "address": "3 Water Rd",
+                    "capacity": 110,
                     "status_icon": "Unknown",
                     "status": "Unknown"
                 }
             ]
         },
         {
-            "name": "District C",
+            "name": "Old Town",
             "bars": [
                 {
                     "id": 5,
-                    "name": "Bar 5",
-                    "address": "Street of Bars #18",
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
+                    "name": "Vintage Pub",
+                    "address": "7 Old St",
+                    "capacity": 80
+                }
+            ]
+        },
+        {
+            "name": "University Area",
+            "bars": [
+                {
+                    "id": 6,
+                    "name": "Campus Bar",
+                    "address": "21 College Ave",
+                    "capacity": 140
+                }
+            ]
+        },
+        {
+            "name": "Tech Park",
+            "bars": [
+                {
+                    "id": 7,
+                    "name": "Tech Brew",
+                    "address": "9 Innovation Dr",
+                    "capacity": 130
                 }
             ]
         }

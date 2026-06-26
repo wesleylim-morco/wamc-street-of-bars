@@ -83,6 +83,21 @@ class BaseView(tk.Frame):
         )
         self.map_button.pack(anchor="e")
 
+        self.logout_button = ctk.CTkButton(
+            right,
+            text="Logout",
+            fg_color="#e74c3c",
+            hover_color="#c0392b",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            border_width=1,
+            border_color="#ec7063",
+            font=("Helvetica", 12),
+            command=self.logout
+        )
+        self.logout_button.pack(side="left")
+
     def build_subtitle(self):
         self.subtitle_wrap = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.subtitle_wrap.pack(fill="x", padx=40, pady=(16, 0))
@@ -141,3 +156,7 @@ class BaseView(tk.Frame):
     def on_show(self):
         if hasattr(self, "welcome_text") and self.welcome_text.winfo_exists():
             self.welcome_text.config(text=self.controller.get_current_user())
+    
+    def logout(self):
+        self.controller.model.current_user = None
+        self.controller.nav.route("Login")

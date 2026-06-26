@@ -13,47 +13,72 @@ class AccountView(tk.Frame):
         self.build_background()
         self.build_main_area()
 
-        self.hide_password_image = ImageTk.PhotoImage(Image.open("Images/hide_password.png").resize((24, 24)))
-        self.show_password_image = ImageTk.PhotoImage(Image.open("Images/show_password.png").resize((24, 24)))
+        self.hide_password_image = ctk.CTkImage(light_image=Image.open("Images/hide_password.png"), size=(24, 24))
+        self.show_password_image = ctk.CTkImage(light_image=Image.open("Images/show_password.png"), size=(24, 24))
 
     def build_background(self):
-        self.main_frame = tk.Frame(self, bg="#f0f4f8")
+        # Canvas fills the whole frame for drawing blobs + letters
+        self.main_frame = tk.Canvas(self, bg="white", highlightthickness=0)
         self.main_frame.pack(fill="both", expand=True)
 
-    def build_main_area(self):
-        # Scrollable outer frame to handle long content like Register
-        outer = tk.Frame(self.main_frame, bg="#f0f4f8")
-        outer.pack(fill="both", expand=True)
+        # Redraw background whenever window resizes
+        self.main_frame.bind("<Configure>", self.draw_background)
 
-        # Center card
+    def draw_background(self, event=None):
+        w = self.main_frame.winfo_width()
+        h = self.main_frame.winfo_height()
+
+        self.main_frame.delete("background")
+
+        # Top left dark blue blob
+        self.main_frame.create_oval(
+            -200, -200, w * 0.55, h * 0.75,
+            fill="#1565C0", outline="", tags="background"
+        )
+
+        # Bottom right light blue blob
+        self.main_frame.create_oval(
+            w * 0.45, h * 0.35, w + 200, h + 200,
+            fill="#90CAF9", outline="", tags="background"
+        )
+
+        # Calculate font size based on window size so letters scale too
+        font_size = max(80, int(h * 0.35))
+        positions = [0.08, 0.28, 0.72, 0.92]
+
+        letters = ["W", "A", "M", "C"]
+
+        for letter, pos in zip(letters, positions):
+            self.main_frame.create_text(
+                w * pos, h * 0.55,
+                text=letter,
+                font=("Helvetica", font_size, "bold"),
+                fill="white",
+                anchor="center",
+                tags="background"
+            )
+
+    def build_main_area(self):
+        # Card sits ON TOP of the canvas using place
         self.center_container = ctk.CTkFrame(
-            outer,
+            self,
             fg_color="white",
             corner_radius=20,
             border_width=1,
             border_color="#e2e8f0",
             width=420
         )
-        self.center_container.pack(pady=40, anchor="n")
+        self.center_container.place(relx=0.5, rely=0.5, anchor="center")
 
         # Logo
-        try:
-            logo_img = Image.open("Images/logo.png").convert("RGBA").resize((64, 64))
-            self.logo_photo = ImageTk.PhotoImage(logo_img)
-            logo_label = tk.Label(
-                self.center_container,
-                image=self.logo_photo,
-                bg="white"
-            )
-            logo_label.pack(pady=(30, 10))
-        except Exception:
-            tk.Label(
-                self.center_container,
-                text="WAMC",
-                font=("Helvetica", 20, "bold"),
-                fg="#4da6ff",
-                bg="white"
-            ).pack(pady=(30, 10))
+        logo_img = Image.open("Images/logo.png").convert("RGBA").resize((64, 64))
+        self.logo_photo = ImageTk.PhotoImage(logo_img)
+        logo_label = tk.Label(
+            self.center_container,
+            image=self.logo_photo,
+            bg="white"
+        )
+        logo_label.pack(pady=(30, 10))
 
         # Title
         self.title_label = tk.Label(
