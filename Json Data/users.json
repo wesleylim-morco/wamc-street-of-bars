@@ -1,65 +1,76 @@
 [
   {
+    "id": 1,
     "name": "Alex",
     "email": "alex@gmail.com",
     "password": "12345",
     "role": "Customer"
   },
   {
+    "id": 2,
     "name": "Chris",
     "email": "chris@gmail.com",
     "password": "12345",
     "role": "Bar Owner"
   },
   {
+    "id": 3,
     "name": "Waseem",
     "email": "waseem@gmail.com",
     "password": "12345",
     "role": "Bar Owner"
   },
   {
+    "id": 4,
     "name": "Daniel",
     "email": "daniel@gmail.com",
     "password": "12345",
     "role": "Bar Owner"
   },
   {
+    "id": 5,
     "name": "Sergio",
     "email": "sergio@gmail.com",
     "password": "12345",
     "role": "Bar Owner"
   },
   {
+    "id": 6,
     "name": "Albert",
     "email": "albert@gmail.com",
     "password": "12345",
     "role": "Police Officer"
   },
   {
+    "id": 7,
     "name": "Miqueas",
     "email": "miqueas@gmail.com",
     "password": "12345",
     "role": "Police Officer"
   },
   {
+    "id": 8,
     "name": "Robert",
     "email": "robert@gmail.com",
     "password": "12345",
     "role": "Police Officer"
   },
   {
+    "id": 9,
     "name": "Wesley",
     "email": "wesley@gmail.com",
     "password": "12345",
     "role": "City Council"
   },
   {
+    "id": 10,
     "name": "James",
     "email": "james@gmail.com",
     "password": "12345",
     "role": "City Council"
   },
   {
+    "id": 11,
     "name": "Richard",
     "email": "richard@gmail.com",
     "password": "12345",

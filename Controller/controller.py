@@ -164,7 +164,8 @@ class Controller:
                 "id": b.id,
                 "name": b.name,
                 "address": b.address,
-                "district": b.district,  
+                "district": b.district,
+                "owner_id": b.owner_id,
             })
         return items
 
@@ -184,15 +185,16 @@ class Controller:
         """Returns bars filtered by district."""
         all_bars = self.load_bars_from_json()
         return [b for b in all_bars if b.get("district") == district]
+    
+    def load_bars_for_current_owner(self) -> list[dict]:
+        user = self.model.current_user
+        if not user:
+            return []
+
+        return [
+            bar for bar in self.load_bars_from_json()
+            if str(bar.get("owner_id")) == str(user.id)
+        ]
 
     def get_sensor_data_by_district(self, district: str) -> dict:
-        """
-        Returns sensor readings for a district.
-        Swap placeholders with real sensor reads in Sprint 5.
-        """
-        placeholder = {
-            "District A": {"crowd_density": 72, "air_quality": 45},
-            "District B": {"crowd_density": 30, "air_quality": 110},
-            "District C": {"crowd_density": 55, "air_quality": 78},
-        }
-        return placeholder.get(district, {"crowd_density": "N/A", "air_quality": "N/A"})
+        return (district, {"crowd_density": "N/A", "air_quality": "N/A"})

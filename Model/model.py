@@ -9,6 +9,7 @@ class Bar:
     name: str
     address: str
     district: str = ""  
+    owner_id: Any = None
 
 @dataclass
 class RegistrationResult:
@@ -17,7 +18,8 @@ class RegistrationResult:
     form_error: Optional[str] = None
 
 class User:
-    def __init__(self, name: str, email: str, role: str):
+    def __init__(self, id, name: str, email: str, role: str):
+        self.id = id
         self.name = name
         self.email = email
         self.role = role
@@ -49,6 +51,7 @@ class Model:
                 if (u.get("password") or "").strip() == password:
                     print(f"Welcome {u.get('name', '')}")
                     user = User(
+                        id=(u.get("id")),
                         name=(u.get("name") or "").strip(),
                         email=email,
                         role=(u.get("role") or "").strip()
@@ -102,7 +105,17 @@ class Model:
             if (u.get("email") or "").strip().lower() == email:
                 return RegistrationResult(ok=False, field_errors={"email": "Email already registered"})
 
+        next_id = 1
+        existing_ids = [
+            u.get("id")
+            for u in users
+            if isinstance(u.get("id"), int)
+        ]
+        if existing_ids:
+            next_id = max(existing_ids) + 1
+
         record = {
+            "id": next_id,
             "name": username,
             "email": email,
             "password": password,
@@ -140,9 +153,10 @@ class Model:
                 bar_id = b.get("id")
                 name = (b.get("name") or "").strip()
                 address = (b.get("address") or "").strip()
+                owner_id = b.get("owner_id")
                 if bar_id is None or not name:
                     continue
-                bars.append(Bar(bar_id, name, address, district_name))
+                bars.append(Bar(bar_id, name, address, district_name, owner_id))
 
         self.bars = bars
         return bars

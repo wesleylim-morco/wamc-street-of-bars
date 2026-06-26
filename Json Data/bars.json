@@ -2,19 +2,23 @@
     "districts": [
         {
             "name": "Downtown",
+            "min_x": 0,
+            "max_x": 33,
+            "min_y": 0,
+            "max_y": 50,
             "bars": [
                 {
                     "id": 1,
                     "name": "Neon Nights",
                     "address": "12 Main St",
-                    "capacity": 120
+                    "capacity": 120,
+                    "owner_id": 2
                 },
                 {
                     "id": 2,
                     "name": "Pulse Club",
                     "address": "45 King St",
                     "capacity": 90,
-                    "owner_email": "asdas",
                     "status_icon": "Unknown",
                     "status": "Unknown"
                 }
@@ -22,6 +26,10 @@
         },
         {
             "name": "Financial District",
+            "min_x": 33,
+            "max_x": 67,
+            "min_y": 0,
+            "max_y": 50,
             "bars": [
                 {
                     "id": 3,
@@ -41,6 +49,10 @@
         },
         {
             "name": "Riverside",
+            "min_x": 0,
+            "max_x": 33,
+            "min_y": 50,
+            "max_y": 100,
             "bars": [
                 {
                     "id": 4,
@@ -54,6 +66,10 @@
         },
         {
             "name": "Old Town",
+            "min_x": 67,
+            "max_x": 100,
+            "min_y": 0,
+            "max_y": 50,
             "bars": [
                 {
                     "id": 5,
@@ -65,6 +81,10 @@
         },
         {
             "name": "University Area",
+            "min_x": 33,
+            "max_x": 67,
+            "min_y": 50,
+            "max_y": 100,
             "bars": [
                 {
                     "id": 6,
@@ -76,6 +96,10 @@
         },
         {
             "name": "Tech Park",
+            "min_x": 67,
+            "max_x": 100,
+            "min_y": 50,
+            "max_y": 100,
             "bars": [
                 {
                     "id": 7,
