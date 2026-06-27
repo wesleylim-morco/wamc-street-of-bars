@@ -6,12 +6,7 @@ from Views.BaseView import BaseView
 
 
 class PoliceOfficerView(BaseView):
-    """Visual shell for the police camera dashboard.
 
-    Camera connections and capture actions are intentionally deferred. The view
-    currently uses the existing bar inventory to show where each camera stream
-    will appear once that functionality is added.
-    """
 
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
@@ -328,7 +323,7 @@ class PoliceOfficerView(BaseView):
         ).pack(side="left")
 
     def _bind_mousewheel_tree(self, widget: tk.Widget) -> None:
-        """Make wheel scrolling work over cards without global event bindings."""
+
         widget.bind("<MouseWheel>", self._on_mousewheel)
         widget.bind("<Button-4>", lambda _event: self._scroll_units(-1))
         widget.bind("<Button-5>", lambda _event: self._scroll_units(1))
