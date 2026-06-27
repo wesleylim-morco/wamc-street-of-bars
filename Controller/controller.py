@@ -1,5 +1,6 @@
 import tkinter as tk
 from tkinter import messagebox
+from datetime import datetime
 
 from Model.model import Model
 
@@ -210,8 +211,10 @@ class Controller:
 
         return {"crowd_density": max(occs), "air_quality": max(aqis)}
 
+    # ---------------------------------------------------------------
     # City Council monitoring accessors
     # The view calls only these; all reading logic stays here / in Model.
+    # ---------------------------------------------------------------
     @staticmethod
     def _crowd_status(pct):
         if pct is None:
@@ -336,4 +339,55 @@ class Controller:
             "per_bar": per_bar,
             "busiest": busiest,
             "worst_air": worst_air,
+        }
+
+    def _report_hourly(self, days: int) -> list[dict]:
+        """Average occupancy % and AQI per night-hour (18:00–02:00) over the window.
+        Drives the by-hour charts."""
+        readings = self.model.get_readings_within_days(days)
+        caps = self.model.load_bar_capacities()
+
+        order = [18, 19, 20, 21, 22, 23, 0, 1, 2]
+        buckets = {h: {"occ_pct_sum": 0.0, "aqi_sum": 0, "n": 0} for h in order}
+
+        for r in readings:
+            ts = r.get("timestamp")
+            try:
+                hour = datetime.fromisoformat(ts).hour
+            except (ValueError, TypeError):
+                continue
+            if hour not in buckets:
+                continue
+            cap = caps.get(r.get("bar_id"))
+            if cap:
+                buckets[hour]["occ_pct_sum"] += 100 * r.get("occupancy", 0) / cap
+            buckets[hour]["aqi_sum"] += r.get("aqi", 0)
+            buckets[hour]["n"] += 1
+
+        hourly = []
+        for h in order:
+            b = buckets[h]
+            n = b["n"]
+            if n == 0:
+                continue  # skip hours with no readings so charts have no gaps
+            hourly.append({
+                "hour": h,
+                "avg_occupancy_pct": round(b["occ_pct_sum"] / n),
+                "avg_aqi": round(b["aqi_sum"] / n),
+                "count": n,
+            })
+        return hourly
+
+    def get_full_report(self, days: int) -> dict:
+        """Everything a report popup / export needs in one call:
+        summary KPIs, per-bar peaks, and hourly averages."""
+        data = self.get_report_data(days)
+        return {
+            "window_days": days,
+            "generated_at": datetime.now().isoformat(timespec="seconds"),
+            "reading_count": data["reading_count"],
+            "busiest": data["busiest"],
+            "worst_air": data["worst_air"],
+            "per_bar": data["per_bar"],
+            "hourly": self._report_hourly(days),
         }
