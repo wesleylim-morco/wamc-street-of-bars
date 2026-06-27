@@ -532,3 +532,65 @@ class Controller:
             return dt.date() if dt.hour >= 18 else (dt.date() - timedelta(days=1))
 
         return night_date(min(times)), night_date(max(times))
+
+    def _night_headline(self, day: date, metric: str, bar_id, caps):
+        """The single headline value for one night (peak occ%/aqi, or avg light),
+        or None if that night has no data. One point per day for range views."""
+        start, end = self._night_window(day)
+        readings = self.model.get_readings_between(start, end, bar_id)
+        hourly = self._hourly_values(readings, metric, caps)
+        if not hourly:
+            return None
+        return self._headline(hourly, self.HISTORY_METRICS[metric]["kind"])
+
+    def get_range_history(self, end_day: date, granularity: str,
+                          metric: str = "occupancy", bar_id=None) -> dict:
+        """Week (7 nights) or Month (30 nights) view: one point per night.
+        Reuses the same night logic as the Day view, just bucketed by day."""
+        cfg = self.HISTORY_METRICS.get(metric, self.HISTORY_METRICS["occupancy"])
+        caps = self.model.load_bar_capacities()
+        bars_meta = {b["id"]: b for b in self.load_bars_from_json()}
+        span = 7 if granularity == "week" else 30
+
+        days = [end_day - timedelta(days=i) for i in range(span - 1, -1, -1)]
+        values = [self._night_headline(d, metric, bar_id, caps) for d in days]
+
+        if granularity == "week":
+            axis = [d.strftime("%a") for d in days]
+        else:  # month — label every 5th day so the axis isn't crowded
+            axis = [str(d.day) if (i % 5 == 0 or i == len(days) - 1) else ""
+                    for i, d in enumerate(days)]
+
+        prev_days = [d - timedelta(days=span) for d in days]
+        prev_values = [self._night_headline(d, metric, bar_id, caps) for d in prev_days]
+
+        present = [v for v in values if v is not None]
+        prev_present = [v for v in prev_values if v is not None]
+        if cfg["kind"] == "peak":
+            headline = max(present) if present else 0
+            prev_headline = max(prev_present) if prev_present else 0
+        else:
+            headline = round(sum(present) / len(present)) if present else 0
+            prev_headline = round(sum(prev_present) / len(prev_present)) if prev_present else 0
+        change = (headline - prev_headline) if prev_present else None
+
+        ws, _ = self._night_window(days[0])
+        _, we = self._night_window(days[-1])
+        window_readings = self.model.get_readings_between(ws, we, bar_id)
+        by_venue = self._night_by_venue(window_readings, metric, caps, bars_meta)
+
+        return {
+            "granularity": granularity,
+            "metric": metric,
+            "unit": cfg["unit"],
+            "headline": headline,
+            "headline_label": cfg["label"],
+            "change": change,
+            "axis": axis,
+            "primary": values,
+            "prev": prev_values,
+            "period_label": f"{days[0].strftime('%d %b')} – {days[-1].strftime('%d %b')}",
+            "prev_label": "previous " + ("week" if granularity == "week" else "month"),
+            "by_venue": by_venue,
+            "has_data": bool(present),
+        }
