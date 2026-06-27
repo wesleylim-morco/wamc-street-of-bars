@@ -1,6 +1,6 @@
 import tkinter as tk
 from tkinter import messagebox
-from datetime import datetime
+from datetime import datetime, date, time, timedelta
 
 from Model.model import Model
 
@@ -391,3 +391,133 @@ class Controller:
             "per_bar": data["per_bar"],
             "hourly": self._report_hourly(days),
         }
+
+    # Historical day-by-day view (shared: City Council = all venues,
+    # Bar Owner = one venue via bar_id). One night = 18:00 -> 03:00.
+    NIGHT_HOURS = [18, 19, 20, 21, 22, 23, 0, 1, 2]
+    HISTORY_METRICS = {
+        "occupancy": {"unit": "%",    "kind": "peak", "label": "Peak occupancy"},
+        "aqi":       {"unit": " AQI", "kind": "peak", "label": "Peak air quality (AQI)"},
+        "light":     {"unit": "",     "kind": "avg",  "label": "Avg lighting (LDR)"},
+    }
+
+    @staticmethod
+    def _night_window(day: date):
+        """A night belongs to its start date: [day 18:00, next-day 03:00]."""
+        start = datetime.combine(day, time(18, 0))
+        end = datetime.combine(day + timedelta(days=1), time(3, 0))
+        return start, end
+
+    def _hourly_values(self, readings, metric, caps) -> list[dict]:
+        """Average value per night-hour. Occupancy is % of capacity."""
+        buckets = {h: [] for h in self.NIGHT_HOURS}
+        for r in readings:
+            try:
+                hour = datetime.fromisoformat(r["timestamp"]).hour
+            except (ValueError, TypeError, KeyError):
+                continue
+            if hour not in buckets:
+                continue
+            if metric == "occupancy":
+                cap = caps.get(r.get("bar_id"))
+                if cap:
+                    buckets[hour].append(100 * r.get("occupancy", 0) / cap)
+            elif metric == "aqi":
+                buckets[hour].append(r.get("aqi", 0))
+            else:  # light
+                buckets[hour].append(r.get("ldr", 0))
+
+        hourly = []
+        for h in self.NIGHT_HOURS:
+            vals = buckets[h]
+            if vals:
+                hourly.append({"hour": h, "value": round(sum(vals) / len(vals))})
+        return hourly
+
+    @staticmethod
+    def _headline(hourly, kind) -> int:
+        if not hourly:
+            return 0
+        vals = [p["value"] for p in hourly]
+        return max(vals) if kind == "peak" else round(sum(vals) / len(vals))
+
+    def _night_by_venue(self, readings, metric, caps, bars_meta) -> list[dict]:
+        by_bar: dict = {}
+        for r in readings:
+            by_bar.setdefault(r.get("bar_id"), []).append(r)
+
+        rows = []
+        for bid, rs in by_bar.items():
+            meta = bars_meta.get(bid, {})
+            if metric == "occupancy":
+                cap = caps.get(bid) or 0
+                peak = max((r.get("occupancy", 0) for r in rs), default=0)
+                pct = round(100 * peak / cap) if cap else 0
+                value, display, status = pct, f"{pct}%", self._crowd_status(pct)
+            elif metric == "aqi":
+                peak = max((r.get("aqi", 0) for r in rs), default=0)
+                value, display, status = peak, f"{peak} AQI", self._air_status(peak)
+            else:  # light
+                vals = [r.get("ldr", 0) for r in rs]
+                avg = round(sum(vals) / len(vals)) if vals else 0
+                value, display, status = avg, str(avg), ""
+            rows.append({
+                "bar_id": bid,
+                "name": meta.get("name", f"Bar {bid}"),
+                "district": meta.get("district", ""),
+                "value": value,
+                "display": display,
+                "status": status,
+            })
+        rows.sort(key=lambda x: x["value"], reverse=True)
+        return rows
+
+    def get_day_history(self, day: date, metric: str = "occupancy", bar_id=None) -> dict:
+        cfg = self.HISTORY_METRICS.get(metric, self.HISTORY_METRICS["occupancy"])
+        caps = self.model.load_bar_capacities()
+        bars_meta = {b["id"]: b for b in self.load_bars_from_json()}
+
+        start, end = self._night_window(day)
+        readings = self.model.get_readings_between(start, end, bar_id)
+        hourly = self._hourly_values(readings, metric, caps)
+        headline = self._headline(hourly, cfg["kind"])
+
+        prev_day = day - timedelta(days=1)
+        pstart, pend = self._night_window(prev_day)
+        prev_readings = self.model.get_readings_between(pstart, pend, bar_id)
+        hourly_prev = self._hourly_values(prev_readings, metric, caps)
+        prev_headline = self._headline(hourly_prev, cfg["kind"])
+
+        change = (headline - prev_headline) if hourly_prev else None
+
+        return {
+            "date": day.isoformat(),
+            "date_label": day.strftime("%a %d %b"),
+            "prev_label": prev_day.strftime("%a %d %b"),
+            "metric": metric,
+            "unit": cfg["unit"],
+            "headline": headline,
+            "headline_kind": cfg["kind"],
+            "headline_label": cfg["label"],
+            "change": change,
+            "hourly": hourly,
+            "hourly_prev": hourly_prev,
+            "by_venue": self._night_by_venue(readings, metric, caps, bars_meta),
+            "has_data": bool(hourly),
+        }
+
+    def get_available_date_range(self):
+        times = []
+        for r in self.model.load_readings():
+            try:
+                times.append(datetime.fromisoformat(r["timestamp"]))
+            except (ValueError, TypeError, KeyError):
+                continue
+        if not times:
+            today = date.today()
+            return today, today
+
+        def night_date(dt):
+            return dt.date() if dt.hour >= 18 else (dt.date() - timedelta(days=1))
+
+        return night_date(min(times)), night_date(max(times))
