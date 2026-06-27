@@ -550,17 +550,20 @@ class Controller:
         cfg = self.HISTORY_METRICS.get(metric, self.HISTORY_METRICS["occupancy"])
         caps = self.model.load_bar_capacities()
         bars_meta = {b["id"]: b for b in self.load_bars_from_json()}
-        span = 7 if granularity == "week" else 30
-
-        days = [end_day - timedelta(days=i) for i in range(span - 1, -1, -1)]
-        values = [self._night_headline(d, metric, bar_id, caps) for d in days]
 
         if granularity == "week":
-            axis = [d.strftime("%a") for d in days]
-        else:  # month — label every 5th day so the axis isn't crowded
-            axis = [str(d.day) if (i % 5 == 0 or i == len(days) - 1) else ""
-                    for i, d in enumerate(days)]
+            # Calendar week Mon - Sun containing the anchor day
+            monday = end_day - timedelta(days=end_day.weekday())
+            days = [monday + timedelta(days=i) for i in range(7)]
+            axis = [d.strftime("%a") for d in days]            # Mon, Tue, ... Sun
+        else:
+            # Last 30 nights, numbered sequentially 1..30 (thinned so it's readable)
+            days = [end_day - timedelta(days=i) for i in range(29, -1, -1)]
+            axis = [str(i + 1) if (i == 0 or (i + 1) % 5 == 0) else ""
+                    for i in range(len(days))]
 
+        values = [self._night_headline(d, metric, bar_id, caps) for d in days]
+        span = len(days)
         prev_days = [d - timedelta(days=span) for d in days]
         prev_values = [self._night_headline(d, metric, bar_id, caps) for d in prev_days]
 
