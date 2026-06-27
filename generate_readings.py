@@ -12,55 +12,60 @@ import os
 import random
 from datetime import datetime, timedelta
  
-# Deterministic output so re-runs are reproducible (and reviewable in git)
-random.seed(42)
+# Changeable configs
+DAYS_BACK = 7 # how many nights of history to generate
+SNAPSHOT_HOUR = 22 # the newest reading lands on this hour
  
-# Bar id -> capacity, taken straight from bars.json
+# Bar id -> capacity (from bars.json)
 CAPACITIES = {1: 120, 2: 90, 3: 200, 4: 110, 5: 80, 6: 140, 7: 130, 8: 180}
  
-# A couple of bars are intentionally "problematic" so the council
-# dashboard's ALERTS section has something real to flag:
-OVERCROWD_BARS = {3}   # Sky Lounge regularly pushes past capacity
-BAD_AIR_BARS   = {5}   # Vintage Pub has poor air-quality spikes
+# Each venue's character. >1 = busy/popular (alert-prone),
+# <1 = quiet (usually normal). This is what makes different bars sit in
+# DIFFERENT status bands at the same time, instead of all-Normal / all-Alert.
+POPULARITY = {1: 0.80, 2: 0.65, 3: 1.20, 4: 0.78, 5: 0.55, 6: 1.05, 7: 0.72, 8: 1.12}
  
-# Nightlife operating hours: 18:00 -> 02:59
-def is_operating_hour(hour: int) -> bool:
-    return hour >= 18 or hour <= 2
+# Vintage Pub keeps its poor-air spikes so an air alert is always demonstrable
+BAD_AIR_BARS = {5}
  
-# How busy a bar typically is at a given hour (fraction of capacity)
+# Typical busyness by hour, as a fraction of capacity (before popularity)
 HOUR_BUSYNESS = {18: 0.30, 19: 0.40, 20: 0.55, 21: 0.70,
                  22: 0.85, 23: 0.92, 0: 0.95, 1: 0.75, 2: 0.45}
  
-DAYS_BACK = 7          # generate a full week of history
-STEP_HOURS = 1         # one reading every hour (full by-hour charts)
+ 
+def is_operating_hour(hour: int) -> bool:
+    return hour >= 18 or hour <= 2
+ 
+ 
+def most_recent_snapshot(now: datetime) -> datetime:
+    anchor = now.replace(hour=SNAPSHOT_HOUR, minute=0, second=0, microsecond=0)
+    if anchor > now:
+        anchor -= timedelta(days=1)
+    return anchor
  
  
 def generate():
     readings = []
-    now = datetime.now().replace(minute=0, second=0, microsecond=0)
+    end = most_recent_snapshot(datetime.now())
  
     for bar_id, capacity in CAPACITIES.items():
-        t = now
-        # Walk backwards in 2-hour steps across the last week
-        for _ in range((DAYS_BACK * 24) // STEP_HOURS):
+        pop = POPULARITY.get(bar_id, 1.0)
+        t = end
+        for _ in range(DAYS_BACK * 24):          # walk back hour by hour
             hour = t.hour
             if is_operating_hour(hour):
                 busy = HOUR_BUSYNESS.get(hour, 0.4)
  
-                # Occupancy: busyness * capacity, plus noise
-                occ = int(capacity * busy * random.uniform(0.85, 1.10))
-                if bar_id in OVERCROWD_BARS and random.random() < 0.35:
-                    occ = int(capacity * random.uniform(1.02, 1.18))  # over capacity
+                # Occupancy = capacity * hourly busyness * venue popularity * noise
+                occ = int(capacity * busy * pop * random.uniform(0.88, 1.10))
                 occ = max(0, occ)
  
-                # AQI: rises with crowding; mostly Good/Moderate
+                # AQI rises with crowding; mostly Good/Moderate
                 aqi = int(28 + busy * 45 + random.uniform(-8, 12))
                 if bar_id in BAD_AIR_BARS and random.random() < 0.30:
-                    aqi = int(random.uniform(105, 150))  # Poor spike
+                    aqi = int(random.uniform(105, 150))   # poor spike
                 aqi = max(10, aqi)
  
-                # LDR: ambient light level 0-100 (lower late at night)
-                ldr = int(random.uniform(20, 60))
+                ldr = int(random.uniform(20, 60))         # ambient light level
  
                 readings.append({
                     "bar_id": bar_id,
@@ -69,9 +74,8 @@ def generate():
                     "aqi": aqi,
                     "ldr": ldr,
                 })
-            t -= timedelta(hours=STEP_HOURS)
+            t -= timedelta(hours=1)
  
-    # Newest first is convenient for "latest reading" lookups
     readings.sort(key=lambda r: (r["bar_id"], r["timestamp"]), reverse=True)
  
     out_dir = "Json Data"
