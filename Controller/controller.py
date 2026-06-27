@@ -11,6 +11,7 @@ from Views.BarOwnerView import BarOwnerView
 from Views.CityCouncilView import CityCouncilView
 from Views.PoliceOfficerView import PoliceOfficerView
 from Views.CrowdednessMapView import CrowdednessMapView
+from Views.HistoryView import HistoryView
 
 class AuthController:
     def __init__(self, app):
@@ -129,6 +130,9 @@ class Controller:
 
         self.frames: dict[str, tk.Frame] = {}
 
+        # Which venue the historical dashboard shows (None = all venues)
+        self.history_bar_id = None
+
         self._register_views()
         # Starter Page
         self.nav.show("Customer")
@@ -143,7 +147,8 @@ class Controller:
             "Owner": BarOwnerView,
             "City": CityCouncilView,
             "Police": PoliceOfficerView,
-            "Map": CrowdednessMapView
+            "Map": CrowdednessMapView,
+            "History": HistoryView
         }
 
         for name, view_cls in pages.items():
@@ -156,6 +161,12 @@ class Controller:
         if user:
             return f"Hello Dear {user.role.title()} {user.name}"
         return "Hello Dear Guest"
+
+    def open_history(self, bar_id=None):
+        """Open the shared historical dashboard.
+        bar_id=None -> all venues (City Council); an id -> one venue (Bar Owner)."""
+        self.history_bar_id = bar_id
+        self.nav.route("History")
 
     def load_bars_from_json(self) -> list[dict]:
         bars = self.model.load_bars()
