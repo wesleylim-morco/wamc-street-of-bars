@@ -129,8 +129,7 @@ class Controller:
         self.frames: dict[str, tk.Frame] = {}
 
         self._register_views()
-        # Starter Page
-        self.nav.show("Customer")
+        self.nav.show("Login")
 
         self.current_user: str | None = None
 
@@ -164,13 +163,13 @@ class Controller:
                 "id": b.id,
                 "name": b.name,
                 "address": b.address,
+                "capacity": b.capacity,
                 "district": b.district,
                 "owner_id": b.owner_id,
             })
         return items
 
     def get_all_districts(self) -> list[str]:
-        """Returns district names in order from bars.json."""
         try:
             import json, os
             bars_file = os.path.join('Json Data', 'bars.json')
@@ -182,7 +181,6 @@ class Controller:
             return []
 
     def load_bars_by_district(self, district: str) -> list[dict]:
-        """Returns bars filtered by district."""
         all_bars = self.load_bars_from_json()
         return [b for b in all_bars if b.get("district") == district]
     
@@ -196,5 +194,20 @@ class Controller:
             if str(bar.get("owner_id")) == str(user.id)
         ]
 
-    def get_sensor_data_by_district(self, district: str) -> dict:
-        return (district, {"crowd_density": "N/A", "air_quality": "N/A"})
+    def get_sensor_data_for_bar(self, bar_id, district: str = "") -> dict:
+        bar_id_text = str(bar_id)
+
+        readings = self.model.load_sensor_readings()
+
+        for reading in reversed(readings):
+            if str(reading.get("bar_id", "")) == bar_id_text:
+                return reading
+
+        district_text = (district or "").strip().lower()
+
+        for reading in reversed(readings):
+            reading_district = str(reading.get("district", "")).strip().lower()
+            if district_text and reading_district == district_text:
+                return reading
+
+        return {}
