@@ -5,6 +5,11 @@ import customtkinter as ctk
 from Views.BaseView import BaseView
 
 
+# Camera streams for each bar
+# Take picture and save picture to db
+# Show saved pictures from db
+
+
 class PoliceOfficerView(BaseView):
 
 
