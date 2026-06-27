@@ -13,7 +13,7 @@ import random
 from datetime import datetime, timedelta
  
 # Changeable configs
-DAYS_BACK = 7 # how many nights of history to generate
+DAYS_BACK = 90 # how many nights of history to generate.
 SNAPSHOT_HOUR = 22 # the newest reading lands on this hour
  
 # Bar id -> capacity (from bars.json)
