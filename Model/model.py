@@ -177,13 +177,21 @@ class Model:
             return []
 
         if isinstance(data, list):
-            return [item for item in data if isinstance(item, dict)]
+            return [
+                self.normalize_sensor_reading(item)
+                for item in data
+                if isinstance(item, dict)
+            ]
 
         if isinstance(data, dict):
             for key in ("readings", "sensor_readings", "sensors"):
                 readings = data.get(key)
                 if isinstance(readings, list):
-                    return [item for item in readings if isinstance(item, dict)]
+                    return [
+                        self.normalize_sensor_reading(item)
+                        for item in readings
+                        if isinstance(item, dict)
+                    ]
 
             flattened: list[dict[str, Any]] = []
             for key, value in data.items():
@@ -191,7 +199,33 @@ class Model:
                     item = dict(value)
                     item.setdefault("bar_id", key)
                     item.setdefault("district", key)
-                    flattened.append(item)
+                    flattened.append(self.normalize_sensor_reading(item))
             return flattened
 
         return []
+
+    def normalize_sensor_reading(self, reading: dict[str, Any]) -> dict[str, Any]:
+        item = dict(reading)
+
+        occupancy = item.get("occupancy")
+        if self._is_number(occupancy):
+            item.setdefault("people_count", occupancy)
+        elif occupancy not in (None, ""):
+            item.setdefault("crowd", occupancy)
+
+        if "aqi" in item:
+            item.setdefault("air_quality", item["aqi"])
+            item.setdefault("aqi_value", item["aqi"])
+
+        if "ldr" in item:
+            item.setdefault("light_level", item["ldr"])
+            item.setdefault("lux_value", item["ldr"])
+
+        return item
+
+    def _is_number(self, value: Any) -> bool:
+        try:
+            float(value)
+            return True
+        except (TypeError, ValueError):
+            return False

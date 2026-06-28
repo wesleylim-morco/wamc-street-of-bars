@@ -13,7 +13,7 @@ class CrowdednessMapView(BaseView):
         self.map_button.destroy()
         self.welcome_text.destroy()
         self.sub_role_label.destroy()
-        self.hide_subtitle()
+        self.subtitle_wrap.destroy()
         self.logout_button.destroy()
 
         # Header configurations

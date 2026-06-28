@@ -125,30 +125,6 @@ class BaseView(tk.Frame):
         self.main_container = tk.Frame(self.main_frame, bg="#f0f4f8")
         self.main_container.pack(fill="both", expand=True, padx=40, pady=20)
 
-    def hide_subtitle(self):
-        """Hides the entire subtitle bar."""
-        self.subtitle_wrap.pack_forget()
-
-    def build_sidebar(self) -> None:
-        self.sidebar = ctk.CTkFrame(
-            self.main_frame,
-            fg_color="white",
-            corner_radius=16,
-            border_width=1,
-            border_color="#e2e8f0",
-            width=320
-        )
-        self.sidebar.pack(side="right", fill="y")
-
-        title = tk.Label(
-            self.sidebar,
-            text="Understanding the Data",
-            fg="#2d3748",
-            bg="white",
-            font=("Helvetica", 13, "bold")
-        )
-        title.pack(anchor="w", padx=20, pady=(25, 20))
-
     def clear_main(self):
         for w in self.main_container.winfo_children():
             w.destroy()
