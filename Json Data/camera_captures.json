@@ -8,5 +8,15 @@
     "location": "Main entrance",
     "image_path": "Images/PoliceCaptures/CAM-001_20260629_135657_567597.png",
     "timestamp": "2026-06-29 13:56:57"
+  },
+  {
+    "capture_id": "CAP-CAM-005-20260629_153756_960135",
+    "camera_id": "CAM-005",
+    "bar_id": 4,
+    "bar_name": "River Bar",
+    "district": "Riverside",
+    "location": "River entrance",
+    "image_path": "Images/PoliceCaptures/CAM-005_20260629_153756_960135.png",
+    "timestamp": "2026-06-29 15:37:56"
   }
 ]

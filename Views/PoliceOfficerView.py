@@ -69,8 +69,15 @@ class PoliceOfficerView(BaseView):
         content.pack(fill="both", expand=True)
 
         self._build_camera_summary(content)
-        self._build_camera_panel(content)
-        self._build_saved_captures_panel(content)
+
+        body = ctk.CTkFrame(content, fg_color="transparent")
+        body.pack(fill="both", expand=True)
+        body.grid_columnconfigure(0, weight=4)
+        body.grid_columnconfigure(1, weight=1)
+        body.grid_rowconfigure(0, weight=1)
+
+        self._build_camera_panel(body)
+        self._build_saved_captures_panel(body)
 
     def _build_camera_summary(self, parent: ctk.CTkScrollableFrame) -> None:
         row = ctk.CTkFrame(parent, fg_color="transparent")
@@ -123,7 +130,7 @@ class PoliceOfficerView(BaseView):
             if label == "Saved Pictures":
                 self._saved_count_label = value_label
 
-    def _build_camera_panel(self, parent: ctk.CTkScrollableFrame) -> None:
+    def _build_camera_panel(self, parent: ctk.CTkFrame) -> None:
         panel = ctk.CTkFrame(
             parent,
             fg_color="white",
@@ -131,7 +138,7 @@ class PoliceOfficerView(BaseView):
             border_width=1,
             border_color="#e2e8f0",
         )
-        panel.pack(fill="both", expand=True)
+        panel.grid(row=0, column=0, sticky="nsew", padx=(0, 7))
 
         ctk.CTkLabel(
             panel,
@@ -243,7 +250,7 @@ class PoliceOfficerView(BaseView):
             card,
             fg_color="#131722",
             corner_radius=8,
-            height=300,
+            height=170,
         )
         preview.pack(fill="x", padx=12, pady=(12, 0))
         preview.pack_propagate(False)
@@ -309,7 +316,7 @@ class PoliceOfficerView(BaseView):
 
     def _build_saved_captures_panel(
         self,
-        parent: ctk.CTkScrollableFrame,
+        parent: ctk.CTkFrame,
     ) -> None:
         panel = ctk.CTkFrame(
             parent,
@@ -318,7 +325,7 @@ class PoliceOfficerView(BaseView):
             border_width=1,
             border_color="#e2e8f0",
         )
-        panel.pack(fill="both", expand=True, pady=(14, 0))
+        panel.grid(row=0, column=1, sticky="nsew", padx=(7, 0))
 
         ctk.CTkLabel(
             panel,
