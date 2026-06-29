@@ -2,6 +2,8 @@ import tkinter as tk
 from tkinter import messagebox
 
 from Model.model import Model
+from Model.police_model import PoliceModel
+from Controller.police_controller import PoliceController
 
 from Views.LoginView import LoginView
 from Views.RegisterView import RegisterView
@@ -122,6 +124,7 @@ class Controller:
         self.root = root
         self.container = container
         self.model = Model()
+        self.police = PoliceController(PoliceModel(self.model))
 
         self.nav = NavigationController(self)
         self.auth = AuthController(self)
