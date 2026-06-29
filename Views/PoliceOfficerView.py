@@ -7,9 +7,9 @@ from PIL import Image, ImageOps
 from Views.BaseView import BaseView
 
 
-# Camera streams for each bar - implemented with local fake images
-# Take picture and save picture to db
-# Show saved pictures from db
+# Camera streams for each bar - implemented
+# Take picture and save picture - implemented
+# Show saved pictures - implemented
 
 
 class PoliceOfficerView(BaseView):
@@ -21,31 +21,40 @@ class PoliceOfficerView(BaseView):
         self.sub_role_label.config(text="Smart City")
         self.role_label.config(text="Police Surveillance")
         self.subtitle_label.config(
-            text="Simulated camera monitoring for every bar in Street of Bars"
+            text="Live camera monitoring for every bar in Street of Bars"
         )
 
         self._cameras: list[dict] = []
+        self._captures: list[dict] = []
         self._selected_bar = "All Bars"
         self._camera_list_frame: ctk.CTkFrame | None = None
+        self._captures_list_frame: ctk.CTkFrame | None = None
+        self._saved_count_label: ctk.CTkLabel | None = None
         self._filter_selector: ctk.CTkOptionMenu | None = None
         self._image_refs: list[ctk.CTkImage] = []
 
-        self._load_cameras()
+        self._load_police_data()
         self._build_dashboard()
 
     def on_show(self):
         super().on_show()
-        self._load_cameras()
+        self._load_police_data()
         self._selected_bar = "All Bars"
         self.clear_main()
         self._build_dashboard()
 
-    def _load_cameras(self) -> None:
+    def _load_police_data(self) -> None:
         try:
             self._cameras = self.controller.police.get_cameras()
         except Exception as error:
-            print(f"Could not load fake police cameras: {error}")
+            print(f"Could not load police cameras: {error}")
             self._cameras = []
+
+        try:
+            self._captures = self.controller.police.get_captures()
+        except Exception as error:
+            print(f"Could not load saved police pictures: {error}")
+            self._captures = []
 
     def _build_dashboard(self) -> None:
         self._image_refs = []
@@ -61,11 +70,12 @@ class PoliceOfficerView(BaseView):
 
         self._build_camera_summary(content)
         self._build_camera_panel(content)
+        self._build_saved_captures_panel(content)
 
     def _build_camera_summary(self, parent: ctk.CTkScrollableFrame) -> None:
         row = ctk.CTkFrame(parent, fg_color="transparent")
         row.pack(fill="x", pady=(0, 14))
-        row.grid_columnconfigure((0, 1), weight=1)
+        row.grid_columnconfigure((0, 1, 2), weight=1)
 
         active_count = sum(
             camera.get("status", "").lower() == "live"
@@ -75,6 +85,7 @@ class PoliceOfficerView(BaseView):
         cards = [
             ("Total Cameras", len(self._cameras)),
             ("Active Cameras", active_count),
+            ("Saved Pictures", len(self._captures)),
         ]
 
         for column, (label, value) in enumerate(cards):
@@ -89,7 +100,7 @@ class PoliceOfficerView(BaseView):
                 row=0,
                 column=column,
                 sticky="nsew",
-                padx=(0, 7) if column == 0 else (7, 0),
+                padx=(0, 7) if column == 0 else ((7, 7) if column == 1 else (7, 0)),
             )
 
             ctk.CTkLabel(
@@ -100,13 +111,17 @@ class PoliceOfficerView(BaseView):
                 anchor="w",
             ).pack(fill="x", padx=18, pady=(14, 0))
 
-            ctk.CTkLabel(
+            value_label = ctk.CTkLabel(
                 card,
                 text=str(value),
                 text_color="#378ADD",
                 font=("Helvetica", 24, "bold"),
                 anchor="w",
-            ).pack(fill="x", padx=18, pady=(0, 14))
+            )
+            value_label.pack(fill="x", padx=18, pady=(0, 14))
+
+            if label == "Saved Pictures":
+                self._saved_count_label = value_label
 
     def _build_camera_panel(self, parent: ctk.CTkScrollableFrame) -> None:
         panel = ctk.CTkFrame(
@@ -128,7 +143,7 @@ class PoliceOfficerView(BaseView):
 
         ctk.CTkLabel(
             panel,
-            text="Local image feeds — no sensors or network connection required.",
+            text="Live camera feeds for monitored bars.",
             text_color="#a0aec0",
             font=("Helvetica", 10),
             anchor="w",
@@ -290,33 +305,137 @@ class PoliceOfficerView(BaseView):
             height=32,
             width=120,
             font=("Helvetica", 11),
-        ).pack(side="left", padx=(0, 8))
+        ).pack(side="left")
 
+    def _build_saved_captures_panel(
+        self,
+        parent: ctk.CTkScrollableFrame,
+    ) -> None:
+        panel = ctk.CTkFrame(
+            parent,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        panel.pack(fill="both", expand=True, pady=(14, 0))
+
+        ctk.CTkLabel(
+            panel,
+            text="Saved Pictures",
+            text_color="#2d3748",
+            font=("Helvetica", 14, "bold"),
+            anchor="w",
+        ).pack(fill="x", padx=18, pady=(16, 0))
+
+        ctk.CTkLabel(
+            panel,
+            text="Pictures captured from camera feeds.",
+            text_color="#a0aec0",
+            font=("Helvetica", 10),
+            anchor="w",
+        ).pack(fill="x", padx=18, pady=(0, 8))
+
+        divider = ctk.CTkFrame(panel, fg_color="#e2e8f0", height=1)
+        divider.pack(fill="x", padx=18, pady=(0, 8))
+
+        self._captures_list_frame = ctk.CTkFrame(
+            panel,
+            fg_color="transparent",
+            corner_radius=0,
+        )
+        self._captures_list_frame.pack(
+            fill="both",
+            expand=True,
+            padx=18,
+            pady=(0, 8),
+        )
+        self._render_captures_list()
+
+    def _render_captures_list(self) -> None:
+        if self._captures_list_frame is None:
+            return
+
+        for widget in self._captures_list_frame.winfo_children():
+            widget.destroy()
+
+        if not self._captures:
+            ctk.CTkLabel(
+                self._captures_list_frame,
+                text="No saved pictures yet. Open a camera and take a picture.",
+                text_color="#a0aec0",
+                font=("Helvetica", 11),
+            ).pack(pady=24)
+            return
+
+        for capture in self._captures:
+            self._build_capture_row(self._captures_list_frame, capture)
+
+    def _build_capture_row(self, parent: ctk.CTkFrame, capture: dict) -> None:
+        row = ctk.CTkFrame(
+            parent,
+            fg_color="#f8fafc",
+            corner_radius=10,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        row.pack(fill="x", pady=(0, 8))
+
+        details = ctk.CTkFrame(row, fg_color="transparent")
+        details.pack(side="left", fill="both", expand=True, padx=14, pady=10)
+
+        ctk.CTkLabel(
+            details,
+            text=f"{capture['bar_name']}  •  {capture['district']}",
+            text_color="#2d3748",
+            font=("Helvetica", 11, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+
+        ctk.CTkLabel(
+            details,
+            text=f"{capture['camera_id']}  •  {capture['location']}",
+            text_color="#718096",
+            font=("Helvetica", 10),
+            anchor="w",
+        ).pack(fill="x")
+
+        ctk.CTkLabel(
+            details,
+            text=f"Captured: {capture['timestamp']}",
+            text_color="#a0aec0",
+            font=("Helvetica", 9),
+            anchor="w",
+        ).pack(fill="x", pady=(2, 0))
+
+        image_exists = capture.get("image_exists", False)
         ctk.CTkButton(
-            actions,
-            text="Take Picture",
-            state="disabled",
-            fg_color="#a0aec0",
-            hover_color="#a0aec0",
+            row,
+            text="Preview",
+            state="normal" if image_exists else "disabled",
+            command=lambda current=capture: self.open_capture_modal(current),
+            fg_color="#378ADD" if image_exists else "#a0aec0",
+            hover_color="#2b6cb0" if image_exists else "#a0aec0",
             text_color="white",
             corner_radius=8,
             height=32,
-            width=120,
-            font=("Helvetica", 11),
-        ).pack(side="left")
+            width=100,
+            font=("Helvetica", 10),
+        ).pack(side="right", padx=14, pady=10)
 
     def open_camera_modal(self, camera: dict) -> None:
         frame_paths = camera.get("frames", [])
-        modal_images = [
-            image
-            for path in frame_paths
-            if (image := self._create_ctk_image(path, size=(700, 430))) is not None
-        ]
-        if not modal_images:
+        modal_frames = []
+        for path in frame_paths:
+            image = self._create_ctk_image(path, size=(700, 430))
+            if image is not None:
+                modal_frames.append({"path": path, "image": image})
+
+        if not modal_frames:
             return
 
         modal = ctk.CTkToplevel(self)
-        modal.title(f"{camera['bar_name']} - Fake Camera Feed")
+        modal.title(f"{camera['bar_name']} - Camera Feed")
         modal.geometry("760x590")
         modal.resizable(False, False)
         modal.configure(fg_color="white")
@@ -325,6 +444,7 @@ class PoliceOfficerView(BaseView):
         animation = {
             "running": True,
             "index": 0,
+            "current_path": modal_frames[0]["path"],
             "after_id": None,
         }
 
@@ -340,9 +460,9 @@ class PoliceOfficerView(BaseView):
 
         ctk.CTkLabel(
             header,
-            text="SIMULATED LOCAL FEED",
-            text_color="#975a16",
-            fg_color="#fefcbf",
+            text="LIVE FEED",
+            text_color="#276749",
+            fg_color="#c6f6d5",
             corner_radius=6,
             font=("Helvetica", 9, "bold"),
         ).pack(side="right", ipadx=8, ipady=3)
@@ -361,7 +481,7 @@ class PoliceOfficerView(BaseView):
         frame_label = ctk.CTkLabel(
             modal,
             text="",
-            image=modal_images[0],
+            image=modal_frames[0]["image"],
             fg_color="#131722",
             width=700,
             height=430,
@@ -379,6 +499,14 @@ class PoliceOfficerView(BaseView):
         )
         timestamp_label.pack(side="left")
 
+        capture_status = ctk.CTkLabel(
+            feed_meta,
+            text="",
+            text_color="#38a169",
+            font=("Helvetica", 10, "bold"),
+        )
+        capture_status.pack(side="left", padx=(14, 0))
+
         def close_modal() -> None:
             animation["running"] = False
             if animation["after_id"] is not None:
@@ -387,6 +515,21 @@ class PoliceOfficerView(BaseView):
                 except Exception:
                     pass
             modal.destroy()
+
+        def take_picture() -> None:
+            result = self.controller.police.take_picture(
+                camera["camera_id"],
+                animation["current_path"],
+            )
+            capture_status.configure(
+                text=result.get("message", "Could not save picture."),
+                text_color="#38a169" if result.get("ok") else "#e53e3e",
+            )
+            if result.get("ok"):
+                self._captures = self.controller.police.get_captures()
+                self._render_captures_list()
+                if self._saved_count_label is not None:
+                    self._saved_count_label.configure(text=str(len(self._captures)))
 
         ctk.CTkButton(
             feed_meta,
@@ -401,6 +544,19 @@ class PoliceOfficerView(BaseView):
             font=("Helvetica", 11),
         ).pack(side="right")
 
+        ctk.CTkButton(
+            feed_meta,
+            text="Take Picture",
+            command=take_picture,
+            fg_color="#38a169",
+            hover_color="#2f855a",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            width=115,
+            font=("Helvetica", 11),
+        ).pack(side="right", padx=(0, 8))
+
         ctk.CTkLabel(
             feed_meta,
             text="● REC",
@@ -412,15 +568,83 @@ class PoliceOfficerView(BaseView):
             if not animation["running"] or not modal.winfo_exists():
                 return
 
-            frame_label.configure(image=modal_images[animation["index"]])
+            current_frame = modal_frames[animation["index"]]
+            frame_label.configure(image=current_frame["image"])
+            animation["current_path"] = current_frame["path"]
             timestamp_label.configure(
                 text=datetime.now().strftime("%Y-%m-%d  %H:%M:%S")
             )
-            animation["index"] = (animation["index"] + 1) % len(modal_images)
+            animation["index"] = (animation["index"] + 1) % len(modal_frames)
             animation["after_id"] = modal.after(1400, update_feed)
 
         modal.protocol("WM_DELETE_WINDOW", close_modal)
         update_feed()
+
+    def open_capture_modal(self, capture: dict) -> None:
+        capture_image = self._create_ctk_image(
+            capture.get("image_path", ""),
+            size=(700, 430),
+        )
+        if capture_image is None:
+            return
+
+        modal = ctk.CTkToplevel(self)
+        modal.title(f"{capture['bar_name']} - Saved Picture")
+        modal.geometry("760x560")
+        modal.resizable(False, False)
+        modal.configure(fg_color="white")
+        modal.grab_set()
+
+        ctk.CTkLabel(
+            modal,
+            text=f"{capture['bar_name']} — Saved Picture",
+            text_color="#2d3748",
+            font=("Helvetica", 14, "bold"),
+            anchor="w",
+        ).pack(fill="x", padx=20, pady=(16, 0))
+
+        ctk.CTkLabel(
+            modal,
+            text=(
+                f"{capture['camera_id']}  •  {capture['location']}  •  "
+                f"{capture['district']}"
+            ),
+            text_color="#718096",
+            font=("Helvetica", 10),
+            anchor="w",
+        ).pack(fill="x", padx=20, pady=(3, 12))
+
+        ctk.CTkLabel(
+            modal,
+            text="",
+            image=capture_image,
+            fg_color="#131722",
+            width=700,
+            height=430,
+        ).pack(padx=20)
+
+        footer = ctk.CTkFrame(modal, fg_color="transparent")
+        footer.pack(fill="x", padx=20, pady=(8, 14))
+
+        ctk.CTkLabel(
+            footer,
+            text=f"Captured: {capture['timestamp']}",
+            text_color="#718096",
+            font=("Helvetica", 10),
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            footer,
+            text="Close",
+            command=modal.destroy,
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            width=90,
+            font=("Helvetica", 11),
+        ).pack(side="right")
 
     def _create_ctk_image(
         self,

@@ -18,7 +18,10 @@
     "status": "Live",
     "activity_level": "Moderate",
     "people_count": 9,
-    "frames": []
+    "frames": [
+      "Images/PoliceCameras/CAM-002/frame_3.png",
+      "Images/PoliceCameras/CAM-002/frame_4.png"
+    ]
   },
   {
     "camera_id": "CAM-003",
@@ -27,7 +30,9 @@
     "status": "Live",
     "activity_level": "Quiet",
     "people_count": 4,
-    "frames": []
+    "frames": [
+      "Images/PoliceCameras/CAM-003/frame_5.png"
+    ]
   },
   {
     "camera_id": "CAM-004",
@@ -36,7 +41,9 @@
     "status": "Live",
     "activity_level": "Moderate",
     "people_count": 7,
-    "frames": []
+    "frames": [
+      "Images/PoliceCameras/CAM-004/frame_6.png"
+    ]
   },
   {
     "camera_id": "CAM-005",
@@ -45,7 +52,9 @@
     "status": "Live",
     "activity_level": "Busy",
     "people_count": 12,
-    "frames": []
+    "frames": [
+      "Images/PoliceCameras/CAM-005/frame_7.png"
+    ]
   },
   {
     "camera_id": "CAM-006",
@@ -54,7 +63,9 @@
     "status": "Live",
     "activity_level": "Quiet",
     "people_count": 3,
-    "frames": []
+    "frames": [
+      "Images/PoliceCameras/CAM-006/frame_8.png"
+    ]
   },
   {
     "camera_id": "CAM-007",
@@ -63,7 +74,9 @@
     "status": "Live",
     "activity_level": "Busy",
     "people_count": 16,
-    "frames": []
+    "frames": [
+      "Images/PoliceCameras/CAM-007/frame_9.png"
+    ]
   },
   {
     "camera_id": "CAM-008",
@@ -72,6 +85,8 @@
     "status": "Live",
     "activity_level": "Moderate",
     "people_count": 6,
-    "frames": []
+    "frames": [
+      "Images/PoliceCameras/CAM-008/frame_10.png"
+    ]
   }
 ]
