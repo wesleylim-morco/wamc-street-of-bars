@@ -61,11 +61,10 @@ class AuthController:
             if result.field_errors:
                 lines = [f"{k}: {v}" for k, v in result.field_errors.items()]
                 messagebox.showerror("Registration Error", "\n".join(lines))
-
-            messagebox.showerror(
-                "Registration Error", 
-                result.form_error or "Registration failed"
-            )
+            elif result.form_error:
+                messagebox.showerror("Registration Error", result.form_error)
+            else:
+                messagebox.showerror("Registration Error", "Registration failed")
             return False
         
         message = "\n".join([
