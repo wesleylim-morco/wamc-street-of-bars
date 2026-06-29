@@ -5,6 +5,7 @@ from datetime import datetime, date, time, timedelta
 from Model.model import Model
 from Model.police_model import PoliceModel
 from Controller.police_controller import PoliceController
+from app_paths import data_path
 
 from Views.LoginView import LoginView
 from Views.RegisterView import RegisterView
@@ -185,8 +186,8 @@ class Controller:
 
     def get_all_districts(self) -> list[str]:
         try:
-            import json, os
-            bars_file = os.path.join('Json Data', 'bars.json')
+            import json
+            bars_file = data_path("bars.json")
             with open(bars_file, "r") as f:
                 data = json.load(f)
             districts = [d.get("name") for d in data.get("districts", []) if d.get("name")]

@@ -2,6 +2,8 @@ import tkinter as tk
 import customtkinter as ctk
 from PIL import Image, ImageTk
 
+from app_paths import image_path
+
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")
 
@@ -13,8 +15,8 @@ class AccountView(tk.Frame):
         self.build_background()
         self.build_main_area()
 
-        self.hide_password_image = ctk.CTkImage(light_image=Image.open("Images/hide_password.png"), size=(24, 24))
-        self.show_password_image = ctk.CTkImage(light_image=Image.open("Images/show_password.png"), size=(24, 24))
+        self.hide_password_image = ctk.CTkImage(light_image=Image.open(image_path("hide_password.png")), size=(24, 24))
+        self.show_password_image = ctk.CTkImage(light_image=Image.open(image_path("show_password.png")), size=(24, 24))
 
     def build_background(self):
         # Canvas fills the whole frame for drawing blobs + letters
@@ -71,7 +73,7 @@ class AccountView(tk.Frame):
         self.center_container.place(relx=0.5, rely=0.5, anchor="center")
 
         # Logo
-        logo_img = Image.open("Images/logo.png").convert("RGBA").resize((64, 64))
+        logo_img = Image.open(image_path("logo.png")).convert("RGBA").resize((64, 64))
         self.logo_photo = ImageTk.PhotoImage(logo_img)
         logo_label = tk.Label(
             self.center_container,

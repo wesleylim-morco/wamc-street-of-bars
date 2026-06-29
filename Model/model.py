@@ -1,8 +1,9 @@
 from dataclasses import dataclass
-import os
 import json
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
+
+from app_paths import data_path
 
 @dataclass
 class Bar:
@@ -29,13 +30,13 @@ class User:
 class Model:
     def __init__(self):
 
-        self.user_file = os.path.join('Json Data', 'users.json')
+        self.user_file = data_path("users.json")
 
         self.bars: list[Bar] = []
-        self.bars_file = os.path.join('Json Data', 'bars.json')
-        self.sensor_readings_file = os.path.join('Json Data', 'sensor_readings.json')
+        self.bars_file = data_path("bars.json")
+        self.sensor_readings_file = data_path("sensor_readings.json")
 
-        self.readings_file = os.path.join('Json Data', 'sensor_readings.json')
+        self.readings_file = data_path("sensor_readings.json")
 
         self.current_user: User | None = None
 

@@ -3,6 +3,7 @@ import math
 import customtkinter as ctk
 from datetime import datetime
 from Views.BaseView import BaseView
+from app_paths import data_path
 
 CURSOR_HAND = "hand2"
 CURSOR_RESIZE = "arrow"
@@ -546,9 +547,7 @@ class CrowdednessMapView(BaseView):
         self._relayout()
 
     def _json_path(self, filename: str) -> str:
-        import os
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        return os.path.join(root, "Json Data", filename)
+        return data_path(filename)
 
     def _read_json_file(self, filename: str):
         import json

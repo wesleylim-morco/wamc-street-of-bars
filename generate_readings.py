@@ -8,9 +8,11 @@ Rerun it anytime you want fresh data. It always uses today's date, so the counci
 """
  
 import json
-import os
 import random
 from datetime import datetime, timedelta
+from pathlib import Path
+
+from app_paths import data_path
  
 # Changeable configs
 DAYS_BACK = 90 # how many nights of history to generate.
@@ -78,9 +80,8 @@ def generate():
  
     readings.sort(key=lambda r: (r["bar_id"], r["timestamp"]), reverse=True)
  
-    out_dir = "Json Data"
-    os.makedirs(out_dir, exist_ok=True)
-    out_path = os.path.join(out_dir, "sensor_readings.json")
+    out_path = data_path("sensor_readings.json")
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump({"readings": readings}, f, indent=2)
  

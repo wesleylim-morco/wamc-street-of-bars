@@ -3,6 +3,13 @@ import os
 import shutil
 from datetime import datetime
 
+from app_paths import (
+    data_path,
+    image_path,
+    project_relative_path,
+    resolve_project_path,
+)
+
 
 class PoliceModel:
 
@@ -14,15 +21,9 @@ class PoliceModel:
         captures_dir: str | None = None,
     ):
         self.app_model = app_model
-        self.cameras_file = cameras_file or os.path.join("Json Data", "cameras.json")
-        self.captures_file = captures_file or os.path.join(
-            "Json Data",
-            "camera_captures.json",
-        )
-        self.captures_dir = captures_dir or os.path.join(
-            "Images",
-            "PoliceCaptures",
-        )
+        self.cameras_file = resolve_project_path(cameras_file) if cameras_file else data_path("cameras.json")
+        self.captures_file = resolve_project_path(captures_file) if captures_file else data_path("camera_captures.json")
+        self.captures_dir = resolve_project_path(captures_dir) if captures_dir else image_path("PoliceCaptures")
 
     def load_cameras(self) -> list[dict]:
         try:
@@ -70,7 +71,7 @@ class PoliceModel:
                 "activity_level": (camera.get("activity_level") or "Unknown").strip(),
                 "people_count": people_count,
                 "frames": [
-                    path.strip()
+                    resolve_project_path(path.strip())
                     for path in frames
                     if isinstance(path, str) and path.strip()
                 ],
@@ -90,7 +91,7 @@ class PoliceModel:
         if camera is None:
             return {"ok": False, "message": "Camera not found."}
 
-        source_path = os.path.normpath(frame_path)
+        source_path = os.path.normpath(resolve_project_path(frame_path))
         allowed_frames = {
             os.path.abspath(os.path.normpath(path))
             for path in camera.get("frames", [])
@@ -125,7 +126,7 @@ class PoliceModel:
             "bar_name": camera["bar_name"],
             "district": camera["district"],
             "location": camera["location"],
-            "image_path": destination.replace(os.sep, "/"),
+            "image_path": project_relative_path(destination),
             "timestamp": now.strftime("%Y-%m-%d %H:%M:%S"),
         }
 
@@ -167,6 +168,7 @@ class PoliceModel:
             image_path = (capture.get("image_path") or "").strip()
             if not capture_id or not image_path:
                 continue
+            resolved_image_path = resolve_project_path(image_path)
 
             result.append({
                 "capture_id": capture_id,
@@ -175,8 +177,8 @@ class PoliceModel:
                 "bar_name": (capture.get("bar_name") or "Unknown Bar").strip(),
                 "district": (capture.get("district") or "Unknown District").strip(),
                 "location": (capture.get("location") or "Unknown Location").strip(),
-                "image_path": image_path,
-                "image_exists": os.path.isfile(image_path),
+                "image_path": resolved_image_path,
+                "image_exists": os.path.isfile(resolved_image_path),
                 "timestamp": (capture.get("timestamp") or "").strip(),
             })
 
