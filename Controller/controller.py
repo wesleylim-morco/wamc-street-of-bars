@@ -94,11 +94,14 @@ class NavigationController:
             raise KeyError(
                 f"View '{name}' not registered. Registered: {list(self.app.frames.keys())}"
             )
+        previous = self.app.frames.get(self.current_view) if self.current_view else None
+        if previous is not None and previous is not frame and hasattr(previous, "on_hide"):
+            previous.on_hide()
+
         frame.tkraise()
+        self.current_view = name
         if hasattr(frame, "on_show"):
             frame.on_show()
-
-        self.current_view = name
 
     def route(self, name: str) -> None:
         name = (name or "").strip()

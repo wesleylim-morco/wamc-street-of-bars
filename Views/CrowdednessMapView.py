@@ -158,6 +158,8 @@ class CrowdednessMapView(BaseView):
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
 
+        print("Map Loaded")
+
         self._rebuild_base_header()
 
         self.main_container.config(bg=BG_MAP)
@@ -188,10 +190,12 @@ class CrowdednessMapView(BaseView):
         self._sidebar_visible = True
         self._pinned_popups: dict = {}
         self._popup_drag_state: dict = {}
+        self._pulse_after_id = None
+        self._countdown_after_id = None
+        self._timers_running = False
+        self._anim_token = 0
 
         self._build_body()
-        self._do_pulse()
-        self.after(300, self._do_countdown)
 
     # ------------------------------------------------------------------
     # Header — CTk buttons replacing tk.Button
@@ -1157,6 +1161,11 @@ class CrowdednessMapView(BaseView):
     # Lifecycle
     def on_show(self):
         self._full_refresh()
+        self._start_timers()
+
+    def on_hide(self):
+        self._stop_timers()
+        self._anim_token += 1
 
     def on_back_clicked(self):
         self.controller.nav.go_back(fallback="Customer")
@@ -1573,16 +1582,42 @@ class CrowdednessMapView(BaseView):
             self._tt.place_forget()
 
     # Animations
+    def _start_timers(self):
+        if self._timers_running:
+            return
+        self._timers_running = True
+        if self._pulse_after_id is None:
+            self._do_pulse()
+        if self._countdown_after_id is None:
+            self._countdown_after_id = self.after(300, self._do_countdown)
+
+    def _stop_timers(self):
+        self._timers_running = False
+        for attr in ("_pulse_after_id", "_countdown_after_id"):
+            after_id = getattr(self, attr, None)
+            if after_id is not None:
+                try:
+                    self.after_cancel(after_id)
+                except Exception:
+                    pass
+                setattr(self, attr, None)
+
     def _do_pulse(self):
+        self._pulse_after_id = None
+        if not self._timers_running:
+            return
         self._pulse = (self._pulse + 0.020) % 1.0
         try:
             if self.winfo_ismapped():
                 self._draw_map()
         except Exception:
             pass
-        self.after(self.PULSE_MS, self._do_pulse)
+        self._pulse_after_id = self.after(self.PULSE_MS, self._do_pulse)
 
     def _do_countdown(self):
+        self._countdown_after_id = None
+        if not self._timers_running:
+            return
         total = REFRESH_MS // 1000
         self._countdown_lbl.config(text=str(max(0, self._countdown)))
 
@@ -1596,7 +1631,7 @@ class CrowdednessMapView(BaseView):
             self._countdown = total
         else:
             self._countdown -= 1
-        self.after(1000, self._do_countdown)
+        self._countdown_after_id = self.after(1000, self._do_countdown)
 
     # ------------------------------------------------------------------
     # Pan / zoom helpers
