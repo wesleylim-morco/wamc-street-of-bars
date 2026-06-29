@@ -1,113 +1,116 @@
 {
     "districts": [
-        {
-            "name": "Downtown",
-            "min_x": 0,
-            "max_x": 33,
-            "min_y": 0,
-            "max_y": 50,
-            "bars": [
-                {
-                    "id": 1,
-                    "name": "Neon Nights",
-                    "address": "12 Main St",
-                    "capacity": 120,
-                    "owner_id": 2
-                },
-                {
-                    "id": 2,
-                    "name": "Pulse Club",
-                    "address": "45 King St",
-                    "capacity": 90,
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                }
-            ]
-        },
-        {
-            "name": "Financial District",
-            "min_x": 33,
-            "max_x": 67,
-            "min_y": 0,
-            "max_y": 50,
-            "bars": [
-                {
-                    "id": 3,
-                    "name": "Sky Lounge",
-                    "address": "88 Market St",
-                    "capacity": 200,
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                },
-                {
-                    "id": 8,
-                    "name": "Elite Club",
-                    "address": "100 Finance Ave",
-                    "capacity": 180
-                }
-            ]
-        },
-        {
-            "name": "Riverside",
-            "min_x": 0,
-            "max_x": 33,
-            "min_y": 50,
-            "max_y": 100,
-            "bars": [
-                {
-                    "id": 4,
-                    "name": "River Bar",
-                    "address": "3 Water Rd",
-                    "capacity": 110,
-                    "status_icon": "Unknown",
-                    "status": "Unknown"
-                }
-            ]
-        },
-        {
-            "name": "Old Town",
-            "min_x": 67,
-            "max_x": 100,
-            "min_y": 0,
-            "max_y": 50,
-            "bars": [
-                {
-                    "id": 5,
-                    "name": "Vintage Pub",
-                    "address": "7 Old St",
-                    "capacity": 80
-                }
-            ]
-        },
-        {
-            "name": "University Area",
-            "min_x": 33,
-            "max_x": 67,
-            "min_y": 50,
-            "max_y": 100,
-            "bars": [
-                {
-                    "id": 6,
-                    "name": "Campus Bar",
-                    "address": "21 College Ave",
-                    "capacity": 140
-                }
-            ]
-        },
-        {
-            "name": "Tech Park",
-            "min_x": 67,
-            "max_x": 100,
-            "min_y": 50,
-            "max_y": 100,
-            "bars": [
-                {
-                    "id": 7,
-                    "name": "Tech Brew",
-                    "address": "9 Innovation Dr",
-                    "capacity": 130
-                }
-            ]
-        }
+      {
+        "name": "Downtown",
+        "min_x": 0,
+        "max_x": 33,
+        "min_y": 0,
+        "max_y": 50,
+        "bars": [
+          {
+            "id": 1,
+            "name": "Neon Nights",
+            "address": "12 Main St",
+            "capacity": 120,
+            "owner_id": 2
+          },
+          {
+            "id": 2,
+            "name": "Pulse Club",
+            "address": "45 King St",
+            "capacity": 90,
+            "owner_id": 3,
+            "status_icon": "Unknown",
+            "status": "Unknown"
+          }
+        ]
+      },
+      {
+        "name": "Financial District",
+        "min_x": 33,
+        "max_x": 67,
+        "min_y": 0,
+        "max_y": 50,
+        "bars": [
+          {
+            "id": 3,
+            "name": "Sky Lounge",
+            "address": "88 Market St",
+            "capacity": 200,
+            "status_icon": "Unknown",
+            "status": "Unknown"
+          },
+          {
+            "id": 8,
+            "name": "Elite Club",
+            "address": "100 Finance Ave",
+            "capacity": 180
+          }
+        ]
+      },
+      {
+        "name": "Riverside",
+        "min_x": 0,
+        "max_x": 33,
+        "min_y": 50,
+        "max_y": 100,
+        "bars": [
+          {
+            "id": 4,
+            "name": "River Bar",
+            "address": "3 Water Rd",
+            "capacity": 110,
+            "owner_id": 4,
+            "status_icon": "Unknown",
+            "status": "Unknown"
+          }
+        ]
+      },
+      {
+        "name": "Old Town",
+        "min_x": 67,
+        "max_x": 100,
+        "min_y": 0,
+        "max_y": 50,
+        "bars": [
+          {
+            "id": 5,
+            "name": "Vintage Pub",
+            "address": "7 Old St",
+            "capacity": 80,
+            "owner_id": 5
+          }
+        ]
+      },
+      {
+        "name": "University Area",
+        "min_x": 33,
+        "max_x": 67,
+        "min_y": 50,
+        "max_y": 100,
+        "bars": [
+          {
+            "id": 6,
+            "name": "Campus Bar",
+            "address": "21 College Ave",
+            "capacity": 140
+          }
+        ]
+      },
+      {
+        "name": "Tech Park",
+        "min_x": 67,
+        "max_x": 100,
+        "min_y": 50,
+        "max_y": 100,
+        "bars": [
+          {
+            "id": 7,
+            "name": "Tech Brew",
+            "address": "9 Innovation Dr",
+            "capacity": 130
+          }
+        ]
+      }
     ]
-}
+  }
