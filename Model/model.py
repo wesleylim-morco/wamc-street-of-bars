@@ -9,6 +9,7 @@ class Bar:
     id: Any
     name: str
     address: str
+    capacity: Any = None
     district: str = ""  
     owner_id: Any = None
 
@@ -32,6 +33,7 @@ class Model:
 
         self.bars: list[Bar] = []
         self.bars_file = os.path.join('Json Data', 'bars.json')
+        self.sensor_readings_file = os.path.join('Json Data', 'sensor_readings.json')
 
         self.readings_file = os.path.join('Json Data', 'sensor_readings.json')
 
@@ -93,7 +95,6 @@ class Model:
         if password != confirm:
             return RegistrationResult(ok=False, field_errors={"confirm": "Passwords do not match"})
         
-        # Load existing users safely
         try:
             with open(self.user_file, "r", encoding="utf-8") as f:
                 existing = json.load(f)
@@ -103,7 +104,6 @@ class Model:
         except json.JSONDecodeError:
             return RegistrationResult(ok=False, field_errors={}, form_error="User store is corrupted")
 
-        # Reject duplicate email
         for u in users:
             if (u.get("email") or "").strip().lower() == email:
                 return RegistrationResult(ok=False, field_errors={"email": "Email already registered"})
@@ -156,16 +156,16 @@ class Model:
                 bar_id = b.get("id")
                 name = (b.get("name") or "").strip()
                 address = (b.get("address") or "").strip()
+                capacity = b.get("capacity")
                 owner_id = b.get("owner_id")
                 if bar_id is None or not name:
                     continue
-                bars.append(Bar(bar_id, name, address, district_name, owner_id))
+                bars.append(Bar(bar_id, name, address, capacity, district_name, owner_id))
 
         self.bars = bars
         return bars
 
     # Sensor readings (City Council monitoring)
-    # JSON-backed now; same method shapes work if this moves to a DB.
     def load_readings(self) -> list[dict]:
         try:
             with open(self.readings_file, "r", encoding="utf-8") as f:
@@ -241,3 +241,70 @@ class Model:
                 if bar_id is not None and isinstance(cap, int):
                     caps[bar_id] = cap
         return caps
+    def load_sensor_readings(self) -> list[dict[str, Any]]:
+        try:
+            with open(self.sensor_readings_file, "r", encoding="utf-8") as json_file:
+                raw = json_file.read().strip()
+                if not raw:
+                    return []
+                data = json.loads(raw)
+        except FileNotFoundError:
+            print("Sensor readings file not found")
+            return []
+        except json.JSONDecodeError:
+            print("Sensor readings file is invalid")
+            return []
+
+        if isinstance(data, list):
+            return [
+                self.normalize_sensor_reading(item)
+                for item in data
+                if isinstance(item, dict)
+            ]
+
+        if isinstance(data, dict):
+            for key in ("readings", "sensor_readings", "sensors"):
+                readings = data.get(key)
+                if isinstance(readings, list):
+                    return [
+                        self.normalize_sensor_reading(item)
+                        for item in readings
+                        if isinstance(item, dict)
+                    ]
+
+            flattened: list[dict[str, Any]] = []
+            for key, value in data.items():
+                if isinstance(value, dict):
+                    item = dict(value)
+                    item.setdefault("bar_id", key)
+                    item.setdefault("district", key)
+                    flattened.append(self.normalize_sensor_reading(item))
+            return flattened
+
+        return []
+
+    def normalize_sensor_reading(self, reading: dict[str, Any]) -> dict[str, Any]:
+        item = dict(reading)
+
+        occupancy = item.get("occupancy")
+        if self._is_number(occupancy):
+            item.setdefault("people_count", occupancy)
+        elif occupancy not in (None, ""):
+            item.setdefault("crowd", occupancy)
+
+        if "aqi" in item:
+            item.setdefault("air_quality", item["aqi"])
+            item.setdefault("aqi_value", item["aqi"])
+
+        if "ldr" in item:
+            item.setdefault("light_level", item["ldr"])
+            item.setdefault("lux_value", item["ldr"])
+
+        return item
+
+    def _is_number(self, value: Any) -> bool:
+        try:
+            float(value)
+            return True
+        except (TypeError, ValueError):
+            return False
