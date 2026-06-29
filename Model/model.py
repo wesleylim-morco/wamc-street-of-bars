@@ -210,6 +210,22 @@ class Model:
                 result.append(r)
         return result
 
+    def get_readings_between(self, start: datetime, end: datetime, bar_id=None) -> list[dict]:
+        result: list[dict] = []
+        for r in self.load_readings():
+            if bar_id is not None and r.get("bar_id") != bar_id:
+                continue
+            ts = r.get("timestamp")
+            if not ts:
+                continue
+            try:
+                when = datetime.fromisoformat(ts)
+            except (ValueError, TypeError):
+                continue
+            if start <= when <= end:
+                result.append(r)
+        return result
+
     def load_bar_capacities(self) -> dict[int, int]:
         try:
             with open(self.bars_file, "r", encoding="utf-8") as f:

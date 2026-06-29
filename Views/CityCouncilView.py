@@ -85,6 +85,18 @@ class CityCouncilView(BaseView):
 
         ctk.CTkButton(
             holder,
+            text="📈 Historical Data",
+            fg_color="#1e88e5",
+            hover_color="#1669c1",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            font=("Helvetica", 12),
+            command=lambda: self.controller.open_history(),
+        ).pack(side="left", padx=(0, 8))
+
+        ctk.CTkButton(
+            holder,
             text="📋  3-Day Report",
             fg_color="#22c55e",
             hover_color="#16a34a",
