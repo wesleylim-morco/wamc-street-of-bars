@@ -137,7 +137,7 @@ class Controller:
         self.history_bar_id = None
 
         self._register_views()
-        self.nav.show("Customer")
+        self.nav.show("Login")
 
         self.current_user: str | None = None
 
