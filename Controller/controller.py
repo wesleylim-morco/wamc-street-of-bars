@@ -89,11 +89,7 @@ class NavigationController:
         self.history: list[str] = []
 
     def show(self, name: str) -> None:
-        frame = self.app.frames.get(name)
-        if frame is None:
-            raise KeyError(
-                f"View '{name}' not registered. Registered: {list(self.app.frames.keys())}"
-            )
+        frame = self.app.get_frame(name)
         previous = self.app.frames.get(self.current_view) if self.current_view else None
         if previous is not None and previous is not frame and hasattr(previous, "on_hide"):
             previous.on_hide()
@@ -105,7 +101,7 @@ class NavigationController:
 
     def route(self, name: str) -> None:
         name = (name or "").strip()
-        if not name or name not in self.app.frames:
+        if not name or not self.app.has_view(name):
             return
 
         if self.current_view and self.current_view != name:
@@ -121,7 +117,7 @@ class NavigationController:
             self.show(self.history.pop())
             return
 
-        if fallback in self.app.frames:
+        if self.app.has_view(fallback):
             self.show(fallback)
 
 class Controller:
@@ -134,6 +130,7 @@ class Controller:
         self.nav = NavigationController(self)
         self.auth = AuthController(self)
 
+        self.page_classes: dict[str, type[tk.Frame]] = {}
         self.frames: dict[str, tk.Frame] = {}
 
         # Which venue the historical dashboard shows (None = all venues)
@@ -145,7 +142,7 @@ class Controller:
         self.current_user: str | None = None
 
     def _register_views(self) -> None:
-        pages = {
+        self.page_classes = {
             "Login": LoginView,
             "Register": RegisterView,
             "Customer": CustomerView,
@@ -156,10 +153,24 @@ class Controller:
             "History": HistoryView
         }
 
-        for name, view_cls in pages.items():
-            frame = view_cls(self.container, controller=self)
-            frame.place(relx=0, rely=0, relwidth=1, relheight=1)
-            self.frames[name] = frame
+    def has_view(self, name: str) -> bool:
+        return name in self.page_classes
+
+    def get_frame(self, name: str) -> tk.Frame:
+        frame = self.frames.get(name)
+        if frame is not None:
+            return frame
+
+        view_cls = self.page_classes.get(name)
+        if view_cls is None:
+            raise KeyError(
+                f"View '{name}' not registered. Registered: {list(self.page_classes.keys())}"
+            )
+
+        frame = view_cls(self.container, controller=self)
+        frame.place(relx=0, rely=0, relwidth=1, relheight=1)
+        self.frames[name] = frame
+        return frame
 
     def get_current_user(self):
         user = self.model.current_user
