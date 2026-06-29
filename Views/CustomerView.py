@@ -2,8 +2,18 @@ import tkinter as tk
 import customtkinter as ctk
 from Views.BaseView import BaseView
 
-ctk.set_appearance_mode("light")
-ctk.set_default_color_theme("blue")
+
+OCCUPANCY_STATUS = {
+    "empty": (10, "Quiet", "#276749", "#c6f6d5", "#38a169"),
+    "quiet": (20, "Quiet", "#276749", "#c6f6d5", "#38a169"),
+    "low": (30, "Low", "#276749", "#c6f6d5", "#38a169"),
+    "moderate": (55, "Moderate", "#92400e", "#fef3c7", "#d69e2e"),
+    "medium": (55, "Moderate", "#92400e", "#fef3c7", "#d69e2e"),
+    "busy": (75, "Busy", "#742a2a", "#fed7d7", "#e53e3e"),
+    "high": (85, "Busy", "#742a2a", "#fed7d7", "#e53e3e"),
+    "full": (100, "Full", "#742a2a", "#fed7d7", "#e53e3e"),
+}
+
 
 class CustomerView(BaseView):
     def __init__(self, parent, controller):
@@ -15,286 +25,243 @@ class CustomerView(BaseView):
         self.role_label.config(text="Bars")
         self.subtitle_label.config(text="Live traffic and air quality data to plan your perfect evening")
 
-        self.clear_main()
-
         self.selected_district = "All"
-        self.search_query = ""
-        self.tab_buttons = {}
+        self.search_text = ""
+        self.district_buttons = {}
 
-        self.build_side_bar()
-        self.build_scroll_area()
+        self.clear_main()
+        self.build_main_area()
+        self.build_sidebar()
         self.reload_bars()
 
-    # -----------------------
-    # Scroll area (left)
-    # -----------------------
-    def build_scroll_area(self):
-        self.content_wrap = tk.Frame(self.main_container, bg="#f7fafc")
-        self.content_wrap.pack(side="left", fill="both", expand=True, padx=(0, 20))
+    def on_show(self):
+        super().on_show()
+        if hasattr(self, "cards_frame") and self.cards_frame.winfo_exists():
+            self.reload_bars()
 
-        self.build_filter_tabs()
-        self.build_search_box()
+    def build_main_area(self):
+        self.content_frame = tk.Frame(self.main_container, bg="#f0f4f8")
+        self.content_frame.pack(side="left", fill="both", expand=True, padx=(0, 20))
 
-        self.canvas = tk.Canvas(self.content_wrap, bg="#f7fafc", highlightthickness=0)
-        self.canvas.pack(side="left", fill="both", expand=True)
+        self.build_filters()
+        self.build_search()
+        self.build_bar_list()
 
-        self.scroll_bar = tk.Scrollbar(self.content_wrap, orient="vertical", command=self.canvas.yview)
-        self.scroll_bar.pack(side="right", fill="y")
-
-        self.canvas.configure(yscrollcommand=self.scroll_bar.set)
-
-        self.cards_container = tk.Frame(self.canvas, bg="#f7fafc")
-        self.cards_window = self.canvas.create_window((0, 0), window=self.cards_container, anchor="nw")
-
-        self.cards_container.bind("<Configure>", self._on_cards_configure)
-        self.canvas.bind("<Configure>", self._on_canvas_configure)
-        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
-
-    def build_filter_tabs(self):
-        filter_frame = tk.Frame(self.content_wrap, bg="#f7fafc")
-        filter_frame.pack(fill="x", pady=(0, 8))
+    def build_filters(self):
+        filters = tk.Frame(self.content_frame, bg="#f0f4f8")
+        filters.pack(fill="x", pady=(0, 10))
 
         tk.Label(
-            filter_frame,
+            filters,
             text="District:",
             fg="#718096",
-            bg="#f7fafc",
+            bg="#f0f4f8",
             font=("Helvetica", 11)
         ).pack(side="left", padx=(0, 10))
 
-        tabs_frame = tk.Frame(filter_frame, bg="#f7fafc")
-        tabs_frame.pack(side="left")
-
-        districts = ["All"] + [
-            d for d in self.controller.get_all_districts()
-            if d != "All Districts"
-        ]
-
-        for district in districts:
-            is_active = district == self.selected_district
-            btn = ctk.CTkButton(
-                tabs_frame,
+        for district in ["All"] + self.controller.get_all_districts():
+            button = ctk.CTkButton(
+                filters,
                 text=district,
-                fg_color="#4da6ff" if is_active else "#f0f4f8",
-                text_color="white" if is_active else "#718096",
-                hover_color="#3d96ef",
-                corner_radius=20,
-                height=32,
                 width=100,
-                border_width=1,
-                border_color="#4da6ff" if is_active else "#cbd5e0",
+                height=32,
+                corner_radius=18,
                 font=("Helvetica", 11),
-                command=lambda d=district: self._on_tab_click(d)
+                command=lambda value=district: self.select_district(value)
             )
-            btn.pack(side="left", padx=(0, 8))
-            self.tab_buttons[district] = btn
+            button.pack(side="left", padx=(0, 8))
+            self.district_buttons[district] = button
 
-    def build_search_box(self):
-        search_frame = tk.Frame(self.content_wrap, bg="#f7fafc")
-        search_frame.pack(fill="x", pady=(0, 6))
+        self.update_district_buttons()
 
+    def build_search(self):
         self.search_var = tk.StringVar()
-        self.search_var.trace("w", self._on_search_change)
+        self.search_var.trace_add("write", self.search_changed)
 
-        self.search_entry = ctk.CTkEntry(
-            search_frame,
+        ctk.CTkEntry(
+            self.content_frame,
             textvariable=self.search_var,
-            placeholder_text="🔍  Search bars by name...",
+            placeholder_text="Search bars by name...",
             fg_color="white",
             border_color="#cbd5e0",
-            border_width=1,
             corner_radius=10,
             height=38,
-            font=("Helvetica", 12),
-            text_color="#2d3748",
-            placeholder_text_color="#a0aec0",
-        )
-        self.search_entry.pack(fill="x")
+            font=("Helvetica", 12)
+        ).pack(fill="x", pady=(0, 6))
 
         self.count_label = tk.Label(
-            self.content_wrap,
+            self.content_frame,
             text="",
             fg="#718096",
-            bg="#f7fafc",
+            bg="#f0f4f8",
             font=("Helvetica", 10)
         )
-        self.count_label.pack(anchor="w", pady=(4, 6))
+        self.count_label.pack(anchor="w", pady=(0, 8))
 
-    def _on_search_change(self, *args):
-        self.search_query = self.search_var.get().lower().strip()
-        self.reload_bars()
+    def build_bar_list(self):
+        self.canvas = tk.Canvas(self.content_frame, bg="#f0f4f8", highlightthickness=0)
+        self.canvas.pack(side="left", fill="both", expand=True)
 
-    def _on_tab_click(self, district: str):
-        self.selected_district = district
+        scrollbar = tk.Scrollbar(self.content_frame, orient="vertical", command=self.canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        self.canvas.configure(yscrollcommand=scrollbar.set)
 
-        for d, btn in self.tab_buttons.items():
-            if d == district:
-                btn.configure(
-                    fg_color="#4da6ff",
-                    text_color="white",
-                    border_color="#4da6ff"
-                )
-            else:
-                btn.configure(
-                    fg_color="#f0f4f8",
-                    text_color="#718096",
-                    border_color="#cbd5e0"
-                )
+        self.cards_frame = tk.Frame(self.canvas, bg="#f0f4f8")
+        self.cards_window = self.canvas.create_window((0, 0), window=self.cards_frame, anchor="nw")
 
-        self.update_sensor_panel(district)
-        self.reload_bars()
+        self.cards_frame.bind("<Configure>", self.update_scroll_area)
+        self.canvas.bind("<Configure>", self.resize_cards)
+        self.canvas.bind_all("<MouseWheel>", self.scroll_cards)
 
-    def _on_cards_configure(self, _event):
-        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
-
-    def _on_canvas_configure(self, event):
-        self.canvas.itemconfig(self.cards_window, width=event.width)
-
-    def _on_mousewheel(self, event):
-        self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
-
-    # -----------------------
-    # Sidebar (right)
-    # -----------------------
-    def build_side_bar(self):
-        self.info_box = tk.Frame(
+    def build_sidebar(self):
+        info_box = tk.Frame(
             self.main_container,
             bg="white",
             width=300,
             relief="solid",
             borderwidth=1
         )
-        self.info_box.pack(side="right", fill="y")
+        info_box.pack(side="right", fill="y")
+        info_box.pack_propagate(False)
 
         tk.Label(
-            self.info_box,
+            info_box,
             text="Understanding the Data",
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 13, "bold")
         ).pack(anchor="w", padx=20, pady=(25, 20))
 
-        # Traffic Flow
-        item_1 = tk.Frame(self.info_box, bg="white")
-        item_1.pack(fill="x", padx=20, pady=(0, 20))
-        tk.Label(item_1, text="👥", bg="white", font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
-        tf1 = tk.Frame(item_1, bg="white")
-        tf1.pack(side="left")
-        tk.Label(tf1, text="Traffic Flow", fg="#2d3748", bg="white",
-                 font=("Helvetica", 11, "bold")).pack(anchor="w")
-        tk.Label(tf1, text="Distance proxy from sensors indicates\ncrowd density",
-                 fg="#a0aec0", bg="white", justify="left",
-                 font=("Helvetica", 10)).pack(anchor="w")
+        self.sidebar_item(
+            info_box,
+            "👥",
+            "Traffic Flow",
+            "Distance proxy from sensors indicates\ncrowd density"
+        )
+        self.sidebar_item(
+            info_box,
+            "🌿",
+            "Air Quality Index",
+            "0-50 Good, 51-100 Moderate, 100+ Poor"
+        )
 
-        # Air Quality
-        item_2 = tk.Frame(self.info_box, bg="white")
-        item_2.pack(fill="x", padx=20, pady=(0, 20))
-        tk.Label(item_2, text="🌿", bg="white", font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
-        tf2 = tk.Frame(item_2, bg="white")
-        tf2.pack(side="left")
-        tk.Label(tf2, text="Air Quality Index", fg="#2d3748", bg="white",
-                 font=("Helvetica", 11, "bold")).pack(anchor="w")
-        tk.Label(tf2, text="0-50 Good, 51-100 Moderate, 100+ Poor",
-                 fg="#a0aec0", bg="white", justify="left",
-                 font=("Helvetica", 10)).pack(anchor="w")
+        tk.Frame(info_box, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(10, 15))
 
-        # Divider
-        tk.Frame(self.info_box, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(10, 15))
+    def sidebar_item(self, parent, icon, title, text):
+        item = tk.Frame(parent, bg="white")
+        item.pack(fill="x", padx=20, pady=(0, 20))
 
-        # Live sensor section
+        tk.Label(item, text=icon, bg="white", font=("Helvetica", 16)).pack(side="left", padx=(0, 10))
+
+        content = tk.Frame(item, bg="white")
+        content.pack(side="left")
+
         tk.Label(
-            self.info_box,
-            text="Live Sensor Data",
+            content,
+            text=title,
             fg="#2d3748",
             bg="white",
-            font=("Helvetica", 12, "bold")
-        ).pack(anchor="w", padx=20, pady=(0, 12))
-
-        crowd_frame = tk.Frame(self.info_box, bg="white")
-        crowd_frame.pack(fill="x", padx=20, pady=(0, 10))
-        tk.Label(crowd_frame, text="👥 Crowd Density:",
-                 fg="#2d3748", bg="white",
-                 font=("Helvetica", 10)).pack(anchor="w")
-        self.crowd_value_label = tk.Label(
-            crowd_frame, text="— select a district",
-            fg="#a0aec0", bg="white",
             font=("Helvetica", 11, "bold")
-        )
-        self.crowd_value_label.pack(anchor="w")
+        ).pack(anchor="w")
 
-        air_frame = tk.Frame(self.info_box, bg="white")
-        air_frame.pack(fill="x", padx=20, pady=(0, 10))
-        tk.Label(air_frame, text="🌿 Air Quality Index:",
-                 fg="#2d3748", bg="white",
-                 font=("Helvetica", 10)).pack(anchor="w")
-        self.air_value_label = tk.Label(
-            air_frame, text="— select a district",
-            fg="#a0aec0", bg="white",
-            font=("Helvetica", 11, "bold")
-        )
-        self.air_value_label.pack(anchor="w")
+        tk.Label(
+            content,
+            text=text,
+            fg="#a0aec0",
+            bg="white",
+            justify="left",
+            font=("Helvetica", 10)
+        ).pack(anchor="w")
 
-    # -----------------------
-    # Sensor panel update
-    # -----------------------
-    def update_sensor_panel(self, district: str):
-        if district == "All":
-            self.crowd_value_label.config(text="— select a district", fg="#a0aec0")
-            self.air_value_label.config(text="— select a district", fg="#a0aec0")
+    def select_district(self, district):
+        self.selected_district = district
+        self.update_district_buttons()
+        self.reload_bars()
+
+    def update_district_buttons(self):
+        for district, button in self.district_buttons.items():
+            active = district == self.selected_district
+            button.configure(
+                fg_color="#4da6ff" if active else "#f0f4f8",
+                text_color="white" if active else "#718096",
+                border_color="#4da6ff" if active else "#cbd5e0",
+                border_width=1,
+                hover_color="#3d96ef"
+            )
+
+    def search_changed(self, *_args):
+        self.search_text = self.search_var.get().strip().lower()
+        self.reload_bars()
+
+    def update_scroll_area(self, _event):
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
+    def resize_cards(self, event):
+        self.canvas.itemconfig(self.cards_window, width=event.width)
+
+    def scroll_cards(self, event):
+        self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+    def reload_bars(self):
+        for widget in self.cards_frame.winfo_children():
+            widget.destroy()
+
+        bars = self.get_visible_bars()
+        self.count_label.config(text=f"Showing {len(bars)} bar{'s' if len(bars) != 1 else ''}")
+
+        if not bars:
+            tk.Label(
+                self.cards_frame,
+                text="No bars found.",
+                fg="#718096",
+                bg="#f0f4f8",
+                font=("Helvetica", 11)
+            ).pack(anchor="w", pady=(20, 0))
             return
 
-        sensor = self.controller.get_sensor_data_by_district(district)
-        crowd = sensor.get("crowd_density", "N/A")
-        air = sensor.get("air_quality", "N/A")
+        for bar in bars:
+            self.build_bar_card(bar)
 
-        try:
-            crowd_int = int(crowd)
-            crowd_color = "#38a169" if crowd_int < 50 else "#e53e3e"
-            crowd_text = f"{crowd_int} — {'Low' if crowd_int < 50 else 'High'}"
-        except (ValueError, TypeError):
-            crowd_color = "#a0aec0"
-            crowd_text = str(crowd)
+    def get_visible_bars(self):
+        if self.selected_district == "All":
+            bars = self.controller.load_bars_from_json()
+        else:
+            bars = self.controller.load_bars_by_district(self.selected_district)
 
-        try:
-            air_int = int(air)
-            if air_int <= 50:
-                air_color, air_text = "#38a169", f"{air_int} — Good"
-            elif air_int <= 100:
-                air_color, air_text = "#d69e2e", f"{air_int} — Moderate"
-            else:
-                air_color, air_text = "#e53e3e", f"{air_int} — Poor"
-        except (ValueError, TypeError):
-            air_color = "#a0aec0"
-            air_text = str(air)
+        if not self.search_text:
+            return bars
 
-        self.crowd_value_label.config(text=crowd_text, fg=crowd_color)
-        self.air_value_label.config(text=air_text, fg=air_color)
+        return [
+            bar for bar in bars
+            if self.search_text in bar.get("name", "").lower()
+        ]
 
-    # -----------------------
-    # Bar card
-    # -----------------------
-    def build_bar_card(self, bar_data, command):
-        # Outer card frame
+    def build_bar_card(self, bar):
+        name = bar.get("name", "Unknown Bar")
+        address = bar.get("address", "No address available")
+        district = bar.get("district", "")
+        sensor = self.controller.get_sensor_data_for_bar(bar.get("id"), district)
+        details = self.get_popup_details(bar, sensor)
+
         card = tk.Frame(
-            self.cards_container,
+            self.cards_frame,
             bg="white",
             relief="solid",
-            borderwidth=1,
+            borderwidth=1
         )
         card.pack(fill="x", pady=(0, 12))
 
         header = tk.Frame(card, bg="white")
-        header.pack(fill="x", padx=20, pady=(16, 5))
+        header.pack(fill="x", padx=20, pady=(16, 6))
 
         tk.Label(
             header,
-            text=bar_data["name"],
+            text=name,
             fg="#2d3748",
             bg="white",
             font=("Helvetica", 13, "bold")
         ).pack(side="left")
 
-        district = bar_data.get("district", "")
         if district:
             tk.Label(
                 header,
@@ -306,13 +273,39 @@ class CustomerView(BaseView):
 
         tk.Label(
             card,
-            text=bar_data["address"],
+            text=address,
             fg="#a0aec0",
             bg="white",
             font=("Helvetica", 10)
         ).pack(anchor="w", padx=20, pady=(0, 12))
 
-        # CTkButton for rounded look
+        self.build_card_metric(
+            card,
+            title="👥 Traffic Flow",
+            value=f"{details['people_text']}/{details['capacity']} people",
+            color=details["crowd_color"],
+            percent=details["crowd_pct"] / 100,
+            description="Popular time" if details["crowd_pct"] >= 60 else "Relaxed atmosphere"
+        )
+
+        air_value, air_detail, _, air_percent, air_color = details["air"]
+        air_description = {
+            "Good": "Fresh and pleasant",
+            "Moderate": "Acceptable air quality",
+            "Poor": "Poor air quality",
+        }.get(air_detail, "")
+
+        self.build_card_metric(
+            card,
+            title="🌿 Air Quality",
+            value=f"{air_detail} ({air_value} AQI)" if air_detail != "N/A" else "N/A",
+            color=air_color,
+            percent=air_percent,
+            description=air_description
+        )
+
+        tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(0, 12))
+
         ctk.CTkButton(
             card,
             text="View Details",
@@ -322,44 +315,312 @@ class CustomerView(BaseView):
             corner_radius=8,
             height=38,
             font=("Helvetica", 12),
-            command=command
+            command=lambda selected=bar: self.open_details(selected)
         ).pack(fill="x", padx=20, pady=(0, 16))
 
-    # -----------------------
-    # Data loading
-    # -----------------------
-    def reload_bars(self):
-        for w in self.cards_container.winfo_children():
-            w.destroy()
+    def build_card_metric(self, parent, title, value, color, percent, description):
+        header = tk.Frame(parent, bg="white")
+        header.pack(fill="x", padx=20)
 
-        if self.selected_district == "All":
-            bars = self.controller.load_bars_from_json()
-        else:
-            bars = self.controller.load_bars_by_district(self.selected_district)
+        tk.Label(
+            header,
+            text=title,
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 11, "bold")
+        ).pack(side="left")
 
-        if self.search_query:
-            bars = [
-                b for b in bars
-                if self.search_query in b.get("name", "").lower()
-            ]
+        tk.Label(
+            header,
+            text=value,
+            fg="#a0aec0",
+            bg="white",
+            font=("Helvetica", 10)
+        ).pack(side="right")
 
-        count = len(bars)
-        self.count_label.config(
-            text=f"Showing {count} bar{'s' if count != 1 else ''}"
+        bar_bg = tk.Frame(parent, bg="#e2e8f0", height=6)
+        bar_bg.pack(fill="x", padx=20, pady=(4, 2))
+        bar_bg.pack_propagate(False)
+
+        tk.Frame(bar_bg, bg=color, height=6).place(
+            relwidth=max(0, min(percent, 1)),
+            relheight=1
         )
 
-        if not bars:
+        if description:
             tk.Label(
-                self.cards_container,
-                text="No bars found matching your search.",
-                fg="#718096",
-                bg="#f7fafc",
-                font=("Helvetica", 11)
-            ).pack(anchor="w", pady=(20, 0))
-            return
+                parent,
+                text=description,
+                fg="#a0aec0",
+                bg="white",
+                font=("Helvetica", 10)
+            ).pack(anchor="w", padx=20, pady=(0, 10))
 
-        for b in bars:
-            self.build_bar_card(b, command=lambda bar=b: self.open_detailed_window(bar))
+    def open_details(self, bar):
+        sensor = self.controller.get_sensor_data_for_bar(
+            bar.get("id"),
+            bar.get("district", "")
+        )
+        self.open_detail_popup(bar, sensor)
 
-    def open_detailed_window(self, bar):
-        print(f"Open details for: {bar.get('name')} ({bar.get('id')})")
+    def open_detail_popup(self, bar, sensor):
+        popup = self.make_popup(bar.get("name", "Bar Details"))
+        details = self.get_popup_details(bar, sensor)
+
+        header = ctk.CTkFrame(popup, fg_color="white", corner_radius=0)
+        header.pack(fill="x", padx=20, pady=(18, 0))
+
+        ctk.CTkLabel(
+            header,
+            text=bar.get("name", "Unknown Bar"),
+            text_color="#2d3748",
+            fg_color="white",
+            font=("Helvetica", 14, "bold")
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            header,
+            text="x",
+            width=32,
+            height=32,
+            fg_color="white",
+            hover_color="#f0f4f8",
+            text_color="#718096",
+            font=("Helvetica", 12),
+            corner_radius=6,
+            border_width=0,
+            command=popup.destroy
+        ).pack(side="right")
+
+        ctk.CTkLabel(
+            popup,
+            text=f"{bar.get('address', '')} - {bar.get('district', '')}",
+            text_color="#a0aec0",
+            fg_color="white",
+            font=("Helvetica", 10)
+        ).pack(anchor="w", padx=20, pady=(2, 10))
+
+        self.build_status_strip(popup, details)
+        self.build_sensor_tiles(popup, details)
+        self.build_info_rows(popup, bar, details["capacity"])
+        self.build_popup_footer(popup)
+
+    def make_popup(self, title):
+        popup = ctk.CTkToplevel(self.winfo_toplevel())
+        popup.title(title)
+        popup.geometry("540x500")
+        popup.configure(fg_color="white")
+        popup.resizable(False, False)
+        popup.transient(self.winfo_toplevel())
+        popup.grab_set()
+        popup.focus()
+        return popup
+
+    def get_popup_details(self, bar, sensor):
+        capacity = self.first_value(sensor, "capacity", default=bar.get("capacity", 1)) or 1
+        people_count = self.first_value(sensor, "people_count", "current_count", "visitor_count")
+        crowd_density = self.first_value(sensor, "crowd_density")
+        occupancy = self.first_value(sensor, "occupancy", "crowd", default="empty")
+        aqi = self.first_value(sensor, "aqi_value", "air_quality", "aqi", "air", default=0)
+        lux = self.first_value(sensor, "lux_value", "light_level", "lighting", "light", default=1000)
+
+        crowd_pct = self.occupancy_percent(occupancy, people_count, capacity, crowd_density)
+        occupancy_status = self.occupancy_status(occupancy, crowd_pct)
+        _, badge_text, badge_fg, badge_bg, crowd_color = OCCUPANCY_STATUS.get(
+            occupancy_status,
+            OCCUPANCY_STATUS["empty"]
+        )
+
+        return {
+            "capacity": capacity,
+            "people_text": people_count if people_count is not None else "N/A",
+            "crowd_pct": crowd_pct,
+            "badge_text": badge_text,
+            "badge_fg": badge_fg,
+            "badge_bg": badge_bg,
+            "crowd_color": crowd_color,
+            "air": self.air_details(aqi),
+            "light": self.light_details(lux),
+        }
+
+    def build_status_strip(self, parent, details):
+        status_strip = ctk.CTkFrame(parent, fg_color="#f8fafc", corner_radius=8)
+        status_strip.pack(fill="x", padx=20, pady=(0, 14))
+
+        ctk.CTkLabel(
+            status_strip,
+            text=details["badge_text"],
+            text_color=details["badge_fg"],
+            fg_color=details["badge_bg"],
+            font=("Helvetica", 10),
+            corner_radius=6
+        ).pack(side="left", padx=(8, 0), pady=6)
+
+        ctk.CTkLabel(
+            status_strip,
+            text=f"  {details['capacity']} guest capacity - {details['people_text']} people now",
+            text_color="#718096",
+            fg_color="#f8fafc",
+            font=("Helvetica", 10)
+        ).pack(side="left", padx=(8, 0))
+
+    def build_sensor_tiles(self, parent, details):
+        tiles = ctk.CTkFrame(parent, fg_color="#e2e8f0", corner_radius=0)
+        tiles.pack(fill="x", padx=20, pady=(0, 14))
+
+        for column in range(3):
+            tiles.columnconfigure(column, weight=1)
+
+        air_value, air_detail, air_detail_color, air_bar_pct, air_bar_color = details["air"]
+        light_value, light_detail, light_bar_pct = details["light"]
+
+        self.sensor_tile(
+            tiles, 0, "👥", "Occupancy", f"{details['crowd_pct']}%",
+            details["badge_text"], details["badge_fg"],
+            details["crowd_pct"] / 100, details["crowd_color"]
+        )
+        self.sensor_tile(
+            tiles, 1, "🌿", "Air quality", f"{air_value} AQI",
+            air_detail, air_detail_color, air_bar_pct, air_bar_color
+        )
+        self.sensor_tile(
+            tiles, 2, "💡", "Ambient light", f"{light_value} lx",
+            light_detail, "#718096", light_bar_pct, "#378ADD"
+        )
+
+    def sensor_tile(self, parent, column, icon, label, value, detail, detail_color, bar_pct, bar_color):
+        tile = ctk.CTkFrame(parent, fg_color="white", corner_radius=0)
+        tile.grid(row=0, column=column, sticky="nsew", padx=(0 if column == 0 else 1, 0))
+
+        self.ctk_label(tile, icon, "#2d3748", 18).pack(anchor="w", padx=12, pady=(12, 2))
+        self.ctk_label(tile, label, "#718096", 10).pack(anchor="w", padx=12)
+        self.ctk_label(tile, value, "#2d3748", 13, bold=True).pack(anchor="w", padx=12, pady=(2, 0))
+        self.ctk_label(tile, detail, detail_color, 10).pack(anchor="w", padx=12, pady=(0, 8))
+
+        progress = ctk.CTkProgressBar(
+            tile,
+            height=6,
+            corner_radius=0,
+            fg_color="#e2e8f0",
+            progress_color=bar_color
+        )
+        progress.pack(fill="x", padx=12, pady=(0, 12))
+        progress.set(max(0, min(bar_pct, 1)))
+
+    def build_info_rows(self, parent, bar, capacity):
+        info = ctk.CTkFrame(parent, fg_color="white", corner_radius=0)
+        info.pack(fill="x", padx=20)
+
+        rows = [
+            ("District", bar.get("district", "-")),
+            ("Address", bar.get("address", "-")),
+            ("Capacity", f"{capacity} guests"),
+        ]
+
+        for index, (label, value) in enumerate(rows):
+            if index:
+                ctk.CTkFrame(info, fg_color="#e2e8f0", height=1, corner_radius=0).pack(fill="x")
+
+            row = ctk.CTkFrame(info, fg_color="white", corner_radius=0)
+            row.pack(fill="x", pady=5)
+            self.ctk_label(row, label, "#a0aec0", 10).pack(side="left")
+            self.ctk_label(row, value, "#2d3748", 10, bold=True).pack(side="right")
+
+    def build_popup_footer(self, parent):
+        ctk.CTkFrame(parent, fg_color="#e2e8f0", height=1, corner_radius=0).pack(
+            fill="x",
+            padx=20,
+            pady=(14, 0)
+        )
+
+        footer = ctk.CTkFrame(parent, fg_color="white", corner_radius=0)
+        footer.pack(fill="x", padx=20, pady=(8, 16))
+
+        dot = tk.Canvas(footer, width=8, height=8, bg="white", highlightthickness=0)
+        dot.pack(side="left", padx=(0, 6))
+        dot.create_oval(1, 1, 7, 7, fill="#48bb78", outline="")
+
+        self.ctk_label(footer, "Live sensor data", "#718096", 10).pack(side="left")
+        self.ctk_label(footer, "Updated just now", "#a0aec0", 9).pack(side="right")
+
+    def ctk_label(self, parent, text, color, size, bold=False):
+        font = ("Helvetica", size, "bold") if bold else ("Helvetica", size)
+        return ctk.CTkLabel(parent, text=text, text_color=color, fg_color="white", font=font)
+
+    def first_value(self, data, *keys, default=None):
+        if not data:
+            return default
+
+        for key in keys:
+            value = data.get(key)
+            if value not in (None, ""):
+                return value
+
+        return default
+
+    def number(self, value):
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            return None
+
+    def occupancy_percent(self, occupancy, people_count, capacity, crowd_density=None):
+        people = self.number(people_count)
+        capacity_number = self.number(capacity)
+
+        if people is not None and capacity_number:
+            return int(min((people / capacity_number) * 100, 100))
+
+        crowd = self.number(crowd_density)
+        if crowd is not None:
+            return int(min(crowd, 100))
+
+        occupancy_key = str(occupancy).strip().lower()
+        return OCCUPANCY_STATUS.get(occupancy_key, OCCUPANCY_STATUS["empty"])[0]
+
+    def occupancy_status(self, occupancy, crowd_pct):
+        if self.number(occupancy) is None:
+            return str(occupancy).strip().lower()
+
+        if crowd_pct >= 90:
+            return "full"
+        if crowd_pct >= 70:
+            return "busy"
+        if crowd_pct >= 45:
+            return "moderate"
+        if crowd_pct >= 20:
+            return "low"
+
+        return "quiet"
+
+    def air_details(self, value):
+        air = self.number(value)
+
+        if air is None:
+            return 0, "N/A", "#718096", 0, "#a0aec0"
+
+        air = int(air)
+        progress = min(air, 200) / 200
+
+        if air <= 50:
+            return air, "Good", "#27500A", progress, "#38a169"
+        if air <= 100:
+            return air, "Moderate", "#92400e", progress, "#d69e2e"
+
+        return air, "Poor", "#791F1F", progress, "#e53e3e"
+
+    def light_details(self, value):
+        light = self.number(value)
+
+        if light is None:
+            return 0, "N/A", 0
+
+        light = int(light)
+        progress = min(light, 1000) / 1000
+
+        if light < 30:
+            return light, "Very dim", progress
+        if light < 300:
+            return light, "Dim lighting", progress
+
+        return light, "Bright", progress

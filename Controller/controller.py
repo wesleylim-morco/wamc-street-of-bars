@@ -130,7 +130,6 @@ class Controller:
         self.frames: dict[str, tk.Frame] = {}
 
         self._register_views()
-        # Starter Page
         self.nav.show("Customer")
 
         self.current_user: str | None = None
@@ -165,13 +164,13 @@ class Controller:
                 "id": b.id,
                 "name": b.name,
                 "address": b.address,
+                "capacity": b.capacity,
                 "district": b.district,
                 "owner_id": b.owner_id,
             })
         return items
 
     def get_all_districts(self) -> list[str]:
-        """Returns district names in order from bars.json."""
         try:
             import json, os
             bars_file = os.path.join('Json Data', 'bars.json')
@@ -183,7 +182,6 @@ class Controller:
             return []
 
     def load_bars_by_district(self, district: str) -> list[dict]:
-        """Returns bars filtered by district."""
         all_bars = self.load_bars_from_json()
         return [b for b in all_bars if b.get("district") == district]
     
@@ -391,3 +389,25 @@ class Controller:
             "per_bar": data["per_bar"],
             "hourly": self._report_hourly(days),
         }
+    def get_sensor_data_for_bar(self, bar_id, district: str = "") -> dict:
+        bar_id_text = str(bar_id)
+
+        readings = self.model.load_sensor_readings()
+        matches = [
+            reading for reading in readings
+            if str(reading.get("bar_id", "")) == bar_id_text
+        ]
+
+        if matches:
+            return max(matches, key=lambda reading: str(reading.get("timestamp", "")))
+
+        district_text = (district or "").strip().lower()
+        district_matches = [
+            reading for reading in readings
+            if district_text and str(reading.get("district", "")).strip().lower() == district_text
+        ]
+
+        if district_matches:
+            return max(district_matches, key=lambda reading: str(reading.get("timestamp", "")))
+
+        return {}
