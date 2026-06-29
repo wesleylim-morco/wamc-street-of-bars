@@ -123,6 +123,13 @@ def _blend(c1: str, c2: str, t: float) -> str:
             f"{int(b1+(b2-b1)*t):02x}")
 
 
+def _readable_text_color(bg: str) -> str:
+    bg = bg.lstrip("#")
+    r, g, b = int(bg[:2], 16), int(bg[2:4], 16), int(bg[4:], 16)
+    luminance = (0.299 * r + 0.587 * g + 0.114 * b)
+    return COL_TXT if luminance > 150 else "#ffffff"
+
+
 def _world_to_screen(wx, wy, cw, ch, min_x, max_x, min_y, max_y,
                      zoom, pan_x, pan_y):
     span_x = max(max_x - min_x, 1)
@@ -205,14 +212,17 @@ class CrowdednessMapView(BaseView):
         for widget in self.inner.winfo_children():
             widget.destroy()
 
+        top = tk.Frame(self.inner, bg="#4da6ff")
+        top.pack(fill=tk.X)
+
         tk.Label(
-            self.inner, text="Live Bar Map",
+            top, text="Live Bar Map",
             font=("Helvetica", 14, "bold"),
             bg="#4da6ff", fg="#ffffff",
-        ).pack(side=tk.LEFT, padx=(0, 20))
+        ).pack(side=tk.LEFT)
 
         right = tk.Frame(self.inner, bg="#4da6ff")
-        right.pack(side=tk.RIGHT)
+        right.pack(fill=tk.X, pady=(12, 0))
 
         ctk.CTkButton(
             right, text="← Back",
@@ -221,7 +231,7 @@ class CrowdednessMapView(BaseView):
             hover_color="#2a7fd8",
             corner_radius=6, height=32,
             command=self.on_back_clicked,
-        ).pack(side=tk.RIGHT, padx=(8, 0))
+        ).pack(side=tk.RIGHT)
 
         ctk.CTkButton(
             right, text="⌂ Reset View",
@@ -268,7 +278,7 @@ class CrowdednessMapView(BaseView):
         ).pack(side=tk.LEFT, padx=(0, 8))
 
         tk.Label(
-            right, text="Auto-refreshes in:",
+            right, text="Refresh:",
             font=("Helvetica", 10),
             bg="#4da6ff", fg="#dbeafe",
         ).pack(side=tk.RIGHT, padx=(0, 4))
@@ -282,7 +292,7 @@ class CrowdednessMapView(BaseView):
         self._clock_lbl.pack(side=tk.RIGHT, padx=(0, 2))
 
         tk.Label(
-            right, text="Last updated:",
+            right, text="Updated:",
             font=("Helvetica", 10),
             bg="#4da6ff", fg="#dbeafe",
         ).pack(side=tk.RIGHT, padx=(0, 4))
@@ -453,7 +463,7 @@ class CrowdednessMapView(BaseView):
         # Shorten to first word only for compactness
         text = label if district is None else label.split()[0]
         bg   = col if active else COL_BORDER
-        fg   = "#ffffff" if active else COL_TXT2
+        fg   = _readable_text_color(bg) if active else COL_TXT2
         flat_btn(
             self._chip_frame,
             text=text,

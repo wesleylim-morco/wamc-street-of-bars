@@ -59,14 +59,14 @@ class PoliceOfficerView(BaseView):
     def _build_dashboard(self) -> None:
         self._image_refs = []
 
-        content = ctk.CTkScrollableFrame(
+        content = ctk.CTkFrame(
             self.main_container,
             fg_color="#f0f4f8",
             corner_radius=0,
-            scrollbar_button_color="#a0aec0",
-            scrollbar_button_hover_color="#718096",
         )
         content.pack(fill="both", expand=True)
+        content.grid_rowconfigure(1, weight=1)
+        content.grid_columnconfigure(0, weight=1)
 
         self._build_camera_summary(content)
 
@@ -79,7 +79,7 @@ class PoliceOfficerView(BaseView):
         self._build_camera_panel(body)
         self._build_saved_captures_panel(body)
 
-    def _build_camera_summary(self, parent: ctk.CTkScrollableFrame) -> None:
+    def _build_camera_summary(self, parent: ctk.CTkFrame) -> None:
         row = ctk.CTkFrame(parent, fg_color="transparent")
         row.pack(fill="x", pady=(0, 14))
         row.grid_columnconfigure((0, 1, 2), weight=1)
@@ -189,10 +189,12 @@ class PoliceOfficerView(BaseView):
         divider = ctk.CTkFrame(panel, fg_color="#e2e8f0", height=1)
         divider.pack(fill="x", padx=18, pady=(0, 8))
 
-        self._camera_list_frame = ctk.CTkFrame(
+        self._camera_list_frame = ctk.CTkScrollableFrame(
             panel,
             fg_color="transparent",
             corner_radius=0,
+            scrollbar_button_color="#a0aec0",
+            scrollbar_button_hover_color="#718096",
         )
         self._camera_list_frame.pack(
             fill="both",
@@ -346,10 +348,12 @@ class PoliceOfficerView(BaseView):
         divider = ctk.CTkFrame(panel, fg_color="#e2e8f0", height=1)
         divider.pack(fill="x", padx=18, pady=(0, 8))
 
-        self._captures_list_frame = ctk.CTkFrame(
+        self._captures_list_frame = ctk.CTkScrollableFrame(
             panel,
             fg_color="transparent",
             corner_radius=0,
+            scrollbar_button_color="#a0aec0",
+            scrollbar_button_hover_color="#718096",
         )
         self._captures_list_frame.pack(
             fill="both",

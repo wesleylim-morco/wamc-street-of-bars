@@ -33,8 +33,17 @@ class BarOwnerView(BaseView):
         self._image_refs = []
         owned_bars = self.controller.load_bars_for_current_owner()
 
+        dashboard = ctk.CTkScrollableFrame(
+            self.main_container,
+            fg_color="#f0f4f8",
+            corner_radius=0,
+            scrollbar_button_color="#a0aec0",
+            scrollbar_button_hover_color="#718096",
+        )
+        dashboard.pack(fill="both", expand=True)
+
         if not owned_bars:
-            self.build_empty_state()
+            self.build_empty_state(dashboard)
             return
 
         for index, bar in enumerate(owned_bars):
@@ -43,14 +52,15 @@ class BarOwnerView(BaseView):
                 bar.get("district", "")
             )
             self.build_bar_dashboard(
+                dashboard,
                 bar,
                 sensor,
                 pady=(0, 18 if index < len(owned_bars) - 1 else 0)
             )
 
-    def build_empty_state(self):
+    def build_empty_state(self, parent):
         empty_card = ctk.CTkFrame(
-            self.main_container,
+            parent,
             fg_color="white",
             corner_radius=18,
             border_width=0
@@ -73,9 +83,9 @@ class BarOwnerView(BaseView):
             font=("Helvetica", 11)
         ).pack(pady=(0, 24))
 
-    def build_bar_dashboard(self, bar, sensor, pady):
+    def build_bar_dashboard(self, parent, bar, sensor, pady):
         card = ctk.CTkFrame(
-            self.main_container,
+            parent,
             fg_color="white",
             corner_radius=18,
             border_width=0
@@ -135,8 +145,37 @@ class BarOwnerView(BaseView):
             sensor,
             bar
         )
+        metrics.bind("<Configure>", lambda _e, frame=metrics: self._sync_metric_layout(frame))
+        metrics.after_idle(lambda frame=metrics: self._sync_metric_layout(frame))
 
         self.build_bottom_info(card, sensor)
+
+    def _sync_metric_layout(self, metrics):
+        stacked = metrics.winfo_width() < 760
+        for index, child in enumerate(metrics.winfo_children()):
+            if stacked:
+                child.grid_configure(
+                    row=index,
+                    column=0,
+                    sticky="nsew",
+                    padx=0,
+                    pady=(0 if index == 0 else 12, 0),
+                )
+            else:
+                child.grid_configure(
+                    row=0,
+                    column=index,
+                    sticky="nsew",
+                    padx=(0 if index == 0 else 14, 0),
+                    pady=0,
+                )
+
+        for column in range(3):
+            metrics.grid_columnconfigure(
+                column,
+                weight=1 if not stacked or column == 0 else 0,
+                uniform="metric" if not stacked else "",
+            )
 
     def build_light_card(self, parent, column, light_value):
         light = self._to_number(light_value)

@@ -30,8 +30,8 @@ class CustomerView(BaseView):
         self.district_buttons = {}
 
         self.clear_main()
-        self.build_main_area()
         self.build_sidebar()
+        self.build_main_area()
         self.reload_bars()
 
     def on_show(self):
@@ -63,9 +63,38 @@ class CustomerView(BaseView):
             font=("Helvetica", 11)
         ).pack(side="left", padx=(0, 10))
 
+        chip_wrap = tk.Frame(filters, bg="#f0f4f8")
+        chip_wrap.pack(side="left", fill="x", expand=True)
+
+        chip_scroll = tk.Scrollbar(chip_wrap, orient="horizontal")
+        chip_scroll.pack(side="bottom", fill="x")
+
+        self.district_canvas = tk.Canvas(
+            chip_wrap,
+            bg="#f0f4f8",
+            highlightthickness=0,
+            height=38,
+            xscrollcommand=chip_scroll.set,
+        )
+        self.district_canvas.pack(side="left", fill="x", expand=True)
+        chip_scroll.configure(command=self.district_canvas.xview)
+
+        self.district_chip_frame = tk.Frame(self.district_canvas, bg="#f0f4f8")
+        self.district_chip_window = self.district_canvas.create_window(
+            (0, 0),
+            window=self.district_chip_frame,
+            anchor="nw",
+        )
+        self.district_chip_frame.bind(
+            "<Configure>",
+            lambda e: self.district_canvas.configure(
+                scrollregion=self.district_canvas.bbox("all")
+            ),
+        )
+
         for district in ["All"] + self.controller.get_all_districts():
             button = ctk.CTkButton(
-                filters,
+                self.district_chip_frame,
                 text=district,
                 width=100,
                 height=32,
