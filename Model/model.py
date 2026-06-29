@@ -45,14 +45,22 @@ class Model:
         password = (password or "").strip()
 
         try: 
-            with open (self.user_file, "r") as json_file:
+            with open(self.user_file, "r", encoding="utf-8") as json_file:
                 users = json.load(json_file)
         except FileNotFoundError:
             print("User file not found")
+            return None
         except json.JSONDecodeError:
             print("User file is invalid JSON")
+            return None
+
+        if not isinstance(users, list):
+            print("User file has invalid format")
+            return None
 
         for u in users:
+            if not isinstance(u, dict):
+                continue
             if (u.get("email") or "").strip().lower() == email:
                 if (u.get("password") or "").strip() == password:
                     print(f"Welcome {u.get('name', '')}")
