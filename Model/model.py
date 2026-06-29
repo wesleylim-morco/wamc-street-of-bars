@@ -81,6 +81,7 @@ class Model:
     def create_account(self, username:str, email:str, password:str, confirm:str, role:str) -> RegistrationResult:
         username = (username or "").strip()
         email = (email or "").strip()
+        normalized_email = email.lower()
         password = (password or "").strip()
         confirm = (confirm or "").strip()
         role = (role or "").strip()
@@ -114,7 +115,9 @@ class Model:
             return RegistrationResult(ok=False, field_errors={}, form_error="User store is corrupted")
 
         for u in users:
-            if (u.get("email") or "").strip().lower() == email:
+            if not isinstance(u, dict):
+                continue
+            if (u.get("email") or "").strip().lower() == normalized_email:
                 return RegistrationResult(ok=False, field_errors={"email": "Email already registered"})
 
         next_id = 1
@@ -129,7 +132,7 @@ class Model:
         record = {
             "id": next_id,
             "name": username,
-            "email": email,
+            "email": normalized_email,
             "password": password,
             "role": role,
         }
