@@ -21,6 +21,11 @@ class BarOwnerView(BaseView):
 
     def on_show(self):
         super().on_show()
+        user = self.controller.model.current_user
+        if not user or (user.role or "").strip().lower() != "bar owner":
+            self.controller.nav.route("Login")
+            return
+
         self.clear_main()
         self.build_dashboard()
     
