@@ -129,7 +129,7 @@ class Controller:
         self.frames: dict[str, tk.Frame] = {}
 
         self._register_views()
-        self.nav.show("Login")
+        self.nav.show("Customer")
 
         self.current_user: str | None = None
 
@@ -198,16 +198,21 @@ class Controller:
         bar_id_text = str(bar_id)
 
         readings = self.model.load_sensor_readings()
+        matches = [
+            reading for reading in readings
+            if str(reading.get("bar_id", "")) == bar_id_text
+        ]
 
-        for reading in reversed(readings):
-            if str(reading.get("bar_id", "")) == bar_id_text:
-                return reading
+        if matches:
+            return max(matches, key=lambda reading: str(reading.get("timestamp", "")))
 
         district_text = (district or "").strip().lower()
+        district_matches = [
+            reading for reading in readings
+            if district_text and str(reading.get("district", "")).strip().lower() == district_text
+        ]
 
-        for reading in reversed(readings):
-            reading_district = str(reading.get("district", "")).strip().lower()
-            if district_text and reading_district == district_text:
-                return reading
+        if district_matches:
+            return max(district_matches, key=lambda reading: str(reading.get("timestamp", "")))
 
         return {}
