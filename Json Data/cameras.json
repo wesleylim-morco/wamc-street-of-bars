@@ -1,0 +1,92 @@
+[
+  {
+    "camera_id": "CAM-001",
+    "bar_id": 1,
+    "location": "Main entrance",
+    "status": "Live",
+    "activity_level": "Busy",
+    "people_count": 14,
+    "frames": [
+      "Images/PoliceCameras/CAM-001/frame_1.png",
+      "Images/PoliceCameras/CAM-001/frame_2.png"
+    ]
+  },
+  {
+    "camera_id": "CAM-002",
+    "bar_id": 2,
+    "location": "Dance-floor entrance",
+    "status": "Live",
+    "activity_level": "Moderate",
+    "people_count": 9,
+    "frames": [
+      "Images/PoliceCameras/CAM-002/frame_3.png",
+      "Images/PoliceCameras/CAM-002/frame_4.png"
+    ]
+  },
+  {
+    "camera_id": "CAM-003",
+    "bar_id": 3,
+    "location": "Rooftop access",
+    "status": "Live",
+    "activity_level": "Quiet",
+    "people_count": 4,
+    "frames": [
+      "Images/PoliceCameras/CAM-003/frame_5.png"
+    ]
+  },
+  {
+    "camera_id": "CAM-004",
+    "bar_id": 8,
+    "location": "Front terrace",
+    "status": "Live",
+    "activity_level": "Moderate",
+    "people_count": 7,
+    "frames": [
+      "Images/PoliceCameras/CAM-004/frame_6.png"
+    ]
+  },
+  {
+    "camera_id": "CAM-005",
+    "bar_id": 4,
+    "location": "River entrance",
+    "status": "Live",
+    "activity_level": "Busy",
+    "people_count": 12,
+    "frames": [
+      "Images/PoliceCameras/CAM-005/frame_7.png"
+    ]
+  },
+  {
+    "camera_id": "CAM-006",
+    "bar_id": 5,
+    "location": "Main doorway",
+    "status": "Live",
+    "activity_level": "Quiet",
+    "people_count": 3,
+    "frames": [
+      "Images/PoliceCameras/CAM-006/frame_8.png"
+    ]
+  },
+  {
+    "camera_id": "CAM-007",
+    "bar_id": 6,
+    "location": "Patio gate",
+    "status": "Live",
+    "activity_level": "Busy",
+    "people_count": 16,
+    "frames": [
+      "Images/PoliceCameras/CAM-007/frame_9.png"
+    ]
+  },
+  {
+    "camera_id": "CAM-008",
+    "bar_id": 7,
+    "location": "Innovation Drive entrance",
+    "status": "Live",
+    "activity_level": "Moderate",
+    "people_count": 6,
+    "frames": [
+      "Images/PoliceCameras/CAM-008/frame_10.png"
+    ]
+  }
+]
