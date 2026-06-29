@@ -1,5 +1,8 @@
 import tkinter as tk
 import customtkinter as ctk
+from datetime import datetime
+import os
+from PIL import Image, ImageOps
 from Views.BaseView import BaseView
 
 class BarOwnerView(BaseView):
@@ -11,6 +14,7 @@ class BarOwnerView(BaseView):
         self.sub_role_label.config(text="Smart Venue Dashboard")
         self.role_label.config(text="Bar Owner")
         self.subtitle_label.config(text="📡 Automatic monitoring from the sensor hub.\nDisplay-only dashboard.")
+        self._image_refs: list[ctk.CTkImage] = []
 
     def setup_scroll(self):
         return
@@ -21,6 +25,7 @@ class BarOwnerView(BaseView):
         self.build_dashboard()
     
     def build_dashboard(self):
+        self._image_refs = []
         owned_bars = self.controller.load_bars_for_current_owner()
 
         if not owned_bars:
@@ -122,7 +127,8 @@ class BarOwnerView(BaseView):
             crowd_value,
             bar.get("capacity"),
             crowd_is_count,
-            sensor
+            sensor,
+            bar
         )
 
         self.build_bottom_info(card, sensor)
@@ -261,10 +267,11 @@ class BarOwnerView(BaseView):
         self._bullet(card, "#d69e2e", "51-100: Moderate")
         self._bullet(card, "#e53e3e", "100+: Poor — ventilation needed")
 
-    def build_crowd_card(self, parent, column, crowd_value, capacity, crowd_is_count, sensor):
+    def build_crowd_card(self, parent, column, crowd_value, capacity, crowd_is_count, sensor, bar):
         crowd_percent = self._crowd_percent(crowd_value, capacity, crowd_is_count)
         progress = min((crowd_percent or 0) / 100, 1)
         camera_count = self._first_sensor_value(sensor, "camera_count")
+        camera = self._camera_for_bar(bar)
 
         card = self._sensor_card(parent, column)
 
@@ -340,17 +347,209 @@ class BarOwnerView(BaseView):
             font=("Helvetica", 10)
         ).pack(anchor="w", padx=18, pady=(8, 12))
 
-        camera_box = tk.Frame(card, bg="#f1f5f9", height=70)
+        camera_box = tk.Frame(card, bg="#f1f5f9", height=90)
         camera_box.pack(fill="x", padx=18, pady=(0, 16))
         camera_box.pack_propagate(False)
 
+        if camera is None:
+            tk.Label(
+                camera_box,
+                text="📷 No camera assigned to this bar",
+                fg="#a0aec0",
+                bg="#f1f5f9",
+                font=("Helvetica", 10, "bold")
+            ).pack(expand=True)
+            return
+
+        frame_paths = camera.get("frames", [])
+        camera_content = tk.Frame(camera_box, bg="#f1f5f9")
+        camera_content.pack(fill="both", expand=True, padx=12, pady=10)
+
         tk.Label(
-            camera_box,
-            text="📷 Camera feed loading...",
-            fg="#a0aec0",
+            camera_content,
+            text=f"{camera['camera_id']}  •  {camera['location']}",
+            fg="#2d3748",
             bg="#f1f5f9",
-            font=("Helvetica", 10, "bold")
-        ).pack(expand=True)
+            font=("Helvetica", 10, "bold"),
+            wraplength=180,
+            justify="left"
+        ).pack(side="left", fill="x", expand=True, anchor="w")
+
+        view_button = ctk.CTkButton(
+            camera_content,
+            text="View Camera",
+            state="normal" if frame_paths else "disabled",
+            command=lambda current=camera: self.open_camera_modal(current),
+            fg_color="#378ADD" if frame_paths else "#a0aec0",
+            hover_color="#2b6cb0" if frame_paths else "#a0aec0",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            width=120,
+            font=("Helvetica", 10)
+        )
+        view_button.pack(side="right", padx=(10, 0))
+
+    def _camera_for_bar(self, bar):
+        bar_id = bar.get("id")
+        if bar_id is None:
+            return None
+
+        try:
+            cameras = self.controller.police.get_cameras()
+        except Exception as error:
+            print(f"Could not load bar owner camera: {error}")
+            return None
+
+        for camera in cameras:
+            if str(camera.get("bar_id")) == str(bar_id):
+                return camera
+
+        return None
+
+    def open_camera_modal(self, camera):
+        frame_paths = camera.get("frames", [])
+        modal_frames = []
+        for path in frame_paths:
+            image = self._create_ctk_image(path, size=(700, 430))
+            if image is not None:
+                modal_frames.append({"path": path, "image": image})
+
+        if not modal_frames:
+            return
+
+        modal = ctk.CTkToplevel(self)
+        modal.title(f"{camera['bar_name']} - Camera Feed")
+        modal.geometry("760x560")
+        modal.resizable(False, False)
+        modal.configure(fg_color="white")
+        modal.grab_set()
+
+        animation = {
+            "running": True,
+            "index": 0,
+            "after_id": None,
+        }
+
+        header = ctk.CTkFrame(modal, fg_color="transparent")
+        header.pack(fill="x", padx=20, pady=(16, 0))
+
+        ctk.CTkLabel(
+            header,
+            text=f"{camera['bar_name']} - Camera Feed",
+            text_color="#2d3748",
+            font=("Helvetica", 14, "bold"),
+        ).pack(side="left")
+
+        ctk.CTkLabel(
+            header,
+            text="LIVE FEED",
+            text_color="#276749",
+            fg_color="#c6f6d5",
+            corner_radius=6,
+            font=("Helvetica", 9, "bold"),
+        ).pack(side="right", ipadx=8, ipady=3)
+
+        ctk.CTkLabel(
+            modal,
+            text=(
+                f"{camera['camera_id']}  •  {camera['location']}  •  "
+                f"{camera['district']}"
+            ),
+            text_color="#718096",
+            font=("Helvetica", 10),
+            anchor="w",
+        ).pack(fill="x", padx=20, pady=(3, 12))
+
+        frame_label = ctk.CTkLabel(
+            modal,
+            text="",
+            image=modal_frames[0]["image"],
+            fg_color="#131722",
+            width=700,
+            height=430,
+        )
+        frame_label.pack(padx=20)
+
+        feed_meta = ctk.CTkFrame(modal, fg_color="transparent")
+        feed_meta.pack(fill="x", padx=20, pady=(8, 14))
+
+        timestamp_label = ctk.CTkLabel(
+            feed_meta,
+            text="",
+            text_color="#718096",
+            font=("Helvetica", 10),
+        )
+        timestamp_label.pack(side="left")
+
+        def close_modal():
+            animation["running"] = False
+            if animation["after_id"] is not None:
+                try:
+                    modal.after_cancel(animation["after_id"])
+                except Exception:
+                    pass
+            modal.destroy()
+
+        ctk.CTkButton(
+            feed_meta,
+            text="Close",
+            command=close_modal,
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            width=90,
+            font=("Helvetica", 11),
+        ).pack(side="right")
+
+        ctk.CTkLabel(
+            feed_meta,
+            text="● REC",
+            text_color="#e53e3e",
+            font=("Helvetica", 10, "bold"),
+        ).pack(side="right", padx=(0, 12))
+
+        def update_feed():
+            if not animation["running"] or not modal.winfo_exists():
+                return
+
+            current_frame = modal_frames[animation["index"]]
+            frame_label.configure(image=current_frame["image"])
+            timestamp_label.configure(
+                text=datetime.now().strftime("%Y-%m-%d  %H:%M:%S")
+            )
+            animation["index"] = (animation["index"] + 1) % len(modal_frames)
+            animation["after_id"] = modal.after(1400, update_feed)
+
+        modal.protocol("WM_DELETE_WINDOW", close_modal)
+        update_feed()
+
+    def _create_ctk_image(self, image_path, size):
+        if not image_path or not os.path.isfile(image_path):
+            return None
+
+        try:
+            with Image.open(image_path) as source:
+                prepared = ImageOps.pad(
+                    source.convert("RGB"),
+                    size,
+                    method=Image.Resampling.LANCZOS,
+                    color="#131722",
+                    centering=(0.5, 0.5),
+                )
+
+            ctk_image = ctk.CTkImage(
+                light_image=prepared,
+                dark_image=prepared,
+                size=size,
+            )
+            self._image_refs.append(ctk_image)
+            return ctk_image
+        except OSError as error:
+            print(f"Could not load camera image '{image_path}': {error}")
+            return None
 
     def build_bottom_info(self, parent, sensor):
         info = ctk.CTkFrame(
