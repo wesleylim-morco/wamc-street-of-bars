@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 import os
 import json
+from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
 
 @dataclass
@@ -33,6 +34,8 @@ class Model:
         self.bars: list[Bar] = []
         self.bars_file = os.path.join('Json Data', 'bars.json')
         self.sensor_readings_file = os.path.join('Json Data', 'sensor_readings.json')
+
+        self.readings_file = os.path.join('Json Data', 'sensor_readings.json')
 
         self.current_user: User | None = None
 
@@ -162,6 +165,66 @@ class Model:
         self.bars = bars
         return bars
 
+    # Sensor readings (City Council monitoring)
+    def load_readings(self) -> list[dict]:
+        try:
+            with open(self.readings_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except FileNotFoundError:
+            print("Readings file not found")
+            return []
+        except json.JSONDecodeError:
+            print("Readings file is invalid JSON")
+            return []
+
+        readings = data.get("readings", [])
+        return readings if isinstance(readings, list) else []
+
+    def get_latest_reading_per_bar(self) -> dict[int, dict]:
+        latest: dict[int, dict] = {}
+        for r in self.load_readings():
+            bar_id = r.get("bar_id")
+            ts = r.get("timestamp")
+            if bar_id is None or not ts:
+                continue
+            current = latest.get(bar_id)
+            if current is None or ts > current.get("timestamp", ""):
+                latest[bar_id] = r
+        return latest
+
+    def get_latest_reading_for_bar(self, bar_id) -> Optional[dict]:
+        return self.get_latest_reading_per_bar().get(bar_id)
+
+    def get_readings_within_days(self, days: int) -> list[dict]:
+        cutoff = datetime.now() - timedelta(days=days)
+        result: list[dict] = []
+        for r in self.load_readings():
+            ts = r.get("timestamp")
+            if not ts:
+                continue
+            try:
+                when = datetime.fromisoformat(ts)
+            except (ValueError, TypeError):
+                continue
+            if when >= cutoff:
+                result.append(r)
+        return result
+
+    def load_bar_capacities(self) -> dict[int, int]:
+        try:
+            with open(self.bars_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+        except (FileNotFoundError, json.JSONDecodeError):
+            return {}
+
+        caps: dict[int, int] = {}
+        for district in data.get("districts", []):
+            for b in district.get("bars", []):
+                bar_id = b.get("id")
+                cap = b.get("capacity")
+                if bar_id is not None and isinstance(cap, int):
+                    caps[bar_id] = cap
+        return caps
     def load_sensor_readings(self) -> list[dict[str, Any]]:
         try:
             with open(self.sensor_readings_file, "r", encoding="utf-8") as json_file:
