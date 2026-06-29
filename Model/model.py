@@ -3,7 +3,7 @@ import json
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional
 
-from app_paths import data_path
+from Helpers.app_paths import data_path
 
 @dataclass
 class Bar:

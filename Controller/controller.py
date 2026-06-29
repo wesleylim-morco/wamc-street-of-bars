@@ -5,7 +5,7 @@ from datetime import datetime, date, time, timedelta
 from Model.model import Model
 from Model.police_model import PoliceModel
 from Controller.police_controller import PoliceController
-from app_paths import data_path
+from Helpers.app_paths import data_path
 
 from Views.LoginView import LoginView
 from Views.RegisterView import RegisterView

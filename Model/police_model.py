@@ -3,7 +3,7 @@ import os
 import shutil
 from datetime import datetime
 
-from app_paths import (
+from Helpers.app_paths import (
     data_path,
     image_path,
     project_relative_path,

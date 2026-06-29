@@ -2,7 +2,7 @@ import tkinter as tk
 import customtkinter as ctk
 from PIL import Image, ImageTk
 
-from app_paths import image_path
+from Helpers.app_paths import image_path
 
 ctk.set_appearance_mode("light")
 ctk.set_default_color_theme("blue")

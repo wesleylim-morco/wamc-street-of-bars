@@ -3,7 +3,7 @@ import math
 import customtkinter as ctk
 from datetime import datetime
 from Views.BaseView import BaseView
-from app_paths import data_path
+from Helpers.app_paths import data_path
 
 CURSOR_HAND = "hand2"
 CURSOR_RESIZE = "arrow"

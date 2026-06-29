@@ -42,13 +42,13 @@ pip install -r requirements.txt
 The repository includes sample sensor readings. To regenerate fresh fake readings for the dashboard and reports, run:
 
 ```bash
-python generate_readings.py
+python Helpers/generate_readings.py
 ```
 
 On Mac/Linux, if `python` does not work, use:
 
 ```bash
-python3 generate_readings.py
+python3 Helpers/generate_readings.py
 ```
 
 This overwrites `Json Data/sensor_readings.json`.
