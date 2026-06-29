@@ -62,6 +62,10 @@ class CityCouncilView(BaseView):
     def on_show(self):
         super().on_show()
         self._build_body()
+        self._bind_mousewheel()
+
+    def on_hide(self):
+        self._unbind_mousewheel()
 
     def _build_body(self):
         self.clear_main()
@@ -244,11 +248,26 @@ class CityCouncilView(BaseView):
         self.cards_window = self.canvas.create_window((0, 0), window=self.cards_container, anchor="nw")
         self.cards_container.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(self.cards_window, width=e.width))
-        self.canvas.bind_all("<MouseWheel>", self._on_mousewheel)
 
     def _on_mousewheel(self, e):
         if hasattr(self, "canvas") and self.canvas.winfo_exists():
-            self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+            if getattr(e, "num", None) == 4:
+                delta = -1
+            elif getattr(e, "num", None) == 5:
+                delta = 1
+            else:
+                delta = int(-1 * (e.delta / 120))
+            self.canvas.yview_scroll(delta, "units")
+
+    def _bind_mousewheel(self):
+        self.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.bind_all("<Button-4>", self._on_mousewheel)
+        self.bind_all("<Button-5>", self._on_mousewheel)
+
+    def _unbind_mousewheel(self):
+        self.unbind_all("<MouseWheel>")
+        self.unbind_all("<Button-4>")
+        self.unbind_all("<Button-5>")
 
     def _build_tabs(self):
         tab_row = tk.Frame(self.content_wrap, bg="#f0f4f8")

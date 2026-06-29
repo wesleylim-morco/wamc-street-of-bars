@@ -36,8 +36,12 @@ class CustomerView(BaseView):
 
     def on_show(self):
         super().on_show()
+        self._bind_mousewheel()
         if hasattr(self, "cards_frame") and self.cards_frame.winfo_exists():
             self.reload_bars()
+
+    def on_hide(self):
+        self._unbind_mousewheel()
 
     def build_main_area(self):
         self.content_frame = tk.Frame(self.main_container, bg="#f0f4f8")
@@ -111,7 +115,6 @@ class CustomerView(BaseView):
 
         self.cards_frame.bind("<Configure>", self.update_scroll_area)
         self.canvas.bind("<Configure>", self.resize_cards)
-        self.canvas.bind_all("<MouseWheel>", self.scroll_cards)
 
     def build_sidebar(self):
         info_box = tk.Frame(
@@ -200,7 +203,25 @@ class CustomerView(BaseView):
         self.canvas.itemconfig(self.cards_window, width=event.width)
 
     def scroll_cards(self, event):
-        self.canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+        if not hasattr(self, "canvas") or not self.canvas.winfo_exists():
+            return
+        if getattr(event, "num", None) == 4:
+            delta = -1
+        elif getattr(event, "num", None) == 5:
+            delta = 1
+        else:
+            delta = int(-1 * (event.delta / 120))
+        self.canvas.yview_scroll(delta, "units")
+
+    def _bind_mousewheel(self):
+        self.bind_all("<MouseWheel>", self.scroll_cards)
+        self.bind_all("<Button-4>", self.scroll_cards)
+        self.bind_all("<Button-5>", self.scroll_cards)
+
+    def _unbind_mousewheel(self):
+        self.unbind_all("<MouseWheel>")
+        self.unbind_all("<Button-4>")
+        self.unbind_all("<Button-5>")
 
     def reload_bars(self):
         for widget in self.cards_frame.winfo_children():

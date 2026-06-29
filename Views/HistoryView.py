@@ -153,7 +153,11 @@ class HistoryView(tk.Frame):
         self.min_date, self.max_date = self.controller.get_available_date_range()
         self.day = self.max_date            # always open on the most recent night
         self._build()
+        self._bind_mousewheel()
         self._refresh()
+
+    def on_hide(self):
+        self._unbind_mousewheel()
 
     def _build(self):
         for w in self.winfo_children():
@@ -171,7 +175,6 @@ class HistoryView(tk.Frame):
         win = self.canvas.create_window((0, 0), window=body, anchor="nw")
         body.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", lambda e: self.canvas.itemconfig(win, width=e.width))
-        self.canvas.bind_all("<MouseWheel>", self._on_wheel)
 
         pad = tk.Frame(body, bg="#f0f4f8")
         pad.pack(fill="both", expand=True, padx=40, pady=24)
@@ -358,7 +361,23 @@ class HistoryView(tk.Frame):
 
     def _on_wheel(self, e):
         if hasattr(self, "canvas") and self.canvas.winfo_exists():
-            self.canvas.yview_scroll(int(-1 * (e.delta / 120)), "units")
+            if getattr(e, "num", None) == 4:
+                delta = -1
+            elif getattr(e, "num", None) == 5:
+                delta = 1
+            else:
+                delta = int(-1 * (e.delta / 120))
+            self.canvas.yview_scroll(delta, "units")
+
+    def _bind_mousewheel(self):
+        self.bind_all("<MouseWheel>", self._on_wheel)
+        self.bind_all("<Button-4>", self._on_wheel)
+        self.bind_all("<Button-5>", self._on_wheel)
+
+    def _unbind_mousewheel(self):
+        self.unbind_all("<MouseWheel>")
+        self.unbind_all("<Button-4>")
+        self.unbind_all("<Button-5>")
 
     def _bar_name(self, bar_id):
         for b in self.controller.load_bars_from_json():
