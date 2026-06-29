@@ -458,19 +458,18 @@ class CrowdednessMapView(BaseView):
 
     def _make_chip(self, label, district):
         active = (self._active_filter == district)
-        meta = self._districts_meta.get(district or "", {})
-        col = meta.get("label", COL_ACCENT) if district else COL_ACCENT
         # Shorten to first word only for compactness
         text = label if district is None else label.split()[0]
-        bg   = col if active else COL_BORDER
-        fg   = _readable_text_color(bg) if active else COL_TXT2
-        flat_btn(
+        ctk.CTkButton(
             self._chip_frame,
             text=text,
-            font=("Helvetica", 9, "bold" if active else "normal"),
-            bg=bg, fg=fg,
-            activebackground=col, activeforeground="#ffffff",
-            padx=8, pady=4, cursor=CURSOR_HAND,
+            font=("Helvetica", 10),
+            corner_radius=5,
+            height=26,
+            width=66,
+            fg_color=COL_ACCENT if active else COL_BORDER,
+            text_color="#ffffff" if active else COL_TXT2,
+            hover_color="#3a8fe8" if active else "#d0d8e4",
             command=lambda d=district: self._set_filter(d),
         ).pack(side=tk.LEFT, padx=2, pady=2)
 
