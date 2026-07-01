@@ -12,7 +12,7 @@ import random
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from Helpers.app_paths import data_path
+from app_paths import data_path
  
 # Changeable configs
 DAYS_BACK = 90 # how many nights of history to generate.
