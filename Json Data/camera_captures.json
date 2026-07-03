@@ -18,5 +18,15 @@
     "location": "River entrance",
     "image_path": "Images/PoliceCaptures/CAM-005_20260629_153756_960135.png",
     "timestamp": "2026-06-29 15:37:56"
+  },
+  {
+    "capture_id": "CAP-CAM-004-20260703_174330_445804",
+    "camera_id": "CAM-004",
+    "bar_id": 8,
+    "bar_name": "Elite Club",
+    "district": "Financial District",
+    "location": "Front terrace",
+    "image_path": "Images/PoliceCaptures/CAM-004_20260703_174330_445804.png",
+    "timestamp": "2026-07-03 17:43:30"
   }
 ]
