@@ -1,5 +1,7 @@
 from datetime import datetime
 import os
+import tkinter as tk
+from tkinter import messagebox, simpledialog
 
 import customtkinter as ctk
 from PIL import Image, ImageOps
@@ -12,6 +14,32 @@ from Views.BaseView import BaseView
 # Show saved pictures - implemented
 
 
+class WheelLockScrollableFrame(ctk.CTkScrollableFrame):
+    def __init__(self, *args, **kwargs):
+        self._wheel_locked = False
+        self._wheel_lock_regions = []
+        super().__init__(*args, **kwargs)
+
+    def set_wheel_locked(self, locked: bool) -> None:
+        self._wheel_locked = locked
+
+    def add_wheel_lock_region(self, widget) -> None:
+        if widget is not None and widget not in self._wheel_lock_regions:
+            self._wheel_lock_regions.append(widget)
+
+    def _mouse_wheel_all(self, event):
+        if self._wheel_locked or self._event_inside_lock_region(event.widget):
+            return
+        super()._mouse_wheel_all(event)
+
+    def _event_inside_lock_region(self, widget) -> bool:
+        while widget is not None:
+            if widget in self._wheel_lock_regions:
+                return True
+            widget = getattr(widget, "master", None)
+        return False
+
+
 class PoliceOfficerView(BaseView):
     def __init__(self, parent, controller):
         super().__init__(parent, controller)
@@ -21,16 +49,18 @@ class PoliceOfficerView(BaseView):
         self.sub_role_label.config(text="Smart City")
         self.role_label.config(text="Police Surveillance")
         self.subtitle_label.config(
-            text="Live camera monitoring for every bar in Street of Bars"
+            text="Live camera monitoring and incident support for every bar in Street of Bars"
         )
 
         self._cameras: list[dict] = []
         self._captures: list[dict] = []
+        self._incidents: list[dict] = []
         self._selected_bar = "All Bars"
         self._camera_list_frame: ctk.CTkFrame | None = None
         self._captures_list_frame: ctk.CTkFrame | None = None
         self._saved_count_label: ctk.CTkLabel | None = None
         self._filter_selector: ctk.CTkOptionMenu | None = None
+        self._outer_scroll_frame: WheelLockScrollableFrame | None = None
         self._image_refs: list[ctk.CTkImage] = []
 
         self._load_police_data()
@@ -56,22 +86,36 @@ class PoliceOfficerView(BaseView):
             print(f"Could not load saved police pictures: {error}")
             self._captures = []
 
+        try:
+            self._incidents = self.controller.get_police_incidents()
+        except Exception as error:
+            print(f"Could not load police incidents: {error}")
+            self._incidents = []
+
     def _build_dashboard(self) -> None:
         self._image_refs = []
 
-        content = ctk.CTkFrame(
+        content = WheelLockScrollableFrame(
             self.main_container,
             fg_color="#f0f4f8",
             corner_radius=0,
+            scrollbar_button_color="#a0aec0",
+            scrollbar_button_hover_color="#718096",
         )
+        self._outer_scroll_frame = content
         content.pack(fill="both", expand=True)
-        content.grid_rowconfigure(1, weight=1)
-        content.grid_columnconfigure(0, weight=1)
 
         self._build_camera_summary(content)
+        self._build_incident_panel(content)
 
-        body = ctk.CTkFrame(content, fg_color="transparent")
-        body.pack(fill="both", expand=True)
+        body = ctk.CTkFrame(
+            content,
+            fg_color="transparent",
+            height=620,
+        )
+        body.pack(fill="x", expand=False)
+        body.pack_propagate(False)
+        body.grid_propagate(False)
         body.grid_columnconfigure(0, weight=4)
         body.grid_columnconfigure(1, weight=1)
         body.grid_rowconfigure(0, weight=1)
@@ -79,10 +123,34 @@ class PoliceOfficerView(BaseView):
         self._build_camera_panel(body)
         self._build_saved_captures_panel(body)
 
+    def _register_inner_scroll_lock(self, scrollable: ctk.CTkScrollableFrame) -> None:
+        def lock(_event=None):
+            if self._outer_scroll_frame is not None:
+                self._outer_scroll_frame.set_wheel_locked(True)
+
+        def unlock(_event=None):
+            if self._outer_scroll_frame is not None:
+                self._outer_scroll_frame.set_wheel_locked(False)
+
+        widgets = [
+            scrollable,
+            getattr(scrollable, "_parent_canvas", None),
+            getattr(scrollable, "_parent_frame", None),
+        ]
+        if self._outer_scroll_frame is not None:
+            self._outer_scroll_frame.add_wheel_lock_region(
+                getattr(scrollable, "_parent_canvas", None)
+            )
+            self._outer_scroll_frame.add_wheel_lock_region(scrollable)
+        for widget in widgets:
+            if widget is not None:
+                widget.bind("<Enter>", lock, add="+")
+                widget.bind("<Leave>", unlock, add="+")
+
     def _build_camera_summary(self, parent: ctk.CTkFrame) -> None:
         row = ctk.CTkFrame(parent, fg_color="transparent")
         row.pack(fill="x", pady=(0, 14))
-        row.grid_columnconfigure((0, 1, 2), weight=1)
+        row.grid_columnconfigure((0, 1, 2, 3), weight=1)
 
         active_count = sum(
             camera.get("status", "").lower() == "live"
@@ -93,6 +161,7 @@ class PoliceOfficerView(BaseView):
             ("Total Cameras", len(self._cameras)),
             ("Active Cameras", active_count),
             ("Saved Pictures", len(self._captures)),
+            ("Active Incidents", len(self._incidents)),
         ]
 
         for column, (label, value) in enumerate(cards):
@@ -107,7 +176,7 @@ class PoliceOfficerView(BaseView):
                 row=0,
                 column=column,
                 sticky="nsew",
-                padx=(0, 7) if column == 0 else ((7, 7) if column == 1 else (7, 0)),
+                padx=(0, 7) if column == 0 else ((7, 7) if column < len(cards) - 1 else (7, 0)),
             )
 
             ctk.CTkLabel(
@@ -129,6 +198,339 @@ class PoliceOfficerView(BaseView):
 
             if label == "Saved Pictures":
                 self._saved_count_label = value_label
+
+    def _build_incident_panel(self, parent: ctk.CTkFrame) -> None:
+        panel = ctk.CTkFrame(
+            parent,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0",
+            height=210,
+        )
+        panel.pack(fill="x", pady=(0, 14))
+        panel.pack_propagate(False)
+
+        header = ctk.CTkFrame(panel, fg_color="transparent")
+        header.pack(fill="x", padx=18, pady=(10, 0))
+
+        ctk.CTkLabel(
+            header,
+            text="Incident Support",
+            text_color="#2d3748",
+            font=("Helvetica", 14, "bold"),
+            anchor="w",
+        ).pack(side="left")
+
+        ctk.CTkLabel(
+            header,
+            text=f"{len(self._incidents)} active",
+            text_color="#7c3aed" if self._incidents else "#38a169",
+            font=("Helvetica", 11, "bold"),
+        ).pack(side="right")
+
+        ctk.CTkLabel(
+            panel,
+            text="Review incidents, add police notes, and attach saved camera pictures as evidence.",
+            text_color="#a0aec0",
+            font=("Helvetica", 10),
+            anchor="w",
+        ).pack(fill="x", padx=18, pady=(0, 6))
+
+        list_frame = ctk.CTkScrollableFrame(
+            panel,
+            fg_color="transparent",
+            corner_radius=0,
+            height=125,
+            scrollbar_button_color="#a0aec0",
+            scrollbar_button_hover_color="#718096",
+        )
+        self._register_inner_scroll_lock(list_frame)
+        list_frame.pack(fill="both", expand=True, padx=18, pady=(0, 8))
+
+        if not self._incidents:
+            ctk.CTkLabel(
+                list_frame,
+                text="No active incidents need police support.",
+                text_color="#38a169",
+                fg_color="#f0fff4",
+                corner_radius=8,
+                font=("Helvetica", 10, "bold"),
+            ).pack(fill="x", pady=(0, 4), ipady=8)
+            return
+
+        for incident in self._incidents:
+            self._build_incident_card(list_frame, incident)
+
+    def _build_incident_card(self, parent: ctk.CTkFrame, incident: dict) -> None:
+        card = ctk.CTkFrame(
+            parent,
+            fg_color="#f8fafc",
+            corner_radius=10,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        card.pack(fill="x", pady=(0, 6))
+
+        row = ctk.CTkFrame(card, fg_color="transparent")
+        row.pack(fill="x", padx=12, pady=(7, 0))
+
+        ctk.CTkLabel(
+            row,
+            text=f"#{incident.get('id')}  {incident.get('bar_name', 'Unknown Bar')}",
+            text_color="#2d3748",
+            font=("Helvetica", 11, "bold"),
+            anchor="w",
+        ).pack(side="left", fill="x", expand=True)
+
+        status = incident.get("status", "Open")
+        status_fg, status_bg = self._incident_status_colors(status)
+        ctk.CTkLabel(
+            row,
+            text=status,
+            text_color=status_fg,
+            fg_color=status_bg,
+            corner_radius=6,
+            font=("Helvetica", 8, "bold"),
+        ).pack(side="right", ipadx=8, ipady=3)
+
+        capture_count = len(incident.get("capture_ids", [])) if isinstance(incident.get("capture_ids"), list) else 0
+        ctk.CTkLabel(
+            card,
+            text=(
+                f"{incident.get('type', 'General')}  •  {incident.get('severity', 'Medium')}  •  "
+                f"{incident.get('district', '')}  •  Evidence: {capture_count}"
+            ),
+            text_color="#718096",
+            font=("Helvetica", 9),
+            anchor="w",
+        ).pack(fill="x", padx=12, pady=(0, 4))
+
+        notes = incident.get("notes") if isinstance(incident.get("notes"), list) else []
+        latest_note = "No notes yet."
+        if notes:
+            note = notes[-1]
+            latest_note = f"{note.get('author_role', 'User')}: {note.get('text', '')}"
+
+        ctk.CTkLabel(
+            card,
+            text=latest_note,
+            text_color="#4a5568",
+            font=("Helvetica", 9),
+            anchor="w",
+            justify="left",
+            wraplength=850,
+        ).pack(fill="x", padx=12, pady=(0, 6))
+
+        actions = ctk.CTkFrame(card, fg_color="transparent")
+        actions.pack(fill="x", padx=12, pady=(0, 8))
+
+        ctk.CTkButton(
+            actions,
+            text="Add Police Note",
+            command=lambda current=incident: self._add_police_note(current),
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=28,
+            width=116,
+            font=("Helvetica", 9),
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            actions,
+            text="Attach Capture",
+            command=lambda current=incident: self._open_attach_capture_dialog(current),
+            fg_color="#7c3aed",
+            hover_color="#6d28d9",
+            text_color="white",
+            corner_radius=8,
+            height=28,
+            width=110,
+            font=("Helvetica", 9),
+        ).pack(side="left", padx=(8, 0))
+
+        if str(status).lower() != "in progress":
+            ctk.CTkButton(
+                actions,
+                text="Police In Progress",
+                command=lambda current=incident: self._mark_police_in_progress(current),
+                fg_color="#d69e2e",
+                hover_color="#b7791f",
+                text_color="white",
+                corner_radius=8,
+                height=28,
+                width=130,
+                font=("Helvetica", 9),
+            ).pack(side="left", padx=(8, 0))
+
+    def _add_police_note(self, incident: dict) -> None:
+        note = simpledialog.askstring(
+            "Add Police Note",
+            f"Add a police note for incident #{incident.get('id')}:",
+            parent=self,
+        )
+        if note is None:
+            return
+
+        if self.controller.add_incident_note(incident.get("id"), note, "Police"):
+            messagebox.showinfo("Note Saved", "The police note was added.")
+            self._refresh_dashboard()
+        else:
+            messagebox.showerror("Note Error", "Could not save the note.")
+
+    def _mark_police_in_progress(self, incident: dict) -> None:
+        if self.controller.update_incident_status(incident.get("id"), "In Progress"):
+            self.controller.add_incident_note(
+                incident.get("id"),
+                "Police support started.",
+                "Police",
+            )
+            messagebox.showinfo("Incident Updated", "Incident marked as in progress.")
+            self._refresh_dashboard()
+        else:
+            messagebox.showerror("Incident Error", "Could not update the incident.")
+
+    def _open_attach_capture_dialog(self, incident: dict) -> None:
+        captures = [
+            capture for capture in self._captures
+            if str(capture.get("bar_id")) == str(incident.get("bar_id"))
+        ]
+        if not captures:
+            messagebox.showinfo(
+                "No Captures",
+                "There are no saved camera pictures for this venue yet.",
+            )
+            return
+
+        win = ctk.CTkToplevel(self)
+        win.title("Attach Capture")
+        win.geometry("560x420")
+        win.resizable(False, False)
+        win.configure(fg_color="white")
+        win.grab_set()
+
+        ctk.CTkLabel(
+            win,
+            text=f"Attach evidence to incident #{incident.get('id')}",
+            text_color="#2d3748",
+            font=("Helvetica", 14, "bold"),
+            anchor="w",
+        ).pack(fill="x", padx=18, pady=(16, 0))
+
+        ctk.CTkLabel(
+            win,
+            text=incident.get("bar_name", "Unknown Bar"),
+            text_color="#718096",
+            font=("Helvetica", 10),
+            anchor="w",
+        ).pack(fill="x", padx=18, pady=(2, 10))
+
+        list_frame = ctk.CTkScrollableFrame(
+            win,
+            fg_color="#f8fafc",
+            corner_radius=10,
+            scrollbar_button_color="#a0aec0",
+            scrollbar_button_hover_color="#718096",
+        )
+        self._register_inner_scroll_lock(list_frame)
+        list_frame.pack(fill="both", expand=True, padx=18, pady=(0, 12))
+
+        for capture in captures:
+            self._build_attach_capture_row(list_frame, incident, capture, win)
+
+        ctk.CTkButton(
+            win,
+            text="Close",
+            command=win.destroy,
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=34,
+            width=90,
+        ).pack(anchor="e", padx=18, pady=(0, 16))
+
+    def _build_attach_capture_row(
+        self,
+        parent: ctk.CTkFrame,
+        incident: dict,
+        capture: dict,
+        dialog: ctk.CTkToplevel,
+    ) -> None:
+        row = ctk.CTkFrame(
+            parent,
+            fg_color="white",
+            corner_radius=8,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        row.pack(fill="x", pady=(0, 8))
+
+        details = ctk.CTkFrame(row, fg_color="transparent")
+        details.pack(side="left", fill="x", expand=True, padx=12, pady=10)
+
+        ctk.CTkLabel(
+            details,
+            text=capture.get("capture_id", "Unknown capture"),
+            text_color="#2d3748",
+            font=("Helvetica", 10, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+
+        ctk.CTkLabel(
+            details,
+            text=f"{capture.get('camera_id', '')}  •  {capture.get('timestamp', '')}",
+            text_color="#718096",
+            font=("Helvetica", 9),
+            anchor="w",
+        ).pack(fill="x")
+
+        attached = capture.get("capture_id") in (incident.get("capture_ids") or [])
+        ctk.CTkButton(
+            row,
+            text="Attached" if attached else "Attach",
+            state="disabled" if attached else "normal",
+            command=lambda: self._attach_capture(incident, capture, dialog),
+            fg_color="#a0aec0" if attached else "#22c55e",
+            hover_color="#a0aec0" if attached else "#16a34a",
+            text_color="white",
+            corner_radius=8,
+            height=30,
+            width=90,
+            font=("Helvetica", 10),
+        ).pack(side="right", padx=12, pady=10)
+
+    def _attach_capture(self, incident: dict, capture: dict, dialog: ctk.CTkToplevel) -> None:
+        capture_id = capture.get("capture_id", "")
+        if self.controller.attach_capture_to_incident(incident.get("id"), capture_id):
+            self.controller.add_incident_note(
+                incident.get("id"),
+                f"Attached camera capture {capture_id}.",
+                "Police",
+            )
+            messagebox.showinfo("Capture Attached", "The camera capture was attached to the incident.")
+            dialog.destroy()
+            self._refresh_dashboard()
+        else:
+            messagebox.showerror("Attach Error", "Could not attach the camera capture.")
+
+    def _refresh_dashboard(self) -> None:
+        self._load_police_data()
+        self.clear_main()
+        self._build_dashboard()
+
+    def _incident_status_colors(self, status):
+        status_key = str(status).strip().lower()
+        colors = {
+            "open": ("#c53030", "#fed7d7"),
+            "acknowledged": ("#d69e2e", "#fef3c7"),
+            "in progress": ("#2b6cb0", "#ebf8ff"),
+            "resolved": ("#276749", "#c6f6d5"),
+            "escalated": ("#7c2d12", "#ffedd5"),
+        }
+        return colors.get(status_key, ("#4a5568", "#edf2f7"))
 
     def _build_camera_panel(self, parent: ctk.CTkFrame) -> None:
         panel = ctk.CTkFrame(
@@ -196,6 +598,7 @@ class PoliceOfficerView(BaseView):
             scrollbar_button_color="#a0aec0",
             scrollbar_button_hover_color="#718096",
         )
+        self._register_inner_scroll_lock(self._camera_list_frame)
         self._camera_list_frame.pack(
             fill="both",
             expand=True,
@@ -355,6 +758,7 @@ class PoliceOfficerView(BaseView):
             scrollbar_button_color="#a0aec0",
             scrollbar_button_hover_color="#718096",
         )
+        self._register_inner_scroll_lock(self._captures_list_frame)
         self._captures_list_frame.pack(
             fill="both",
             expand=True,

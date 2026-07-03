@@ -342,11 +342,20 @@ class Controller:
             if str(incident.get("bar_id")) in owned_bar_ids
         ]
 
+    def get_police_incidents(self) -> list[dict]:
+        return [
+            incident for incident in self.get_incidents()
+            if (incident.get("status") or "").strip().lower() != "resolved"
+        ]
+
     def add_incident_note(self, incident_id: int, note: str, author_role: str = "City Council") -> bool:
         return self.model.add_incident_note(incident_id, note, author_role)
 
     def update_incident_status(self, incident_id: int, status: str) -> bool:
         return self.model.update_incident_status(incident_id, status)
+
+    def attach_capture_to_incident(self, incident_id: int, capture_id: str) -> bool:
+        return self.model.attach_capture_to_incident(incident_id, capture_id)
 
     def get_report_data(self, days: int) -> dict:
         """Aggregate readings over the last `days` days.

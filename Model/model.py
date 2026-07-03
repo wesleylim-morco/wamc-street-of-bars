@@ -434,3 +434,21 @@ class Model:
                 incident["resolved_at"] = now if normalized.lower() == "resolved" else None
                 return self.save_incidents(incidents)
         return False
+
+    def attach_capture_to_incident(self, incident_id: int, capture_id: str) -> bool:
+        capture_id = (capture_id or "").strip()
+        if not capture_id:
+            return False
+
+        incidents = self.load_incidents()
+        for incident in incidents:
+            if incident.get("id") == incident_id:
+                capture_ids = incident.get("capture_ids")
+                if not isinstance(capture_ids, list):
+                    capture_ids = []
+                if capture_id not in capture_ids:
+                    capture_ids.append(capture_id)
+                incident["capture_ids"] = capture_ids
+                incident["assigned_role"] = "Police"
+                return self.save_incidents(incidents)
+        return False
