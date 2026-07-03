@@ -44,7 +44,8 @@
             "id": 8,
             "name": "Elite Club",
             "address": "100 Finance Ave",
-            "capacity": 180
+            "capacity": 180,
+            "owner_id": 4
           }
         ]
       },
@@ -60,7 +61,6 @@
             "name": "River Bar",
             "address": "3 Water Rd",
             "capacity": 110,
-            "owner_id": 4,
             "status_icon": "Unknown",
             "status": "Unknown"
           }

@@ -2,7 +2,9 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog
 import json
 import csv
+import os
 import customtkinter as ctk
+from PIL import Image, ImageOps
 from Views.BaseView import BaseView
 
 ctk.set_appearance_mode("light")
@@ -52,6 +54,7 @@ class CityCouncilView(BaseView):
 
         self.active_tab = "all"
         self._bars_cache: list[dict] = []
+        self._image_refs: list[ctk.CTkImage] = []
 
         # Report buttons live in the header and only need to be added once.
         self._add_report_buttons()
@@ -647,6 +650,18 @@ class CityCouncilView(BaseView):
 
         ctk.CTkButton(
             actions,
+            text="View Details",
+            fg_color="#7c3aed",
+            hover_color="#6d28d9",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            width=105,
+            command=lambda item=incident: self._open_incident_detail(item),
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            actions,
             text="Add Note",
             fg_color="#4da6ff",
             hover_color="#3d96ef",
@@ -655,7 +670,7 @@ class CityCouncilView(BaseView):
             height=32,
             width=100,
             command=lambda item=incident: self._add_incident_note(item),
-        ).pack(side="left")
+        ).pack(side="left", padx=(8, 0))
 
         if str(status).lower() != "resolved":
             ctk.CTkButton(
@@ -670,6 +685,316 @@ class CityCouncilView(BaseView):
                 command=lambda item=incident: self._mark_incident_resolved(item),
             ).pack(side="left", padx=(8, 0))
 
+    def _open_incident_detail(self, incident: dict):
+        win = tk.Toplevel(self)
+        win.title(f"Incident #{incident.get('id')}")
+        win.configure(bg="#f0f4f8")
+        win.geometry("760x640")
+        win.minsize(620, 460)
+        win.transient(self.winfo_toplevel())
+
+        header = tk.Frame(win, bg="#f0f4f8")
+        header.pack(fill="x", padx=24, pady=(20, 10))
+
+        tk.Label(
+            header,
+            text=f"Incident #{incident.get('id')} - {incident.get('bar_name', 'Unknown Bar')}",
+            fg="#2d3748",
+            bg="#f0f4f8",
+            font=("Helvetica", 18, "bold"),
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            header,
+            text="Close",
+            fg_color="#4da6ff",
+            hover_color="#3d96ef",
+            text_color="white",
+            corner_radius=8,
+            height=34,
+            width=90,
+            command=win.destroy,
+        ).pack(side="right")
+
+        body_wrap = tk.Frame(win, bg="#f0f4f8")
+        body_wrap.pack(fill="both", expand=True, padx=24, pady=(0, 18))
+
+        canvas = tk.Canvas(body_wrap, bg="#f0f4f8", highlightthickness=0)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar = tk.Scrollbar(body_wrap, orient="vertical", command=canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        body = tk.Frame(canvas, bg="#f0f4f8")
+        window = canvas.create_window((0, 0), window=body, anchor="nw")
+        body.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfig(window, width=e.width))
+
+        self._detail_summary(body, incident)
+        self._detail_timeline(body, incident)
+        self._detail_notes(body, incident)
+        self._detail_captures(body, incident)
+
+        footer = tk.Frame(body, bg="#f0f4f8")
+        footer.pack(fill="x", pady=(4, 0))
+
+        ctk.CTkButton(
+            footer,
+            text="Add Council Note",
+            fg_color="#4da6ff",
+            hover_color="#3d96ef",
+            text_color="white",
+            corner_radius=8,
+            height=34,
+            width=135,
+            command=lambda: self._detail_add_note(win, incident),
+        ).pack(side="left")
+
+        if str(incident.get("status", "")).lower() != "resolved":
+            ctk.CTkButton(
+                footer,
+                text="Resolve Incident",
+                fg_color="#22c55e",
+                hover_color="#16a34a",
+                text_color="white",
+                corner_radius=8,
+                height=34,
+                width=135,
+                command=lambda: self._detail_resolve(win, incident),
+            ).pack(side="left", padx=(8, 0))
+
+    def _detail_card(self, parent, title: str):
+        card = ctk.CTkFrame(
+            parent,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        card.pack(fill="x", pady=(0, 12))
+        tk.Label(
+            card,
+            text=title,
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 13, "bold"),
+        ).pack(anchor="w", padx=16, pady=(14, 8))
+        return card
+
+    def _detail_summary(self, parent, incident: dict):
+        card = self._detail_card(parent, "Summary")
+        status = incident.get("status", "Open")
+        status_fg, status_bg = self._incident_status_colors(status)
+
+        rows = [
+            ("Status", status),
+            ("Issue", incident.get("type", "General")),
+            ("Severity", incident.get("severity", "Medium")),
+            ("District", incident.get("district", "")),
+            ("Assigned role", incident.get("assigned_role", "City Council")),
+            ("Created", incident.get("created_at", "")),
+            ("Resolved", incident.get("resolved_at") or "Not resolved"),
+        ]
+
+        for label, value in rows:
+            row = tk.Frame(card, bg="white")
+            row.pack(fill="x", padx=16, pady=(0, 6))
+            tk.Label(row, text=label, fg="#718096", bg="white",
+                     font=("Helvetica", 10)).pack(side="left")
+            if label == "Status":
+                tk.Label(row, text=value, fg=status_fg, bg=status_bg,
+                         font=("Helvetica", 10, "bold"), padx=8, pady=3).pack(side="right")
+            else:
+                tk.Label(row, text=str(value), fg="#2d3748", bg="white",
+                         font=("Helvetica", 10, "bold")).pack(side="right")
+        tk.Frame(card, bg="white", height=8).pack()
+
+    def _detail_timeline(self, parent, incident: dict):
+        card = self._detail_card(parent, "Timeline")
+        items = [
+            ("Created", incident.get("created_at", ""), "City Council opened the incident."),
+            ("Current Status", "", incident.get("status", "Open")),
+        ]
+        if incident.get("resolved_at"):
+            items.append(("Resolved", incident.get("resolved_at", ""), "City Council closed the incident."))
+
+        for title, when, text in items:
+            row = tk.Frame(card, bg="white")
+            row.pack(fill="x", padx=16, pady=(0, 8))
+            tk.Label(row, text="●", fg="#4da6ff", bg="white",
+                     font=("Helvetica", 11)).pack(side="left", padx=(0, 8))
+            copy = f"{title}"
+            if when:
+                copy += f" - {when}"
+            copy += f"\n{text}"
+            tk.Label(row, text=copy, fg="#4a5568", bg="white",
+                     justify="left", font=("Helvetica", 10)).pack(side="left", fill="x", expand=True)
+        tk.Frame(card, bg="white", height=4).pack()
+
+    def _detail_notes(self, parent, incident: dict):
+        card = self._detail_card(parent, "Notes")
+        notes = incident.get("notes") if isinstance(incident.get("notes"), list) else []
+        if not notes:
+            tk.Label(card, text="No notes yet.", fg="#718096", bg="white",
+                     font=("Helvetica", 10)).pack(anchor="w", padx=16, pady=(0, 14))
+            return
+
+        for note in notes:
+            row = tk.Frame(card, bg="#f8fafc", relief="solid", borderwidth=1)
+            row.pack(fill="x", padx=16, pady=(0, 8))
+            tk.Label(
+                row,
+                text=f"{note.get('author_role', 'User')} - {note.get('created_at', '')}",
+                fg="#2d3748",
+                bg="#f8fafc",
+                font=("Helvetica", 10, "bold"),
+            ).pack(anchor="w", padx=10, pady=(8, 2))
+            tk.Label(
+                row,
+                text=note.get("text", ""),
+                fg="#4a5568",
+                bg="#f8fafc",
+                justify="left",
+                wraplength=650,
+                font=("Helvetica", 10),
+            ).pack(anchor="w", padx=10, pady=(0, 8))
+        tk.Frame(card, bg="white", height=4).pack()
+
+    def _detail_captures(self, parent, incident: dict):
+        card = self._detail_card(parent, "Attached Police Captures")
+        capture_ids = incident.get("capture_ids") if isinstance(incident.get("capture_ids"), list) else []
+        if not capture_ids:
+            tk.Label(card, text="No camera captures attached.", fg="#718096", bg="white",
+                     font=("Helvetica", 10)).pack(anchor="w", padx=16, pady=(0, 14))
+            return
+
+        captures = {item.get("capture_id"): item for item in self.controller.police.get_captures(0)}
+        for capture_id in capture_ids:
+            capture = captures.get(capture_id)
+            row = tk.Frame(card, bg="white")
+            row.pack(fill="x", padx=16, pady=(0, 8))
+
+            if capture:
+                details = (
+                    f"{capture_id}\n"
+                    f"{capture.get('camera_id', '')} - {capture.get('location', '')} - {capture.get('timestamp', '')}"
+                )
+                image_exists = capture.get("image_exists", False)
+            else:
+                details = f"{capture_id}\nCapture record not found."
+                image_exists = False
+
+            tk.Label(row, text=details, fg="#4a5568", bg="white",
+                     justify="left", font=("Helvetica", 10)).pack(side="left", fill="x", expand=True)
+
+            ctk.CTkButton(
+                row,
+                text="Preview",
+                state="normal" if image_exists else "disabled",
+                fg_color="#7c3aed" if image_exists else "#a0aec0",
+                hover_color="#6d28d9" if image_exists else "#a0aec0",
+                text_color="white",
+                corner_radius=8,
+                height=30,
+                width=90,
+                command=lambda item=capture: self._open_capture_preview(item),
+            ).pack(side="right")
+        tk.Frame(card, bg="white", height=6).pack()
+
+    def _detail_add_note(self, detail_window, incident: dict):
+        if self._add_incident_note(incident):
+            detail_window.destroy()
+
+    def _detail_resolve(self, detail_window, incident: dict):
+        if self._mark_incident_resolved(incident):
+            detail_window.destroy()
+
+    def _incident_status_colors(self, status):
+        status_colors = {
+            "open": ("#c53030", "#fed7d7"),
+            "acknowledged": ("#d69e2e", "#fef3c7"),
+            "in progress": ("#2b6cb0", "#ebf8ff"),
+            "resolved": ("#276749", "#c6f6d5"),
+            "escalated": ("#7c2d12", "#ffedd5"),
+        }
+        return status_colors.get(str(status).lower(), ("#4a5568", "#edf2f7"))
+
+    def _open_capture_preview(self, capture: dict):
+        if not capture:
+            return
+        image = self._create_ctk_image(capture.get("image_path", ""), size=(700, 430))
+        if image is None:
+            messagebox.showerror("Preview Error", "Could not open the attached image.")
+            return
+
+        modal = ctk.CTkToplevel(self)
+        modal.title(f"{capture.get('bar_name', 'Capture')} - Evidence")
+        modal.geometry("760x560")
+        modal.resizable(False, False)
+        modal.configure(fg_color="white")
+        modal.grab_set()
+
+        ctk.CTkLabel(
+            modal,
+            text=f"{capture.get('bar_name', 'Unknown Bar')} - Attached Capture",
+            text_color="#2d3748",
+            font=("Helvetica", 14, "bold"),
+            anchor="w",
+        ).pack(fill="x", padx=20, pady=(16, 0))
+
+        ctk.CTkLabel(
+            modal,
+            text=f"{capture.get('camera_id', '')} - {capture.get('location', '')} - {capture.get('timestamp', '')}",
+            text_color="#718096",
+            font=("Helvetica", 10),
+            anchor="w",
+        ).pack(fill="x", padx=20, pady=(3, 12))
+
+        ctk.CTkLabel(
+            modal,
+            text="",
+            image=image,
+            fg_color="#131722",
+            width=700,
+            height=430,
+        ).pack(padx=20)
+
+        ctk.CTkButton(
+            modal,
+            text="Close",
+            command=modal.destroy,
+            fg_color="#378ADD",
+            hover_color="#2b6cb0",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            width=90,
+        ).pack(anchor="e", padx=20, pady=(10, 14))
+
+    def _create_ctk_image(self, image_path, size):
+        if not image_path or not os.path.isfile(image_path):
+            return None
+
+        try:
+            with Image.open(image_path) as source:
+                prepared = ImageOps.pad(
+                    source.convert("RGB"),
+                    size,
+                    method=Image.Resampling.LANCZOS,
+                    color="#131722",
+                    centering=(0.5, 0.5),
+                )
+
+            ctk_image = ctk.CTkImage(
+                light_image=prepared,
+                dark_image=prepared,
+                size=size,
+            )
+            self._image_refs.append(ctk_image)
+            return ctk_image
+        except OSError:
+            return None
+
     def _add_incident_note(self, incident: dict):
         note = simpledialog.askstring(
             "Add Note",
@@ -677,13 +1002,15 @@ class CityCouncilView(BaseView):
             parent=self,
         )
         if note is None:
-            return
+            return False
 
         if self.controller.add_incident_note(incident.get("id"), note):
             messagebox.showinfo("Note Added", "The note was saved.")
             self._refresh_incidents_popup()
+            return True
         else:
             messagebox.showerror("Note Error", "Could not save the note.")
+            return False
 
     def _mark_incident_resolved(self, incident: dict):
         ok = messagebox.askyesno(
@@ -691,14 +1018,16 @@ class CityCouncilView(BaseView):
             f"Mark incident #{incident.get('id')} as resolved?",
         )
         if not ok:
-            return
+            return False
 
         if self.controller.update_incident_status(incident.get("id"), "Resolved"):
             messagebox.showinfo("Incident Resolved", "The incident was marked as resolved.")
             self._refresh_stats()
             self._refresh_incidents_popup()
+            return True
         else:
             messagebox.showerror("Incident Error", "Could not update the incident.")
+            return False
 
     # --------------------------------------------------
     # Report popup: KPIs + charts + table + export
