@@ -331,8 +331,19 @@ class Controller:
     def create_incident_for_bar(self, bar: dict, incident_type: str, severity: str, note: str = "") -> dict:
         return self.model.create_incident(bar, incident_type, severity, note)
 
-    def add_incident_note(self, incident_id: int, note: str) -> bool:
-        return self.model.add_incident_note(incident_id, note)
+    def get_incidents_for_current_owner(self) -> list[dict]:
+        owned_bar_ids = {
+            str(bar.get("id"))
+            for bar in self.load_bars_for_current_owner()
+            if bar.get("id") is not None
+        }
+        return [
+            incident for incident in self.get_incidents()
+            if str(incident.get("bar_id")) in owned_bar_ids
+        ]
+
+    def add_incident_note(self, incident_id: int, note: str, author_role: str = "City Council") -> bool:
+        return self.model.add_incident_note(incident_id, note, author_role)
 
     def update_incident_status(self, incident_id: int, status: str) -> bool:
         return self.model.update_incident_status(incident_id, status)

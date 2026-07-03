@@ -1,4 +1,5 @@
 import tkinter as tk
+from tkinter import messagebox, simpledialog
 import customtkinter as ctk
 from datetime import datetime
 import os
@@ -13,7 +14,7 @@ class BarOwnerView(BaseView):
 
         self.sub_role_label.config(text="Smart Venue Dashboard")
         self.role_label.config(text="Bar Owner")
-        self.subtitle_label.config(text="📡 Automatic monitoring from the sensor hub.\nDisplay-only dashboard.")
+        self.subtitle_label.config(text="📡 Automatic monitoring from the sensor hub.\nReview and respond to assigned incidents.")
         self._image_refs: list[ctk.CTkImage] = []
 
     def setup_scroll(self):
@@ -46,6 +47,8 @@ class BarOwnerView(BaseView):
             self.build_empty_state(dashboard)
             return
 
+        self.build_incident_section(dashboard)
+
         for index, bar in enumerate(owned_bars):
             sensor = self.controller.get_sensor_data_for_bar(
                 bar.get("id"),
@@ -57,6 +60,206 @@ class BarOwnerView(BaseView):
                 sensor,
                 pady=(0, 18 if index < len(owned_bars) - 1 else 0)
             )
+
+    def build_incident_section(self, parent):
+        incidents = self.controller.get_incidents_for_current_owner()
+        active_incidents = [
+            incident for incident in incidents
+            if (incident.get("status") or "").strip().lower() != "resolved"
+        ]
+
+        section = ctk.CTkFrame(
+            parent,
+            fg_color="white",
+            corner_radius=18,
+            border_width=0
+        )
+        section.pack(fill="x", pady=(0, 18))
+
+        header = tk.Frame(section, bg="white")
+        header.pack(fill="x", padx=22, pady=(18, 8))
+
+        tk.Label(
+            header,
+            text="Assigned Incidents",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 16, "bold")
+        ).pack(side="left")
+
+        count_text = f"{len(active_incidents)} active"
+        tk.Label(
+            header,
+            text=count_text,
+            fg="#7c3aed" if active_incidents else "#38a169",
+            bg="white",
+            font=("Helvetica", 11, "bold")
+        ).pack(side="right")
+
+        tk.Label(
+            section,
+            text="City Council incidents for your venues. Add a response or update the working status.",
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10)
+        ).pack(anchor="w", padx=22, pady=(0, 12))
+
+        if not active_incidents:
+            tk.Label(
+                section,
+                text="No active incidents for your venues.",
+                fg="#38a169",
+                bg="#f0fff4",
+                font=("Helvetica", 10, "bold"),
+                padx=12,
+                pady=8
+            ).pack(fill="x", padx=22, pady=(0, 18))
+            return
+
+        for incident in active_incidents:
+            self.build_incident_card(section, incident)
+
+    def build_incident_card(self, parent, incident):
+        card = ctk.CTkFrame(
+            parent,
+            fg_color="#f8fafc",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0"
+        )
+        card.pack(fill="x", padx=22, pady=(0, 12))
+
+        top = tk.Frame(card, bg="#f8fafc")
+        top.pack(fill="x", padx=14, pady=(12, 4))
+
+        tk.Label(
+            top,
+            text=f"#{incident.get('id')}  {incident.get('bar_name', 'Unknown Bar')}",
+            fg="#2d3748",
+            bg="#f8fafc",
+            font=("Helvetica", 12, "bold")
+        ).pack(side="left")
+
+        status = incident.get("status", "Open")
+        status_fg, status_bg = self._incident_status_colors(status)
+        tk.Label(
+            top,
+            text=status,
+            fg=status_fg,
+            bg=status_bg,
+            font=("Helvetica", 9, "bold"),
+            padx=8,
+            pady=3
+        ).pack(side="right")
+
+        detail = (
+            f"{incident.get('type', 'General')} • {incident.get('severity', 'Medium')} "
+            f"• Created {incident.get('created_at', '')}"
+        )
+        tk.Label(
+            card,
+            text=detail,
+            fg="#718096",
+            bg="#f8fafc",
+            font=("Helvetica", 10)
+        ).pack(anchor="w", padx=14, pady=(0, 8))
+
+        notes = incident.get("notes") if isinstance(incident.get("notes"), list) else []
+        latest_note = "No notes yet."
+        if notes:
+            note = notes[-1]
+            latest_note = f"{note.get('author_role', 'User')}: {note.get('text', '')}"
+
+        tk.Label(
+            card,
+            text=latest_note,
+            fg="#4a5568",
+            bg="#f8fafc",
+            justify="left",
+            wraplength=820,
+            font=("Helvetica", 10)
+        ).pack(anchor="w", padx=14, pady=(0, 10))
+
+        actions = tk.Frame(card, bg="#f8fafc")
+        actions.pack(fill="x", padx=14, pady=(0, 12))
+
+        ctk.CTkButton(
+            actions,
+            text="Add Response",
+            fg_color="#4da6ff",
+            hover_color="#3d96ef",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            width=120,
+            font=("Helvetica", 10),
+            command=lambda item=incident: self.add_incident_response(item)
+        ).pack(side="left")
+
+        if str(status).lower() == "open":
+            ctk.CTkButton(
+                actions,
+                text="Acknowledge",
+                fg_color="#d69e2e",
+                hover_color="#b7791f",
+                text_color="white",
+                corner_radius=8,
+                height=32,
+                width=115,
+                font=("Helvetica", 10),
+                command=lambda item=incident: self.update_owner_incident_status(item, "Acknowledged")
+            ).pack(side="left", padx=(8, 0))
+
+        if str(status).lower() in ("open", "acknowledged"):
+            ctk.CTkButton(
+                actions,
+                text="In Progress",
+                fg_color="#7c3aed",
+                hover_color="#6d28d9",
+                text_color="white",
+                corner_radius=8,
+                height=32,
+                width=115,
+                font=("Helvetica", 10),
+                command=lambda item=incident: self.update_owner_incident_status(item, "In Progress")
+            ).pack(side="left", padx=(8, 0))
+
+    def add_incident_response(self, incident):
+        note = simpledialog.askstring(
+            "Add Response",
+            f"Add a response for incident #{incident.get('id')}:",
+            parent=self,
+        )
+        if note is None:
+            return
+
+        if self.controller.add_incident_note(incident.get("id"), note, "Bar Owner"):
+            messagebox.showinfo("Response Saved", "Your response was added to the incident.")
+            self.reload_dashboard()
+        else:
+            messagebox.showerror("Response Error", "Could not save your response.")
+
+    def update_owner_incident_status(self, incident, status):
+        if self.controller.update_incident_status(incident.get("id"), status):
+            messagebox.showinfo("Incident Updated", f"Incident marked as {status}.")
+            self.reload_dashboard()
+        else:
+            messagebox.showerror("Incident Error", "Could not update the incident.")
+
+    def reload_dashboard(self):
+        self.clear_main()
+        self.build_dashboard()
+
+    def _incident_status_colors(self, status):
+        status_key = str(status).strip().lower()
+        colors = {
+            "open": ("#c53030", "#fed7d7"),
+            "acknowledged": ("#d69e2e", "#fef3c7"),
+            "in progress": ("#2b6cb0", "#ebf8ff"),
+            "resolved": ("#276749", "#c6f6d5"),
+            "escalated": ("#7c2d12", "#ffedd5"),
+        }
+        return colors.get(status_key, ("#4a5568", "#edf2f7"))
 
     def build_empty_state(self, parent):
         empty_card = ctk.CTkFrame(
