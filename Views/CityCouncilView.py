@@ -53,6 +53,7 @@ class CityCouncilView(BaseView):
         )
 
         self.active_tab = "all"
+        self.active_incident_filter = "all"
         self._bars_cache: list[dict] = []
         self._image_refs: list[ctk.CTkImage] = []
 
@@ -154,7 +155,7 @@ class CityCouncilView(BaseView):
             ("total", "#4a5568", "Total Bars"),
             ("alerts", "#ef4444", "Alerts"),
             ("warnings", "#fbbf24", "Warnings"),
-            ("incidents", "#7c3aed", "Open Incidents"),
+            ("incidents", "#7c3aed", "Incidents"),
         ]):
             card = ctk.CTkFrame(
                 stats_row, fg_color="white", corner_radius=12,
@@ -527,11 +528,13 @@ class CityCouncilView(BaseView):
 
         tk.Label(
             win,
-            text="",
+            text="Filter incidents by current status, then open details to review notes and evidence.",
             fg="#718096",
             bg="#f0f4f8",
             font=("Helvetica", 10),
-        ).pack(anchor="w", padx=22, pady=(0, 12))
+        ).pack(anchor="w", padx=22, pady=(0, 8))
+
+        self._build_incident_filter_tabs(win)
 
         wrap = tk.Frame(win, bg="#f0f4f8")
         wrap.pack(fill="both", expand=True, padx=22, pady=(0, 18))
@@ -546,9 +549,103 @@ class CityCouncilView(BaseView):
         window = canvas.create_window((0, 0), window=body, anchor="nw")
         body.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
         canvas.bind("<Configure>", lambda e: canvas.itemconfig(window, width=e.width))
+        canvas.bind("<MouseWheel>", lambda e: canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
+        body.bind("<MouseWheel>", lambda e: canvas.yview_scroll(int(-1 * (e.delta / 120)), "units"))
+        canvas.bind("<Button-4>", lambda e: canvas.yview_scroll(-1, "units"))
+        canvas.bind("<Button-5>", lambda e: canvas.yview_scroll(1, "units"))
+        body.bind("<Button-4>", lambda e: canvas.yview_scroll(-1, "units"))
+        body.bind("<Button-5>", lambda e: canvas.yview_scroll(1, "units"))
 
+        self._incident_popup_canvas = canvas
         self._incident_rows_parent = body
         self._render_incident_rows(body)
+        self._bind_incident_popup_scroll(body)
+
+    def _incident_popup_scroll(self, event):
+        canvas = getattr(self, "_incident_popup_canvas", None)
+        if canvas is None or not canvas.winfo_exists():
+            return
+        if getattr(event, "num", None) == 4:
+            canvas.yview_scroll(-1, "units")
+        elif getattr(event, "num", None) == 5:
+            canvas.yview_scroll(1, "units")
+        else:
+            canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
+
+    def _bind_incident_popup_scroll(self, widget):
+        widget.bind("<MouseWheel>", self._incident_popup_scroll, add="+")
+        widget.bind("<Button-4>", self._incident_popup_scroll, add="+")
+        widget.bind("<Button-5>", self._incident_popup_scroll, add="+")
+        for child in widget.winfo_children():
+            self._bind_incident_popup_scroll(child)
+
+    def _build_incident_filter_tabs(self, parent):
+        tab_row = tk.Frame(parent, bg="#f0f4f8")
+        tab_row.pack(fill="x", padx=22, pady=(0, 10))
+
+        self._incident_tab_btns: dict[str, ctk.CTkButton] = {}
+        for key, label in [
+            ("all", "All"),
+            ("open", "Open"),
+            ("in progress", "In Progress"),
+            ("resolved", "Resolved"),
+        ]:
+            active = key == self.active_incident_filter
+            btn = ctk.CTkButton(
+                tab_row,
+                text=label,
+                fg_color="#4da6ff" if active else "#f0f4f8",
+                text_color="white" if active else "#718096",
+                hover_color="#3d96ef",
+                corner_radius=20,
+                height=32,
+                width=115,
+                border_width=1,
+                border_color="#4da6ff" if active else "#cbd5e0",
+                font=("Helvetica", 11),
+                command=lambda selected=key: self._on_incident_filter_click(selected),
+            )
+            btn.pack(side="left", padx=(0, 8))
+            self._incident_tab_btns[key] = btn
+
+        self._refresh_incident_tab_labels()
+
+    def _on_incident_filter_click(self, selected: str):
+        self.active_incident_filter = selected
+        for key, btn in self._incident_tab_btns.items():
+            active = key == selected
+            btn.configure(
+                fg_color="#4da6ff" if active else "#f0f4f8",
+                text_color="white" if active else "#718096",
+                border_color="#4da6ff" if active else "#cbd5e0",
+            )
+        self._refresh_incidents_popup()
+
+    def _refresh_incident_tab_labels(self):
+        buttons = getattr(self, "_incident_tab_btns", None)
+        if not buttons:
+            return
+
+        incidents = self.controller.get_incidents()
+        counts = {
+            "all": len(incidents),
+            "open": 0,
+            "in progress": 0,
+            "resolved": 0,
+        }
+        for incident in incidents:
+            status = (incident.get("status") or "").strip().lower()
+            if status in counts:
+                counts[status] += 1
+
+        labels = {
+            "all": "All",
+            "open": "Open",
+            "in progress": "In Progress",
+            "resolved": "Resolved",
+        }
+        for key, btn in buttons.items():
+            btn.configure(text=f"{labels[key]} ({counts[key]})")
 
     def _refresh_incidents_popup(self):
         parent = getattr(self, "_incident_rows_parent", None)
@@ -557,16 +654,25 @@ class CityCouncilView(BaseView):
 
         for widget in parent.winfo_children():
             widget.destroy()
+        self._refresh_incident_tab_labels()
         self._render_incident_rows(parent)
+        self._bind_incident_popup_scroll(parent)
 
     def _render_incident_rows(self, parent):
         incidents = self.controller.get_incidents()
         incidents.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+        if self.active_incident_filter != "all":
+            incidents = [
+                incident for incident in incidents
+                if (incident.get("status") or "").strip().lower() == self.active_incident_filter
+            ]
 
         if not incidents:
+            label = self.active_incident_filter.title() if self.active_incident_filter != "all" else ""
+            message = f"No {label.lower()} incidents to display." if label else "No incidents have been created yet."
             tk.Label(
                 parent,
-                text="No incidents have been created yet.",
+                text=message,
                 fg="#718096",
                 bg="#f0f4f8",
                 font=("Helvetica", 11),
