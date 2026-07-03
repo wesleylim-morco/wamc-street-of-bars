@@ -31,6 +31,7 @@ class Model:
     def __init__(self):
 
         self.user_file = data_path("users.json")
+        self.incidents_file = data_path("incident_report.json")
 
         self.bars: list[Bar] = []
         self.bars_file = data_path("bars.json")
@@ -320,3 +321,116 @@ class Model:
             return True
         except (TypeError, ValueError):
             return False
+
+    def load_incidents(self) -> list[dict[str, Any]]:
+        try:
+            with open(self.incidents_file, "r", encoding="utf-8") as json_file:
+                data = json.load(json_file)
+        except FileNotFoundError:
+            return []
+        except json.JSONDecodeError:
+            print("Incident file is invalid JSON")
+            return []
+
+        incidents = data.get("incidents", []) if isinstance(data, dict) else []
+        return incidents if isinstance(incidents, list) else []
+
+    def save_incidents(self, incidents: list[dict[str, Any]]) -> bool:
+        try:
+            with open(self.incidents_file, "w", encoding="utf-8") as json_file:
+                json.dump({"incidents": incidents}, json_file, indent=2)
+            return True
+        except OSError:
+            print("Could not save incidents")
+            return False
+
+    def create_incident(
+        self,
+        bar: dict[str, Any],
+        incident_type: str,
+        severity: str,
+        note: str = "",
+    ) -> dict[str, Any]:
+        incidents = self.load_incidents()
+        bar_id = bar.get("id")
+        incident_type = (incident_type or "General").strip()
+
+        for incident in incidents:
+            same_bar = str(incident.get("bar_id")) == str(bar_id)
+            same_type = (incident.get("type") or "").strip().lower() == incident_type.lower()
+            still_open = (incident.get("status") or "").strip().lower() != "resolved"
+            if same_bar and same_type and still_open:
+                return {
+                    "ok": False,
+                    "duplicate": True,
+                    "message": "An open incident already exists for this venue and issue.",
+                    "incident": incident,
+                }
+
+        next_id = 1
+        ids = [item.get("id") for item in incidents if isinstance(item.get("id"), int)]
+        if ids:
+            next_id = max(ids) + 1
+
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        notes = []
+        if note.strip():
+            notes.append({
+                "author_role": "City Council",
+                "text": note.strip(),
+                "created_at": now,
+            })
+
+        incident = {
+            "id": next_id,
+            "bar_id": bar_id,
+            "bar_name": bar.get("name", "Unknown Bar"),
+            "district": bar.get("district", ""),
+            "type": incident_type,
+            "severity": (severity or "Medium").strip(),
+            "status": "Open",
+            "assigned_role": "City Council",
+            "assigned_user_id": None,
+            "notes": notes,
+            "capture_ids": [],
+            "created_at": now,
+            "resolved_at": None,
+        }
+
+        incidents.append(incident)
+        if not self.save_incidents(incidents):
+            return {"ok": False, "message": "Could not save incident."}
+
+        return {"ok": True, "message": "Incident created.", "incident": incident}
+
+    def add_incident_note(self, incident_id: int, note: str, author_role: str = "City Council") -> bool:
+        note = (note or "").strip()
+        if not note:
+            return False
+
+        incidents = self.load_incidents()
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        for incident in incidents:
+            if incident.get("id") == incident_id:
+                notes = incident.get("notes")
+                if not isinstance(notes, list):
+                    notes = []
+                notes.append({
+                    "author_role": author_role,
+                    "text": note,
+                    "created_at": now,
+                })
+                incident["notes"] = notes
+                return self.save_incidents(incidents)
+        return False
+
+    def update_incident_status(self, incident_id: int, status: str) -> bool:
+        incidents = self.load_incidents()
+        normalized = (status or "Open").strip()
+        now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        for incident in incidents:
+            if incident.get("id") == incident_id:
+                incident["status"] = normalized
+                incident["resolved_at"] = now if normalized.lower() == "resolved" else None
+                return self.save_incidents(incidents)
+        return False

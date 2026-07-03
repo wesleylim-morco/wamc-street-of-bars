@@ -325,6 +325,18 @@ class Controller:
                 })
         return alerts
 
+    def get_incidents(self) -> list[dict]:
+        return self.model.load_incidents()
+
+    def create_incident_for_bar(self, bar: dict, incident_type: str, severity: str, note: str = "") -> dict:
+        return self.model.create_incident(bar, incident_type, severity, note)
+
+    def add_incident_note(self, incident_id: int, note: str) -> bool:
+        return self.model.add_incident_note(incident_id, note)
+
+    def update_incident_status(self, incident_id: int, status: str) -> bool:
+        return self.model.update_incident_status(incident_id, status)
+
     def get_report_data(self, days: int) -> dict:
         """Aggregate readings over the last `days` days.
         Uses PEAK (not average) so dangerous spikes aren't masked."""

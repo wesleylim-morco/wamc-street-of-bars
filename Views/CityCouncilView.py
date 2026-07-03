@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, simpledialog
 import json
 import csv
 import customtkinter as ctk
@@ -101,6 +101,18 @@ class CityCouncilView(BaseView):
 
         ctk.CTkButton(
             holder,
+            text="📝 Incidents",
+            fg_color="#7c3aed",
+            hover_color="#6d28d9",
+            text_color="white",
+            corner_radius=12,
+            height=36,
+            font=("Helvetica", 12),
+            command=self._open_incidents_popup,
+        ).pack(side="left", padx=(0, 8))
+
+        ctk.CTkButton(
+            holder,
             text="📋  3-Day Report",
             fg_color="#22c55e",
             hover_color="#16a34a",
@@ -130,7 +142,7 @@ class CityCouncilView(BaseView):
         stats_row = tk.Frame(self.main_container, bg="#f0f4f8")
         stats_row.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 16))
 
-        for i in range(3):
+        for i in range(4):
             stats_row.columnconfigure(i, weight=1)
 
         self._stat_labels: dict[str, tk.Label] = {}
@@ -139,6 +151,7 @@ class CityCouncilView(BaseView):
             ("total", "#4a5568", "Total Bars"),
             ("alerts", "#ef4444", "Alerts"),
             ("warnings", "#fbbf24", "Warnings"),
+            ("incidents", "#7c3aed", "Open Incidents"),
         ]):
             card = ctk.CTkFrame(
                 stats_row, fg_color="white", corner_radius=12,
@@ -317,9 +330,15 @@ class CityCouncilView(BaseView):
     def _refresh_stats(self):
         alerts = sum(1 for b in self._bars_cache if b["status"] == "alert")
         warnings = sum(1 for b in self._bars_cache if b["status"] == "warning")
+        open_incidents = sum(
+            1
+            for item in self.controller.get_incidents()
+            if (item.get("status") or "").strip().lower() != "resolved"
+        )
         self._stat_labels["total"].config(text=str(len(self._bars_cache)))
         self._stat_labels["alerts"].config(text=str(alerts))
         self._stat_labels["warnings"].config(text=str(warnings))
+        self._stat_labels["incidents"].config(text=str(open_incidents))
 
     def _refresh_tab_labels(self):
         alerts = sum(1 for b in self._bars_cache if b["status"] == "alert")
@@ -417,6 +436,269 @@ class CityCouncilView(BaseView):
         tk.Frame(card, bg="#e2e8f0", height=1).pack(fill="x", padx=20, pady=(10, 8))
         tk.Label(card, text=f"Status: {status.title()} • Just now", fg="#a0aec0", bg="white",
                  font=("Helvetica", 10)).pack(anchor="w", padx=20, pady=(0, 14))
+
+        if status in ("alert", "warning"):
+            ctk.CTkButton(
+                card,
+                text="Open Incident",
+                fg_color="#7c3aed",
+                hover_color="#6d28d9",
+                text_color="white",
+                corner_radius=8,
+                height=34,
+                font=("Helvetica", 11),
+                command=lambda selected=bar: self._open_create_incident(selected),
+            ).pack(fill="x", padx=20, pady=(0, 16))
+
+    def _incident_defaults(self, bar: dict) -> tuple[str, str]:
+        pct = bar.get("occupancy_pct") or 0
+        aqi = bar.get("aqi") or 0
+
+        if pct >= 80:
+            severity = "High" if pct >= 100 else "Medium"
+            return "Overcrowding", severity
+        if aqi > 100:
+            severity = "High" if aqi > 150 else "Medium"
+            return "Air Quality", severity
+        return "General", "Low"
+
+    def _open_create_incident(self, bar: dict):
+        incident_type, severity = self._incident_defaults(bar)
+        note = simpledialog.askstring(
+            "Open Incident",
+            (
+                f"Create a {severity.lower()} {incident_type.lower()} incident for "
+                f"{bar.get('name', 'this venue')}?\n\n"
+                "Optional note:"
+            ),
+            parent=self,
+        )
+        if note is None:
+            return
+
+        result = self.controller.create_incident_for_bar(
+            bar,
+            incident_type,
+            severity,
+            note,
+        )
+        if result.get("ok"):
+            messagebox.showinfo("Incident Created", result.get("message", "Incident created."))
+        elif result.get("duplicate"):
+            messagebox.showwarning("Incident Already Open", result.get("message", "Incident already exists."))
+        else:
+            messagebox.showerror("Incident Error", result.get("message", "Could not create incident."))
+
+        self._refresh_stats()
+
+    def _open_incidents_popup(self):
+        win = tk.Toplevel(self)
+        win.title("Incidents")
+        win.configure(bg="#f0f4f8")
+        win.geometry("720x560")
+        win.minsize(620, 420)
+        win.transient(self.winfo_toplevel())
+
+        head = tk.Frame(win, bg="#f0f4f8")
+        head.pack(fill="x", padx=22, pady=(18, 8))
+
+        tk.Label(
+            head,
+            text="Incident Workflow",
+            fg="#2d3748",
+            bg="#f0f4f8",
+            font=("Helvetica", 18, "bold"),
+        ).pack(side="left")
+
+        ctk.CTkButton(
+            head,
+            text="Close",
+            fg_color="#4da6ff",
+            hover_color="#3d96ef",
+            text_color="white",
+            corner_radius=8,
+            height=34,
+            width=90,
+            command=win.destroy,
+        ).pack(side="right")
+
+        tk.Label(
+            win,
+            text="",
+            fg="#718096",
+            bg="#f0f4f8",
+            font=("Helvetica", 10),
+        ).pack(anchor="w", padx=22, pady=(0, 12))
+
+        wrap = tk.Frame(win, bg="#f0f4f8")
+        wrap.pack(fill="both", expand=True, padx=22, pady=(0, 18))
+
+        canvas = tk.Canvas(wrap, bg="#f0f4f8", highlightthickness=0)
+        canvas.pack(side="left", fill="both", expand=True)
+        scrollbar = tk.Scrollbar(wrap, orient="vertical", command=canvas.yview)
+        scrollbar.pack(side="right", fill="y")
+        canvas.configure(yscrollcommand=scrollbar.set)
+
+        body = tk.Frame(canvas, bg="#f0f4f8")
+        window = canvas.create_window((0, 0), window=body, anchor="nw")
+        body.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfig(window, width=e.width))
+
+        self._incident_rows_parent = body
+        self._render_incident_rows(body)
+
+    def _refresh_incidents_popup(self):
+        parent = getattr(self, "_incident_rows_parent", None)
+        if parent is None or not parent.winfo_exists():
+            return
+
+        for widget in parent.winfo_children():
+            widget.destroy()
+        self._render_incident_rows(parent)
+
+    def _render_incident_rows(self, parent):
+        incidents = self.controller.get_incidents()
+        incidents.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+
+        if not incidents:
+            tk.Label(
+                parent,
+                text="No incidents have been created yet.",
+                fg="#718096",
+                bg="#f0f4f8",
+                font=("Helvetica", 11),
+            ).pack(anchor="w", pady=(16, 0))
+            return
+
+        for incident in incidents:
+            self._build_incident_row(parent, incident)
+
+    def _build_incident_row(self, parent, incident: dict):
+        card = ctk.CTkFrame(
+            parent,
+            fg_color="white",
+            corner_radius=12,
+            border_width=1,
+            border_color="#e2e8f0",
+        )
+        card.pack(fill="x", pady=(0, 10))
+
+        top = tk.Frame(card, bg="white")
+        top.pack(fill="x", padx=16, pady=(14, 4))
+
+        status = incident.get("status", "Open")
+        status_colors = {
+            "open": ("#c53030", "#fed7d7"),
+            "acknowledged": ("#d69e2e", "#fef3c7"),
+            "in progress": ("#2b6cb0", "#ebf8ff"),
+            "resolved": ("#276749", "#c6f6d5"),
+            "escalated": ("#7c2d12", "#ffedd5"),
+        }
+        fg, bg = status_colors.get(str(status).lower(), ("#4a5568", "#edf2f7"))
+
+        tk.Label(
+            top,
+            text=f"#{incident.get('id')}  {incident.get('bar_name', 'Unknown Bar')}",
+            fg="#2d3748",
+            bg="white",
+            font=("Helvetica", 13, "bold"),
+        ).pack(side="left")
+
+        tk.Label(
+            top,
+            text=status,
+            fg=fg,
+            bg=bg,
+            font=("Helvetica", 10, "bold"),
+            padx=8,
+            pady=3,
+        ).pack(side="right")
+
+        detail = (
+            f"{incident.get('type', 'General')} • {incident.get('severity', 'Medium')} "
+            f"• {incident.get('district', '')} • Created {incident.get('created_at', '')}"
+        )
+        tk.Label(
+            card,
+            text=detail,
+            fg="#718096",
+            bg="white",
+            font=("Helvetica", 10),
+        ).pack(anchor="w", padx=16, pady=(0, 8))
+
+        notes = incident.get("notes") if isinstance(incident.get("notes"), list) else []
+        note_text = "No notes yet."
+        if notes:
+            latest = notes[-1]
+            note_text = f"Latest note: {latest.get('text', '')}"
+
+        tk.Label(
+            card,
+            text=note_text,
+            fg="#4a5568",
+            bg="white",
+            justify="left",
+            wraplength=610,
+            font=("Helvetica", 10),
+        ).pack(anchor="w", padx=16, pady=(0, 10))
+
+        actions = tk.Frame(card, bg="white")
+        actions.pack(fill="x", padx=16, pady=(0, 14))
+
+        ctk.CTkButton(
+            actions,
+            text="Add Note",
+            fg_color="#4da6ff",
+            hover_color="#3d96ef",
+            text_color="white",
+            corner_radius=8,
+            height=32,
+            width=100,
+            command=lambda item=incident: self._add_incident_note(item),
+        ).pack(side="left")
+
+        if str(status).lower() != "resolved":
+            ctk.CTkButton(
+                actions,
+                text="Mark Resolved",
+                fg_color="#22c55e",
+                hover_color="#16a34a",
+                text_color="white",
+                corner_radius=8,
+                height=32,
+                width=120,
+                command=lambda item=incident: self._mark_incident_resolved(item),
+            ).pack(side="left", padx=(8, 0))
+
+    def _add_incident_note(self, incident: dict):
+        note = simpledialog.askstring(
+            "Add Note",
+            f"Add a City Council note for incident #{incident.get('id')}:",
+            parent=self,
+        )
+        if note is None:
+            return
+
+        if self.controller.add_incident_note(incident.get("id"), note):
+            messagebox.showinfo("Note Added", "The note was saved.")
+            self._refresh_incidents_popup()
+        else:
+            messagebox.showerror("Note Error", "Could not save the note.")
+
+    def _mark_incident_resolved(self, incident: dict):
+        ok = messagebox.askyesno(
+            "Resolve Incident",
+            f"Mark incident #{incident.get('id')} as resolved?",
+        )
+        if not ok:
+            return
+
+        if self.controller.update_incident_status(incident.get("id"), "Resolved"):
+            messagebox.showinfo("Incident Resolved", "The incident was marked as resolved.")
+            self._refresh_stats()
+            self._refresh_incidents_popup()
+        else:
+            messagebox.showerror("Incident Error", "Could not update the incident.")
 
     # --------------------------------------------------
     # Report popup: KPIs + charts + table + export
